@@ -77,7 +77,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     });
     _canal = _service.ecouterMesMissions(() {
       if (mounted) _charger(silencieux: true);
-    });
+    }, colonneUtilisateur: 'provider_id');
   }
 
   @override

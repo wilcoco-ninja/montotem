@@ -88,9 +88,7 @@ class PushService {
         final p = reponse.payload;
         if (p == null || p.isEmpty) return;
         try {
-          unawaited(
-            _ouvrir(Map<String, dynamic>.from(jsonDecode(p) as Map)),
-          );
+          unawaited(_ouvrir(Map<String, dynamic>.from(jsonDecode(p) as Map)));
         } catch (_) {}
       },
     );
@@ -185,12 +183,15 @@ class PushService {
   Future<void> _republierJeton(String jeton) async {
     if (!_firebasePrete || _sb.auth.currentUser == null) return;
     try {
-      await _sb.rpc('register_device_token', params: {
-        'p_token': jeton,
-        'p_platform': defaultTargetPlatform == TargetPlatform.iOS
-            ? 'ios'
-            : 'android',
-      });
+      await _sb.rpc(
+        'register_device_token',
+        params: {
+          'p_token': jeton,
+          'p_platform': defaultTargetPlatform == TargetPlatform.iOS
+              ? 'ios'
+              : 'android',
+        },
+      );
     } catch (e) {
       developer.log('republication jeton FCM', error: e, name: 'PushService');
     }

@@ -343,7 +343,15 @@ class MissionService {
     await _sb.from('providers').update({'disponible': value}).eq('id', uid);
   });
 
-  RealtimeChannel ecouterMission(String id, void Function() onChange) {
+  /// Écoute une mission précise (filtre serveur eq id) et signale
+  /// [onAbonne] à chaque (re)souscription : le rafraîchissement lancé là
+  /// remplace le polling périodique, y compris après une coupure réseau que
+  /// Realtime vient de combler.
+  RealtimeChannel ecouterMission(
+    String id,
+    void Function() onChange, {
+    void Function()? onAbonne,
+  }) {
     final canal = _sb.channel('mission-$id');
     canal
         .onPostgresChanges(
@@ -357,22 +365,37 @@ class MissionService {
           ),
           callback: (_) => onChange(),
         )
-        .subscribe();
+        .subscribe((status, _) {
+          if (status == RealtimeSubscribeStatus.subscribed) onAbonne?.call();
+        });
     return canal;
   }
 
   /// Toutes mes missions (la sécurité RLS filtre côté serveur).
-  RealtimeChannel ecouterMesMissions(void Function() onChange) {
-    final canal = _sb.channel('my-missions-${currentUserId ?? 'anon'}');
-    canal
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'missions',
-          callback: (_) => onChange(),
-        )
-        .subscribe();
-    return canal;
+  /// [colonneUtilisateur] ('client_id' ou 'provider_id') pose en plus un
+  /// filtre serveur sur l'identifiant : Realtime ne livre plus que les
+  /// changements des lignes de l'utilisateur, au lieu d'évaluer toute la
+  /// table pour ce client.
+  RealtimeChannel ecouterMesMissions(
+    void Function() onChange, {
+    String? colonneUtilisateur,
+  }) {
+    final uid = currentUserId;
+    final canal = _sb.channel('my-missions-${uid ?? 'anon'}');
+    canal.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'missions',
+      filter: colonneUtilisateur == null || uid == null
+          ? null
+          : PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: colonneUtilisateur,
+              value: uid,
+            ),
+      callback: (_) => onChange(),
+    );
+    return canal.subscribe();
   }
 
   Future<void> arreter(RealtimeChannel canal) async {

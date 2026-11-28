@@ -42,7 +42,6 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   final MapController _map = MapController();
 
   RealtimeChannel? _canal;
-  Timer? _tick;
 
   Ride? _ride;
   List<LatLng> _route = const [];
@@ -57,20 +56,22 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   void initState() {
     super.initState();
     _charger();
-    _canal = _service.ecouterCourse(widget.rideId, () {
-      if (mounted) _charger(silencieux: true);
-    });
-    // Filet de sécurité si un évènement Realtime est manqué.
-    _tick = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (!mounted) return;
-      final r = _ride;
-      if (r == null || !r.status.termine) _charger(silencieux: true);
-    });
+    // Realtime est la source unique : au changement en base et à chaque
+    // (re)souscription (coupure réseau rétablie, reprise d'arrière-plan),
+    // l'écran se rafraîchit. Plus de polling périodique en double.
+    _canal = _service.ecouterCourse(
+      widget.rideId,
+      () {
+        if (mounted) _charger(silencieux: true);
+      },
+      onAbonne: () {
+        if (mounted) _charger(silencieux: true);
+      },
+    );
   }
 
   @override
   void dispose() {
-    _tick?.cancel();
     final c = _canal;
     if (c != null) _service.arreter(c);
     _map.dispose();
