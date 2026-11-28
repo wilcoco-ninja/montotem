@@ -1,8 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 
 /// Conditions météorologiques.
 enum WeatherCondition {
@@ -120,6 +119,16 @@ class WeatherService {
   static const _host = 'api.open-meteo.com';
   static const _ttl = Duration(minutes: 10);
 
+  /// Client HTTP unique, timeouts courts : en terrain instable, mieux vaut
+  /// échouer vite et retomber sur le cache que bloquer l'interface.
+  late final Dio _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 6),
+      sendTimeout: const Duration(seconds: 5),
+    ),
+  );
+
   final Map<String, ({WeatherData data, DateTime at})> _cache = {};
   final Map<String, Future<WeatherData>> _inFlight = {};
 
@@ -189,11 +198,9 @@ class WeatherService {
     });
 
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) {
-        throw WeatherUnavailable('Service météo (${response.statusCode})');
-      }
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      final response = await _dio.getUri<Map<String, dynamic>>(uri);
+      final json = response.data;
+      if (json == null) throw const WeatherUnavailable('Service météo vide');
       final data = _parse(json);
       _cache[key] = (data: data, at: DateTime.now());
       return data;
@@ -379,11 +386,11 @@ class WeatherService {
       'timezone': 'auto',
     });
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) {
-        throw WeatherUnavailable('Prévisions météo (${response.statusCode})');
+      final response = await _dio.getUri<Map<String, dynamic>>(uri);
+      final json = response.data;
+      if (json == null) {
+        throw const WeatherUnavailable('Prévisions vides');
       }
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
       final data = _parsePrevisions(json);
       _cachePrevisions[key] = (data: data, at: DateTime.now());
       return data;
@@ -495,7 +502,7 @@ class PrevisionMeteo {
     }
     final max = temperatureMax;
     if (max != null && max >= 35) {
-      return "Journée très chaude (${max.round()} °C) : pensez à boire.";
+      return 'Journée très chaude (${max.round()} °C) : pensez à boire.';
     }
     if (jourEnsoleille) {
       return 'Soleil toute la journée : parfait pour rouler !';

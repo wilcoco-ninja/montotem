@@ -36,7 +36,7 @@ class MissionService {
   Future<List<Mission>> mesMissions() => _run(() async {
     final data = await _sb.rpc('my_missions');
     return (data as List)
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map((e) => Mission.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   });
@@ -467,7 +467,7 @@ class MissionService {
           '(exécutez F-25 dans Supabase SQL Editor).';
     }
     if (m.contains('permission denied') || e.code == '42501') {
-      return "Accès refusé pour cette opération.";
+      return 'Accès refusé pour cette opération.';
     }
     if (e.code == '42703') {
       return 'Structure de données à mettre à jour (colonne SQL manquante).';

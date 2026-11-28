@@ -21,7 +21,7 @@ class AdminRideService {
     try {
       final data = await _sb.rpc('admin_rides', params: {'p_limit': limite});
       return (data as List)
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((e) => Ride.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     } on PostgrestException catch (e) {

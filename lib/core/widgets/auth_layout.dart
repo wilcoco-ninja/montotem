@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:montotem/core/flavor/app_flavor.dart';
@@ -714,14 +714,14 @@ class _AdminLayout extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    const Row(
                       children: [
                         Icon(
                           Icons.shield_outlined,
                           color: AppColors.navyOnDark,
                           size: 26,
                         ),
-                        const SizedBox(width: 12),
+                        SizedBox(width: 12),
                         Wordmark(color: AppColors.navyOnDark, size: 24),
                       ],
                     ),

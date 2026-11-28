@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -97,7 +99,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
       onTap: aAction
           ? () async {
               await context.push('/provider/identity');
-              if (mounted) _charger();
+              if (mounted) unawaited(_charger());
             }
           : null,
       color: aAction ? couleur.withValues(alpha: 0.08) : null,

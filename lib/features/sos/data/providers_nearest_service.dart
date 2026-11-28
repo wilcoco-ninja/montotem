@@ -26,7 +26,7 @@ class ProvidersNearestService {
         },
       );
       if (data is! List) return const [];
-      return data.whereType<Map>().map((e) {
+      return data.whereType<Map<String, dynamic>>().map((e) {
         final j = Map<String, dynamic>.from(e);
         return Prestataire(
           id: '${j['id']}',

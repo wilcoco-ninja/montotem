@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Icône représentative du métier — centralisée ici pour rester cohérente
 /// partout dans l'app (accueil carte, liste de recherche...).

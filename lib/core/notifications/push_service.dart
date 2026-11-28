@@ -150,7 +150,7 @@ class PushService {
   Future<void> _ouvrir(Map<String, dynamic> data) async {
     final route = await _routePour(data);
     if (route == null) return;
-    AppRouter.router.push(route);
+    unawaited(AppRouter.router.push(route));
   }
 
   Future<String?> _routePour(Map<String, dynamic> d) async {

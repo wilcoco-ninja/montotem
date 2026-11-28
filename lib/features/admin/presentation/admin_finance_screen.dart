@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:montotem/core/widgets/app_text_field.dart';
@@ -1107,6 +1107,11 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       prestataires = await _service.listerPrestataires();
     } catch (e) {
       _message('$e'.replaceFirst('Exception: ', ''), erreur: true);
+      montantCtrl.dispose();
+      noteCtrl.dispose();
+      return;
+    }
+    if (!mounted) {
       montantCtrl.dispose();
       noteCtrl.dispose();
       return;

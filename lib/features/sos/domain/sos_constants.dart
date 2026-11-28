@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Référentiel officiel du module « SOS Je Suis En Panne ».
 ///
@@ -540,7 +540,7 @@ kDiagnosticParPanne = {
     metier: 'Mécanicien moto & véhicule léger',
     service: 'Atelier mobile léger',
     conseil:
-        "Moteur coupé, ne roulez pas : recherche de fuite et joints "
+        'Moteur coupé, ne roulez pas : recherche de fuite et joints '
         'sur place.',
   ),
   'ROUE_DEJANTEE': (
