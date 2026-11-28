@@ -148,12 +148,19 @@ Future<void> runMonTotemApp() async {
         try {
           await LocalCache.instance.init();
           await OutboxService.instance.init();
+          final rides = RideService();
+          final missions = MissionService();
           OutboxService.instance
-            ..enregistrerHandler('create_ride', RideService().rejouerCreation)
+            ..enregistrerHandler('create_ride', rides.rejouerCreation)
+            ..enregistrerHandler('create_mission', missions.rejouerCreation)
+            ..enregistrerHandler('ride_action', rides.rejouerAction)
             ..enregistrerHandler(
-              'create_mission',
-              MissionService().rejouerCreation,
-            );
+              'ride_confirm_otp',
+              rides.rejouerConfirmationFin,
+            )
+            ..enregistrerHandler('mission_action', missions.rejouerAgir)
+            ..enregistrerHandler('mission_cancel', missions.rejouerAnnulation)
+            ..enregistrerHandler('mission_avis', missions.rejouerAvis);
           OutboxService.instance.demarrer();
         } catch (e, stackTrace) {
           developer.log(
