@@ -378,9 +378,8 @@ class AppRouter {
       ),
       GoRoute(
         path: '/provider/sos/:id',
-        builder: (_, s) => ProviderSosDetailScreen(
-          interventionId: s.pathParameters['id']!,
-        ),
+        builder: (_, s) =>
+            ProviderSosDetailScreen(interventionId: s.pathParameters['id']!),
       ),
       GoRoute(
         path: '/provider/rides',

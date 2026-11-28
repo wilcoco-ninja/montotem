@@ -52,21 +52,18 @@ void main() {
     });
 
     test('payee → noter uniquement', () {
-      expect(
-        SosCycle.actions(statut: SosStatut.payee, estPrestataire: false),
-        [SosAction.noter],
-      );
+      expect(SosCycle.actions(statut: SosStatut.payee, estPrestataire: false), [
+        SosAction.noter,
+      ]);
     });
 
     test('le client ne démarre ni ne termine le dépannage', () {
       for (final statut in SosStatut.values) {
-        final actions = SosCycle.actions(
-          statut: statut,
-          estPrestataire: false,
-        );
+        final actions = SosCycle.actions(statut: statut, estPrestataire: false);
         expect(
           actions.any(
-            (a) => a == SosAction.accepter ||
+            (a) =>
+                a == SosAction.accepter ||
                 a == SosAction.refuser ||
                 a == SosAction.demarrer ||
                 a == SosAction.terminer,
@@ -113,35 +110,34 @@ void main() {
 
     test('le prestataire ne paie ni ne note', () {
       for (final statut in SosStatut.values) {
-        final actions = SosCycle.actions(
-          statut: statut,
-          estPrestataire: true,
-        );
+        final actions = SosCycle.actions(statut: statut, estPrestataire: true);
         expect(
-          actions.any(
-            (a) => a == SosAction.payer || a == SosAction.noter,
-          ),
+          actions.any((a) => a == SosAction.payer || a == SosAction.noter),
           isFalse,
           reason: '$statut',
         );
       }
     });
 
-    test('le prestataire ne peut pas re-accepter une demande déjà acceptée',
-        () {
-      expect(
-        SosCycle.actions(statut: SosStatut.acceptee, estPrestataire: false),
-        isEmpty,
-      );
-    });
+    test(
+      'le prestataire ne peut pas re-accepter une demande déjà acceptée',
+      () {
+        expect(
+          SosCycle.actions(statut: SosStatut.acceptee, estPrestataire: false),
+          isEmpty,
+        );
+      },
+    );
   });
 
   group('SosMethodePaiement', () {
     test('codes acceptés par la RPC sos_payer_intervention', () {
-      expect(
-        SosMethodePaiement.values.map((m) => m.code).toSet(),
-        {'cash', 'mtn', 'moov', 'celtiis'},
-      );
+      expect(SosMethodePaiement.values.map((m) => m.code).toSet(), {
+        'cash',
+        'mtn',
+        'moov',
+        'celtiis',
+      });
     });
   });
 }
