@@ -160,24 +160,64 @@ class RideService {
   });
 
   /// action : accept | arrived | start | complete | cancel.
-  /// Retourne le nouveau statut.
+  /// Retourne le nouveau statut. Hors ligne : l'action est rangée dans
+  /// l'outbox (clé unique par action : idempotence au rejeu) et partira au
+  /// retour du réseau ; le statut retourné est alors inconnu.
   Future<String> action(
     String id,
     String action, {
     int? tarifFcfa,
     String? motif,
-  }) => _run(() async {
-    final statut = await _sb.rpc(
-      'ride_action',
-      params: {
-        'p_ride': id,
-        'p_action': action,
-        'p_fare': tarifFcfa,
-        'p_reason': motif,
-      },
-    );
-    return '$statut';
-  });
+  }) async {
+    if (await OutboxService.reseauIndisponible()) {
+      await OutboxService.instance.enregistrer(
+        kind: 'ride_action',
+        clientRequestId: OutboxService.cleAction('ride', id, action),
+        payload: {
+          'id': id,
+          'action': action,
+          'tarifFcfa': tarifFcfa,
+          'motif': motif,
+        },
+      );
+      throw const RideException(
+        'Hors ligne : votre action est enregistrée. Elle sera envoyée '
+        'automatiquement dès que le réseau revient.',
+      );
+    }
+    return _run(() async {
+      final statut = await _sb.rpc(
+        'ride_action',
+        params: {
+          'p_ride': id,
+          'p_action': action,
+          'p_fare': tarifFcfa,
+          'p_reason': motif,
+        },
+      );
+      return '$statut';
+    });
+  }
+
+  /// Rejoue une action de course mise en file hors ligne.
+  /// true : consommée. false : refus métier définitif du serveur (la tâche
+  /// est retirée). Exception : échec réseau transitoire (réessai).
+  Future<bool> rejouerAction(Map<String, dynamic> p) async {
+    try {
+      await _sb.rpc(
+        'ride_action',
+        params: {
+          'p_ride': p['id'],
+          'p_action': p['action'],
+          'p_fare': (p['tarifFcfa'] as num?)?.toInt(),
+          'p_reason': p['motif'],
+        },
+      );
+      return true;
+    } on PostgrestException {
+      return false;
+    }
+  }
 
   /// Envoie la position du conducteur ; retourne le statut courant.
   Future<String> envoyerPosition(String id, double lat, double lng) =>
@@ -190,14 +230,42 @@ class RideService {
       });
 
   /// Confirme la fin de course avec le code a 6 chiffres transmis par le
-  /// client. Retourne le nouveau statut ('completed').
-  Future<String> confirmerFin(String id, String code) => _run(() async {
-    final statut = await _sb.rpc(
-      'ride_confirm_otp',
-      params: {'p_ride': id, 'p_code': code},
-    );
-    return '$statut';
-  });
+  /// client. Retourne le nouveau statut ('completed'). Hors ligne : mise en
+  /// file (clé unique par course) et envoi au retour du réseau.
+  Future<String> confirmerFin(String id, String code) async {
+    if (await OutboxService.reseauIndisponible()) {
+      await OutboxService.instance.enregistrer(
+        kind: 'ride_confirm_otp',
+        clientRequestId: OutboxService.cleAction('ride', id, 'confirm-otp'),
+        payload: {'id': id, 'code': code},
+      );
+      throw const RideException(
+        'Hors ligne : la confirmation est enregistrée. Elle sera envoyée '
+        'automatiquement dès que le réseau revient.',
+      );
+    }
+    return _run(() async {
+      final statut = await _sb.rpc(
+        'ride_confirm_otp',
+        params: {'p_ride': id, 'p_code': code},
+      );
+      return '$statut';
+    });
+  }
+
+  /// Rejoue une confirmation de fin de course mise en file hors ligne.
+  /// Même contrat que [rejouerAction].
+  Future<bool> rejouerConfirmationFin(Map<String, dynamic> p) async {
+    try {
+      await _sb.rpc(
+        'ride_confirm_otp',
+        params: {'p_ride': p['id'], 'p_code': p['code']},
+      );
+      return true;
+    } on PostgrestException {
+      return false;
+    }
+  }
 
   /// Courses ouvertes autour du conducteur (vide s'il est bloqué).
   Future<List<NearbyRide>> proches({
