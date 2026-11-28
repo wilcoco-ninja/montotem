@@ -263,7 +263,7 @@ class AdminService {
           event: PostgresChangeEvent.insert,
           schema: 'public',
           table: 'notifications',
-          filter: PostgresChangeFilter(
+          filter: const PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'admins_only',
             value: true,

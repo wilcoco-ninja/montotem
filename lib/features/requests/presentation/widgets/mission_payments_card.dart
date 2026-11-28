@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
@@ -84,7 +86,7 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
       kind: kind,
       montant: montant,
     );
-    if (ok == true && mounted) _charger(silencieux: true);
+    if (ok == true && mounted) unawaited(_charger(silencieux: true));
   }
 
   Future<void> _agir(String id, Future<void> Function() action) async {

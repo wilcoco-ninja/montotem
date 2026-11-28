@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
@@ -129,8 +131,8 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       });
 
       if (nouvelle && !_premierChargement) {
-        HapticFeedback.heavyImpact();
-        SystemSound.play(SystemSoundType.alert);
+        unawaited(HapticFeedback.heavyImpact());
+        unawaited(SystemSound.play(SystemSoundType.alert));
       }
       _premierChargement = false;
     } on MissionException catch (e) {
@@ -178,7 +180,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   Future<void> _basculerDispo(bool value) async {
     if (value && (_wallet?.wallet.blocked ?? false)) {
       _msg(kMessageCompteBloque);
-      _aller(ProviderRoutes.wallet);
+      unawaited(_aller(ProviderRoutes.wallet));
       return;
     }
     setState(() => _togglingDispo = true);
@@ -186,7 +188,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       await _service.definirDisponibilite(value);
       if (!mounted) return;
       setState(() => _stats = {...?_stats, 'disponible': value});
-      HapticFeedback.mediumImpact();
+      unawaited(HapticFeedback.mediumImpact());
     } on MissionException catch (e) {
       if (mounted) _msg(e.message);
     } finally {
@@ -212,13 +214,13 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   }
 
   Future<void> _ouvrir(Mission m) async {
-    await context.push('/provider/mission/${m.id}');
-    if (mounted) _charger(silencieux: true);
+    unawaited(context.push('/provider/mission/${m.id}'));
+    if (mounted) unawaited(_charger(silencieux: true));
   }
 
   Future<void> _aller(String route) async {
-    await context.push(route);
-    if (mounted) _charger(silencieux: true);
+    unawaited(context.push(route));
+    if (mounted) unawaited(_charger(silencieux: true));
   }
 
   void _changerDemande(int delta, List<Mission> nouvelles) {

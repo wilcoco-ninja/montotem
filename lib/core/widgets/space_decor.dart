@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Cercles concentriques (ondes de signal) : motif de l'espace client.
 class RipplePainter extends CustomPainter {

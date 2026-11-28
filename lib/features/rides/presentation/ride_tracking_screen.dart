@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
@@ -92,7 +92,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
       _ajusterCarte();
       if (!_routeDemandee) {
         _routeDemandee = true;
-        _chargerRoute(r);
+        unawaited(_chargerRoute(r));
       }
     } on RideException catch (e) {
       if (mounted && _ride == null) setState(() => _error = e.message);
