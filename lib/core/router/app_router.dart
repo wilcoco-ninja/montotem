@@ -44,6 +44,10 @@ import 'package:montotem/features/auth/presentation/quick_signup_screen.dart';
 import 'package:montotem/features/auth/presentation/role_selection_screen.dart';
 
 // ── Urgence & SOS ──────────────────────────────────────────────────────
+import 'package:montotem/features/intent/presentation/intent_screen.dart';
+import 'package:montotem/features/sos/presentation/provider_sos_detail_screen.dart';
+import 'package:montotem/features/sos/presentation/provider_sos_screen.dart';
+import 'package:montotem/features/sos/presentation/sos_suivi_screen.dart';
 import 'package:montotem/features/emergency/data/emergency_places_repository.dart';
 import 'package:montotem/features/emergency/domain/emergency_models.dart';
 import 'package:montotem/features/emergency/presentation/emergency_route_screen.dart';
@@ -294,6 +298,12 @@ class AppRouter {
       ),
 
       // Après connexion, le client revient sur la carte.
+      GoRoute(path: '/intention', builder: (_, _) => const IntentScreen()),
+      GoRoute(
+        path: '/sos/intervention/:id',
+        builder: (_, s) =>
+            SosSuiviScreen(interventionId: s.pathParameters['id']!),
+      ),
       GoRoute(path: '/home', redirect: (_, _) => '/'),
       GoRoute(path: '/rides', builder: (_, _) => const RidesHistoryScreen()),
       GoRoute(
@@ -361,6 +371,16 @@ class AppRouter {
       GoRoute(
         path: '/provider/wallet',
         builder: (_, _) => const ProviderWalletScreen(),
+      ),
+      GoRoute(
+        path: '/provider/sos',
+        builder: (_, _) => const ProviderSosScreen(),
+      ),
+      GoRoute(
+        path: '/provider/sos/:id',
+        builder: (_, s) => ProviderSosDetailScreen(
+          interventionId: s.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: '/provider/rides',

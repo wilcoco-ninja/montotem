@@ -683,6 +683,12 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                 color: AppColors.gold,
                 onTap: () => _aller(ProviderRoutes.wallet),
               ),
+              QuickTile(
+                icon: Icons.report_problem_rounded,
+                label: 'Interventions SOS',
+                color: AppTheme.errorColor,
+                onTap: () => _aller('/provider/sos'),
+              ),
             ],
           ),
           if (terminees.isNotEmpty) ...[
