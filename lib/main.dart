@@ -24,6 +24,7 @@ import 'core/widgets/survival_shell.dart';
 import 'features/emergency/data/emergency_numbers_repository.dart';
 import 'features/emergency/data/emergency_places_repository.dart';
 import 'features/requests/data/mission_service.dart';
+import 'features/weather/application/weather_provider.dart';
 import 'features/rides/data/ride_service.dart';
 
 /// ✅ Nouveau : point d'entrée commun aux 3 apps (client / driver / pro).
@@ -176,6 +177,7 @@ Future<void> runMonTotemApp() async {
                   ChangeNotifierProvider(
                     create: (_) => PowerModeController()..demarrer(),
                   ),
+                  ChangeNotifierProvider(create: (_) => WeatherProvider()),
                 ],
                 child: const MonTotemApp(),
               ),

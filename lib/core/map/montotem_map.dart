@@ -8,7 +8,7 @@ import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 import 'package:montotem/core/map/cluster_layer.dart';
 import 'package:montotem/core/map/heading_service.dart';
-import 'package:montotem/core/map/live_weather_chip.dart';
+import 'package:montotem/features/weather/presentation/live_weather_chip.dart';
 import 'package:montotem/core/map/map_config.dart';
 import 'package:montotem/core/map/map_controls.dart';
 
