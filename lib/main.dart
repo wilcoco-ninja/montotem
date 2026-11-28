@@ -17,6 +17,7 @@ import 'core/power/power_mode_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
 import 'core/storage/session_securisee.dart';
+import 'core/tracking/suivi_premier_plan.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/sos_button.dart';
 import 'core/widgets/space_scope.dart';
@@ -124,6 +125,19 @@ Future<void> runMonTotemApp() async {
         } catch (e, stackTrace) {
           developer.log(
             'Erreur chargement données urgence',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'Main',
+          );
+        }
+      }
+
+      if (startupError == null) {
+        try {
+          SuiviPremierPlan.init();
+        } catch (e, stackTrace) {
+          developer.log(
+            'Erreur initialisation suivi premier plan',
             error: e,
             stackTrace: stackTrace,
             name: 'Main',
