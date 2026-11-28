@@ -153,7 +153,8 @@ Future<void> runMonTotemApp() async {
             ..enregistrerHandler(
               'create_mission',
               MissionService().rejouerCreation,
-            );
+            )
+            ..enregistrerHandler('ride_avis', RideService().rejouerAvis);
           OutboxService.instance.demarrer();
         } catch (e, stackTrace) {
           developer.log(
