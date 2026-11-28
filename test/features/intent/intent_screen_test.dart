@@ -10,25 +10,20 @@ class _Ecran extends StatelessWidget {
   final String nom;
 
   @override
-  Widget build(BuildContext context) =>
-      Scaffold(body: Center(child: Text(nom, textDirection: TextDirection.ltr)));
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(child: Text(nom, textDirection: TextDirection.ltr)),
+  );
 }
 
 GoRouter _routeur() => GoRouter(
   initialLocation: '/intention',
   routes: [
-    GoRoute(
-      path: '/intention',
-      builder: (_, _) => const IntentScreen(),
-    ),
+    GoRoute(path: '/intention', builder: (_, _) => const IntentScreen()),
     GoRoute(
       path: '/assistant/panne',
       builder: (_, _) => const _Ecran('sos-panne'),
     ),
-    GoRoute(
-      path: '/ride/new',
-      builder: (_, _) => const _Ecran('course'),
-    ),
+    GoRoute(path: '/ride/new', builder: (_, _) => const _Ecran('course')),
     GoRoute(path: '/', builder: (_, _) => const _Ecran('carte')),
   ],
 );
