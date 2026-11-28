@@ -9,7 +9,9 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/map/weather_alert_banner.dart';
+
+import 'package:montotem/features/weather/presentation/weather_alert_banner.dart';
+
 import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';

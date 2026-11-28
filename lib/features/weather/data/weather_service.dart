@@ -1,8 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 
 /// Conditions météorologiques.
 enum WeatherCondition {
@@ -120,6 +119,16 @@ class WeatherService {
   static const _host = 'api.open-meteo.com';
   static const _ttl = Duration(minutes: 10);
 
+  /// Client HTTP unique, timeouts courts : en terrain instable, mieux vaut
+  /// échouer vite et retomber sur le cache que bloquer l'interface.
+  late final Dio _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 6),
+      sendTimeout: const Duration(seconds: 5),
+    ),
+  );
+
   final Map<String, ({WeatherData data, DateTime at})> _cache = {};
   final Map<String, Future<WeatherData>> _inFlight = {};
 
@@ -189,11 +198,9 @@ class WeatherService {
     });
 
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) {
-        throw WeatherUnavailable('Service météo (${response.statusCode})');
-      }
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      final response = await _dio.getUri<Map<String, dynamic>>(uri);
+      final json = response.data;
+      if (json == null) throw const WeatherUnavailable('Service météo vide');
       final data = _parse(json);
       _cache[key] = (data: data, at: DateTime.now());
       return data;
@@ -379,11 +386,11 @@ class WeatherService {
       'timezone': 'auto',
     });
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) {
-        throw WeatherUnavailable('Prévisions météo (${response.statusCode})');
+      final response = await _dio.getUri<Map<String, dynamic>>(uri);
+      final json = response.data;
+      if (json == null) {
+        throw const WeatherUnavailable('Prévisions vides');
       }
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
       final data = _parsePrevisions(json);
       _cachePrevisions[key] = (data: data, at: DateTime.now());
       return data;
@@ -420,12 +427,17 @@ class WeatherService {
 
     DateTime? prochainePluie;
     var probaPluie = 0;
+    var probaPluie3h = 0;
     var orage = false;
     var soleilJour = true;
     final limite = math.min(depart + 8, times.length);
+    final limite3h = math.min(depart + 3, times.length);
     for (var i = depart; i < limite; i++) {
       final code = i < codes.length ? (codes[i] ?? -1) : -1;
       final proba = i < probas.length ? (probas[i] ?? 0) : 0;
+      if (i < limite3h) {
+        probaPluie3h = math.max(probaPluie3h, proba);
+      }
       if (code >= 95) {
         orage = true;
         soleilJour = false;
@@ -451,6 +463,7 @@ class WeatherService {
       orageProche: orage,
       prochainePluie: prochainePluie,
       probaPluie: probaPluie,
+      probaPluie3h: probaPluie3h,
       jourEnsoleille: soleilJour && !orage,
       temperatureMax: maxes.isEmpty ? null : maxes.reduce(math.max),
     );
@@ -466,6 +479,9 @@ class PrevisionMeteo {
 
   /// Probabilité de précipitations maximale (%) sur la fenêtre observée.
   final int probaPluie;
+
+  /// Probabilité de pluie maximale (%) sur les 3 prochaines heures.
+  final int probaPluie3h;
   final bool jourEnsoleille;
   final double? temperatureMax;
 
@@ -473,6 +489,7 @@ class PrevisionMeteo {
     required this.orageProche,
     required this.prochainePluie,
     required this.probaPluie,
+    required this.probaPluie3h,
     required this.jourEnsoleille,
     required this.temperatureMax,
   });
