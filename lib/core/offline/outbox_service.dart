@@ -70,6 +70,12 @@ class OutboxService {
     _handlers[kind] = handler;
   }
 
+  /// Clé unique et déterministe pour une action de mise à jour en file
+  /// (idempotence) : rejouer la même action logique réutilise la même entrée
+  /// au lieu d'en créer une seconde.
+  static String cleAction(String table, String id, String action) =>
+      'act-$table-$id-$action';
+
   /// Reference unique pour une demande en file (anti-redoublon).
   static String nouvelleReference(String prefixe) {
     _aleatoire++;

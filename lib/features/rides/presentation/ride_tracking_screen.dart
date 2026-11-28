@@ -13,6 +13,7 @@ import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
+import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/fun/presentation/widgets/fun_waiting_banner.dart';
 import 'package:montotem/features/rides/data/ride_service.dart';
@@ -53,6 +54,11 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   bool _busy = false;
   String? _error;
 
+  int _etoiles = 5;
+  final TextEditingController _commentaire = TextEditingController();
+  bool _envoiAvis = false;
+  bool _avisPasse = false;
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +77,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   @override
   void dispose() {
     _tick?.cancel();
+    _commentaire.dispose();
     final c = _canal;
     if (c != null) _service.arreter(c);
     _map.dispose();
@@ -79,6 +86,86 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
 
   void _msg(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Widget _sectionAvis() {
+    final scheme = Theme.of(context).colorScheme;
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Notez votre conducteur',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Une note et un commentaire aident les prochains clients '
+            '(20 caractères = 5 points bonus).',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: scheme.onSurface.withValues(alpha: 0.7),
+            ),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(5, (i) {
+              final v = i + 1;
+              return IconButton(
+                iconSize: 44,
+                tooltip: '$v étoile${v > 1 ? 's' : ''}',
+                icon: Icon(
+                  v <= _etoiles
+                      ? Icons.star_rounded
+                      : Icons.star_border_rounded,
+                  color: Colors.amber.shade700,
+                ),
+                onPressed: () => setState(() => _etoiles = v),
+              );
+            }),
+          ),
+          AppTextField(
+            label: 'Commentaire (500 caractères maximum)',
+            icon: Icons.chat_bubble_outline_rounded,
+            controller: _commentaire,
+            maxLines: 3,
+            maxLength: 500,
+          ),
+          const SizedBox(height: 12),
+          AppButton(
+            label: 'Envoyer mon avis',
+            icon: Icons.send_rounded,
+            loading: _envoiAvis,
+            onPressed: _envoyerAvis,
+          ),
+          AppButton(
+            label: 'Passer',
+            variant: AppButtonVariant.text,
+            onPressed: () => setState(() => _avisPasse = true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _envoyerAvis() async {
+    setState(() => _envoiAvis = true);
+    try {
+      final pts = await _service.laisserAvis(
+        widget.rideId,
+        _etoiles,
+        _commentaire.text.trim().isEmpty ? null : _commentaire.text.trim(),
+      );
+      if (!mounted) return;
+      _msg('Merci ! +$pts points d\'étoiles');
+      await _charger(silencieux: true);
+    } on RideException catch (e) {
+      if (mounted) _msg(e.message);
+    } finally {
+      if (mounted) setState(() => _envoiAvis = false);
+    }
+  }
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
@@ -402,6 +489,12 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                   ],
                 ),
               ),
+              if (r.status == RideStatus.completed &&
+                  !r.reviewed &&
+                  !_avisPasse) ...[
+                const SizedBox(height: 16),
+                _sectionAvis(),
+              ],
               const SizedBox(height: 16),
               if (r.status == RideStatus.requested ||
                   r.status == RideStatus.accepted ||
