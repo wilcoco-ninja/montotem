@@ -261,6 +261,51 @@ class RideService {
     }
   }
 
+  /// Avis de fin de course (étoiles 1-5, commentaire de 500 caractères
+  /// maximum). Le serveur valide course terminée, client et unicité, crédite
+  /// les points d'étoiles et recalcule la note du conducteur. Retourne les
+  /// points gagnés. Hors ligne : mise en file (clé unique par avis) et envoi
+  /// au retour du réseau ; les points ne sont alors pas connus (0).
+  Future<int> laisserAvis(String id, int etoiles, String? commentaire) async {
+    if (await OutboxService.reseauIndisponible()) {
+      await OutboxService.instance.enregistrer(
+        kind: 'ride_avis',
+        clientRequestId: OutboxService.cleAction('ride', id, 'avis'),
+        payload: {'id': id, 'etoiles': etoiles, 'commentaire': commentaire},
+      );
+      throw const RideException(
+        'Hors ligne : votre avis est enregistré. Il sera envoyé '
+        'automatiquement dès que le réseau revient.',
+      );
+    }
+    return _run(() async {
+      final r = await _sb.rpc(
+        'submit_ride_review',
+        params: {'p_ride': id, 'p_stars': etoiles, 'p_comment': commentaire},
+      );
+      return (r is Map ? (r['points'] as num?)?.toInt() : null) ?? 0;
+    });
+  }
+
+  /// Rejoue un avis de course mis en file hors ligne. Même contrat que
+  /// [rejouerCreation] : true consommée, false refus définitif, exception
+  /// échec réseau transitoire.
+  Future<bool> rejouerAvis(Map<String, dynamic> p) async {
+    try {
+      await _sb.rpc(
+        'submit_ride_review',
+        params: {
+          'p_ride': p['id'],
+          'p_stars': (p['etoiles'] as num?)?.toInt(),
+          'p_comment': p['commentaire'],
+        },
+      );
+      return true;
+    } on PostgrestException {
+      return false;
+    }
+  }
+
   /// Courses ouvertes autour du conducteur (vide s'il est bloqué).
   Future<List<NearbyRide>> proches({
     required double lat,

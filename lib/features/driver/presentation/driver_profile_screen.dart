@@ -8,6 +8,7 @@ import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
 import 'package:montotem/features/provider/data/provider_identity_service.dart';
+import 'package:montotem/features/requests/data/mission_service.dart';
 import 'package:montotem/features/provider/presentation/widgets/provider_momo_sheet.dart';
 import 'package:montotem/features/requests/domain/mission_payment_model.dart';
 
@@ -22,10 +23,12 @@ class DriverProfileScreen extends StatefulWidget {
 class _DriverProfileScreenState extends State<DriverProfileScreen> {
   final DriverService _driver = DriverService();
   final ProviderIdentityService _identiteService = ProviderIdentityService();
+  final MissionService _missionService = MissionService();
 
   DriverInfo? _info;
   IdentityStatus? _identite;
   Map<String, dynamic>? _wallet;
+  int _nbAvis = 0;
   bool _loading = true;
 
   @override
@@ -45,6 +48,15 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
       _identite = identite;
       _loading = false;
     });
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid != null) {
+      try {
+        final avis = await _missionService.statsAvis(uid);
+        if (mounted) setState(() => _nbAvis = avis.nbAvis);
+      } catch (_) {
+        // Indicateur secondaire : son absence ne bloque pas le profil.
+      }
+    }
   }
 
   /// Ouvre la feuille de configuration Mobile Money puis recharge le profil.
@@ -313,7 +325,8 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                 InfoRow(
                   icon: Icons.star_rounded,
                   label: 'Ma note',
-                  value: info.noteMoyenne.toStringAsFixed(1),
+                  value:
+                      '${info.noteMoyenne.toStringAsFixed(1)} ($_nbAvis avis)',
                 ),
                 InfoRow(
                   icon: Icons.task_alt_rounded,
