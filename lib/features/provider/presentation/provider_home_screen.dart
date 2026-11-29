@@ -77,7 +77,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     });
     _canal = _service.ecouterMesMissions(() {
       if (mounted) _charger(silencieux: true);
-    });
+    }, colonneUtilisateur: 'provider_id');
   }
 
   @override
@@ -682,6 +682,12 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                 label: 'Mon portefeuille',
                 color: AppColors.gold,
                 onTap: () => _aller(ProviderRoutes.wallet),
+              ),
+              QuickTile(
+                icon: Icons.report_problem_rounded,
+                label: 'Interventions SOS',
+                color: AppTheme.errorColor,
+                onTap: () => _aller('/provider/sos'),
               ),
             ],
           ),

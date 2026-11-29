@@ -39,6 +39,7 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
   String? _error;
   bool _envoiAvis = false;
   int _etoiles = 5;
+  bool _avisPasse = false;
   int? _pointsGagnes;
 
   @override
@@ -377,7 +378,9 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
           variant: AppButtonVariant.text,
           onPressed: _annuler,
         ),
-      if (m.status == MissionStatus.completed && !m.reviewed) ...[
+      if (m.status == MissionStatus.completed &&
+          !m.reviewed &&
+          !_avisPasse) ...[
         const SectionTitle('Votre avis'),
         SoftCard(
           child: Column(
@@ -418,6 +421,11 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
                 icon: Icons.send_rounded,
                 loading: _envoiAvis,
                 onPressed: _envoyerAvis,
+              ),
+              AppButton(
+                label: 'Passer',
+                variant: AppButtonVariant.text,
+                onPressed: () => setState(() => _avisPasse = true),
               ),
             ],
           ),

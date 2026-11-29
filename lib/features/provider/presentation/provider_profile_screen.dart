@@ -42,6 +42,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   IdentityStatus? _identite;
   Map<String, dynamic>? _stats;
   MomoAccount? _momo;
+  int _nbAvis = 0;
   bool _isLoading = true;
 
   @override
@@ -75,6 +76,11 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         _stats = res[2] as Map<String, dynamic>?;
         _momo = res[3] as MomoAccount?;
       });
+      final uid = _user?.id;
+      if (uid != null) {
+        final avis = await _sure(() => _missionService.statsAvis(uid));
+        if (mounted) setState(() => _nbAvis = avis?.nbAvis ?? 0);
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -439,7 +445,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             child: _MiniStat(
               icone: Icons.star_rounded,
               couleur: AppColors.gold,
-              valeur: _note.toStringAsFixed(1),
+              valeur: '${_note.toStringAsFixed(1)} ($_nbAvis avis)',
               label: 'Note',
             ),
           ),

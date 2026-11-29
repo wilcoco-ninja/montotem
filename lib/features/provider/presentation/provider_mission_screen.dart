@@ -13,6 +13,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../emergency/presentation/widgets/sos_button.dart';
 import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/tracking/suivi_premier_plan.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/travel_fee.dart';
 import '../../../core/widgets/app_button.dart';
@@ -108,8 +109,10 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     if (!m.status.actif) {
       await _gps?.cancel();
       _gps = null;
+      unawaited(SuiviPremierPlan.arreter());
       return;
     }
+    unawaited(SuiviPremierPlan.demarrer(type: 'mission', id: m.id));
     if (_gps != null) return;
     try {
       final p = await _location.getCurrentLocation();
