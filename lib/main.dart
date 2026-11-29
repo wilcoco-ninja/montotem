@@ -20,7 +20,7 @@ import 'core/storage/session_securisee.dart';
 import 'core/tracking/suivi_premier_plan.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/sos_button.dart';
-import 'core/widgets/space_scope.dart';
+import 'core/theme/space_scope.dart';
 import 'core/widgets/survival_shell.dart';
 import 'features/emergency/data/emergency_numbers_repository.dart';
 import 'features/emergency/data/emergency_places_repository.dart';

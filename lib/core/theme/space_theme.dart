@@ -44,7 +44,8 @@ class _Palette {
   final bool dense;
 }
 
-/// Thème Material de chaque espace. Part du thème commun [AppTheme]
+/// Thème Material de chaque espace — client, conducteur, prestataire,
+/// admin — QUATRE identités distinctes. Part du thème commun [AppTheme]
 /// (police, accessibilité, tailles tactiles) et change l'identité :
 /// couleurs, rayons, boutons, champs.
 ///
@@ -56,7 +57,8 @@ class SpaceTheme {
   static final Map<String, ThemeData> _cache = {};
 
   /// [platform] n'a d'effet que pour le client (clair ou sombre selon le
-  /// système) ; le prestataire est toujours sombre, l'admin toujours clair.
+  /// système) ; le conducteur et le prestataire sont toujours sombres
+  /// (cockpit de nuit / atelier), l'admin toujours clair (console).
   static ThemeData of(AppSpace space, Brightness platform) {
     final key = space == AppSpace.client
         ? 'client-${platform.name}'
@@ -71,7 +73,7 @@ class SpaceTheme {
       case AppSpace.provider:
         return _provider;
       case AppSpace.driver:
-        return _provider;
+        return _driver;
       case AppSpace.admin:
         return _admin;
     }
@@ -111,6 +113,24 @@ class SpaceTheme {
     radius: 18,
     buttonHeight: 58,
     pill: true,
+  );
+
+  // Conducteur (zem / cloboto / kloboto) : cockpit asphalte noir + jaune
+  // safran — l'univers de la route, distinct de l'atelier du prestataire.
+  static const _driver = _Palette(
+    brightness: Brightness.dark,
+    bg: SpaceColors.driverBg,
+    surface: SpaceColors.driverSurface,
+    field: SpaceColors.driverSurfaceAlt,
+    fieldLine: Color(0xFF6A7685),
+    ink: SpaceColors.driverInk,
+    inkSoft: SpaceColors.driverInkSoft,
+    primary: SpaceColors.driverAccent,
+    onPrimary: SpaceColors.driverOnAccent,
+    line: SpaceColors.driverLine,
+    danger: Color(0xFFFF9C94),
+    radius: 10,
+    buttonHeight: 60,
   );
 
   static const _provider = _Palette(
