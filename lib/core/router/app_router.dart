@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/flavor/app_flavor.dart';
+import 'package:montotem/core/router/route_guard.dart';
 
 // ── Admin ──────────────────────────────────────────────────────────────
 import 'package:montotem/features/admin/presentation/admin_control_tower_screen.dart';
@@ -85,36 +86,8 @@ class AppRouter {
 
   static bool? _adminCache;
   static String? _roleCache;
+  static bool? _completeCache;
   static final _AuthRefresh _refresh = _AuthRefresh();
-
-  static const List<String> _publics = [
-    '/',
-    '/explore',
-    '/welcome',
-    '/join',
-    '/login',
-    '/pro',
-    '/pro/login',
-    '/pro/register',
-    '/driver/login',
-    '/forgot-password',
-    // Route debug reservee au build development (jamais en release).
-    if (!kReleaseMode) '/debug',
-    '/admin/login',
-    '/sos',
-    '/emergency',
-    '/survie',
-    // Diagnostic panne : visible même aux visiteurs (la commande exige un
-    // compte côté serveur).
-    '/assistant/panne',
-  ];
-
-  static bool _estPublic(String path) {
-    if (_publics.contains(path)) return true;
-    if (path.startsWith('/register')) return true;
-    if (path.startsWith('/emergency/')) return true;
-    return false;
-  }
 
   static Future<String?> _redirectGuard(
     BuildContext context,
@@ -123,119 +96,48 @@ class AppRouter {
     final loc = state.matchedLocation;
     final session = Supabase.instance.client.auth.currentSession;
 
-    // 1. Racine '/' : la carte s'ouvre pour tout le monde (comme Google Maps).
-    //    Seuls les prestataires / admins web sont aiguillés vers leur espace.
-    if (loc == '/explore') return '/';
-    if (loc == '/') {
-      // Les apps pro / driver / admin n'ont pas de carte publique :
-      // tout visiteur de '/' est renvoyé chez lui.
-      if (AppFlavor.current != AppFlavor.client) {
-        final dest = await _aiguillerApresConnexion();
-        return dest == '/home' ? AppFlavor.current.doorRoute : dest;
-      }
-      if (session == null) return null;
-      final dest = await _aiguillerApresConnexion();
-      if (dest == '/home') return null; // client → la carte
-      // L'app client reste 100% client : un prestataire est renvoyé à sa
-      // porte, pas téléporté dans l'espace Pro.
-      if (dest == '/provider/home') return '/pro/login';
-      return dest; // admin sur le web → console
-    }
+    final AuthSnapshot auth = session == null
+        ? const AuthSnapshot.visiteur()
+        : await _instantane(loc);
 
-    if (_estPublic(loc)) return null;
-
-    if (session == null) {
-      if (loc.startsWith('/admin')) return '/admin/login';
-      if (loc.startsWith('/driver')) return '/driver/login';
-      if (loc.startsWith('/provider')) return '/pro/login';
-      return '/login';
-    }
-
-    if (loc.startsWith('/admin') && !await _estAdmin()) {
-      // Dans la console admin, un non-admin est renvoyé à la porte admin ;
-      // dans les autres apps, à l'accueil.
-      return AppFlavor.current == AppFlavor.admin ? '/admin/login' : '/home';
-    }
-
-    if (loc.startsWith('/provider') || loc.startsWith('/driver')) {
-      final role = await _role();
-      if (role != null && role != 'provider') return '/home';
-    } else if (_estEcranClient(loc)) {
-      final role = await _role();
-      if (role == 'provider') return '/pro/login';
-    }
-
-    return null;
+    return RouteGuard.decide(
+      location: loc,
+      flavor: AppFlavor.current,
+      auth: auth,
+      releaseMode: kReleaseMode,
+    );
   }
 
-  static const List<String> _ecransClient = [
-    '/home',
-    '/matching',
-    '/nouvelle-demande',
-    '/mes-demandes',
-    '/account',
-    '/ride/new',
-    '/coffres',
-    '/rides',
-  ];
-
-  static bool _estEcranClient(String path) =>
-      _ecransClient.any((p) => path == p || path.startsWith('$p/'));
-
-  static Future<String?> _role() async {
-    if (_roleCache != null) return _roleCache;
-    try {
-      final client = Supabase.instance.client;
-      final uid = client.auth.currentUser?.id;
-      if (uid == null) return null;
-      final row = await client
-          .from('profiles')
-          .select('role')
-          .eq('id', uid)
-          .maybeSingle();
-      _roleCache = row?['role']?.toString();
-      return _roleCache;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<String> _aiguillerApresConnexion() async {
-    try {
-      final client = Supabase.instance.client;
-      final uid = client.auth.currentUser?.id;
-      // '/home' redirige vers '/' : on évite la boucle '/explore' → '/'.
-      if (uid == null) return '/home';
-
-      final row = await client
-          .from('profiles')
-          .select('role, inscription_complete')
-          .eq('id', uid)
-          .maybeSingle();
-
-      if (row == null || row['inscription_complete'] != true) {
-        // Aiguillage par application : le client complete son profil client,
-        // l'app Pro propose ses DEUX portes (service prestataire / conducteur),
-        // les autres (driver) gardent le selecteur de roles historique.
-        return switch (AppFlavor.current) {
-          AppFlavor.pro => '/register/provider',
-          AppFlavor.client => '/register/client',
-          AppFlavor.driver => '/register/driver',
-          AppFlavor.admin => '/admin/login',
-        };
+  /// Construit l'instantané d'authentification : rôle et complétude depuis
+  /// `profiles`, statut admin depuis la RPC `is_admin` (seulement pour les
+  /// routes /admin). Caches invalidés à chaque changement d'état auth.
+  static Future<AuthSnapshot> _instantane(String loc) async {
+    final client = Supabase.instance.client;
+    var role = _roleCache;
+    var complete = _completeCache;
+    if (role == null || complete == null) {
+      try {
+        final uid = client.auth.currentUser?.id;
+        if (uid == null) return const AuthSnapshot.visiteur();
+        final row = await client
+            .from('profiles')
+            .select('role, inscription_complete')
+            .eq('id', uid)
+            .maybeSingle();
+        role = row?['role']?.toString();
+        complete = row?['inscription_complete'] == true;
+        _roleCache = role;
+        _completeCache = complete;
+      } catch (_) {
+        complete = false;
       }
-
-      final role = row['role']?.toString();
-      return switch (role) {
-        // Chaque application renvoie chez elle : Driver -> /driver/home,
-        // Pro -> /provider/home (voir AppFlavor.homeRoute).
-        'provider' => AppFlavor.current.homeRoute,
-        'admin' => kIsWeb ? '/admin/dashboard' : '/home',
-        _ => '/home',
-      };
-    } catch (_) {
-      return '/home';
     }
+    final admin = loc.startsWith('/admin') ? await _estAdmin() : false;
+    return AuthSnapshot.utilisateur(
+      role: role,
+      inscriptionComplete: complete,
+      isAdmin: admin,
+    );
   }
 
   static Future<bool> _estAdmin() async {
