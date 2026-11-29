@@ -229,7 +229,6 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
         kind: _kind,
         depart: d,
         arrivee: a,
-        tarifFcfa: _tarif,
         paiement: _paiement,
         adresseDepart: _texteOuNull(_repereDepart),
         adresseArrivee: _texteOuNull(_repereArrivee),
