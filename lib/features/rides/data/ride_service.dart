@@ -44,7 +44,6 @@ class RideService {
     required RideKind kind,
     required LatLng depart,
     required LatLng arrivee,
-    required int tarifFcfa,
     required RidePaymentMethod paiement,
     String? adresseDepart,
     String? adresseArrivee,
@@ -60,7 +59,6 @@ class RideService {
           'lngDepart': depart.longitude,
           'latArrivee': arrivee.latitude,
           'lngArrivee': arrivee.longitude,
-          'tarifFcfa': tarifFcfa,
           'paiement': paiement.code,
           'adresseDepart': adresseDepart,
           'adresseArrivee': adresseArrivee,
@@ -76,7 +74,6 @@ class RideService {
       kind: kind,
       depart: depart,
       arrivee: arrivee,
-      tarifFcfa: tarifFcfa,
       paiement: paiement,
       adresseDepart: adresseDepart,
       adresseArrivee: adresseArrivee,
@@ -87,7 +84,6 @@ class RideService {
     required RideKind kind,
     required LatLng depart,
     required LatLng arrivee,
-    required int tarifFcfa,
     required RidePaymentMethod paiement,
     String? adresseDepart,
     String? adresseArrivee,
@@ -100,7 +96,6 @@ class RideService {
         'p_pickup_lng': depart.longitude,
         'p_dropoff_lat': arrivee.latitude,
         'p_dropoff_lng': arrivee.longitude,
-        'p_fare_fcfa': tarifFcfa,
         'p_payment_method': paiement.code,
         'p_pickup_address': adresseDepart,
         'p_dropoff_address': adresseArrivee,
@@ -122,7 +117,6 @@ class RideService {
           'p_pickup_lng': (p['lngDepart'] as num).toDouble(),
           'p_dropoff_lat': (p['latArrivee'] as num).toDouble(),
           'p_dropoff_lng': (p['lngArrivee'] as num).toDouble(),
-          'p_fare_fcfa': (p['tarifFcfa'] as num).toInt(),
           'p_payment_method': p['paiement'],
           'p_pickup_address': p['adresseDepart'],
           'p_dropoff_address': p['adresseArrivee'],
@@ -160,24 +154,64 @@ class RideService {
   });
 
   /// action : accept | arrived | start | complete | cancel.
-  /// Retourne le nouveau statut.
+  /// Retourne le nouveau statut. Hors ligne : l'action est rangée dans
+  /// l'outbox (clé unique par action : idempotence au rejeu) et partira au
+  /// retour du réseau ; le statut retourné est alors inconnu.
   Future<String> action(
     String id,
     String action, {
     int? tarifFcfa,
     String? motif,
-  }) => _run(() async {
-    final statut = await _sb.rpc(
-      'ride_action',
-      params: {
-        'p_ride': id,
-        'p_action': action,
-        'p_fare': tarifFcfa,
-        'p_reason': motif,
-      },
-    );
-    return '$statut';
-  });
+  }) async {
+    if (await OutboxService.reseauIndisponible()) {
+      await OutboxService.instance.enregistrer(
+        kind: 'ride_action',
+        clientRequestId: OutboxService.cleAction('ride', id, action),
+        payload: {
+          'id': id,
+          'action': action,
+          'tarifFcfa': tarifFcfa,
+          'motif': motif,
+        },
+      );
+      throw const RideException(
+        'Hors ligne : votre action est enregistrée. Elle sera envoyée '
+        'automatiquement dès que le réseau revient.',
+      );
+    }
+    return _run(() async {
+      final statut = await _sb.rpc(
+        'ride_action',
+        params: {
+          'p_ride': id,
+          'p_action': action,
+          'p_fare': tarifFcfa,
+          'p_reason': motif,
+        },
+      );
+      return '$statut';
+    });
+  }
+
+  /// Rejoue une action de course mise en file hors ligne.
+  /// true : consommée. false : refus métier définitif du serveur (la tâche
+  /// est retirée). Exception : échec réseau transitoire (réessai).
+  Future<bool> rejouerAction(Map<String, dynamic> p) async {
+    try {
+      await _sb.rpc(
+        'ride_action',
+        params: {
+          'p_ride': p['id'],
+          'p_action': p['action'],
+          'p_fare': (p['tarifFcfa'] as num?)?.toInt(),
+          'p_reason': p['motif'],
+        },
+      );
+      return true;
+    } on PostgrestException {
+      return false;
+    }
+  }
 
   /// Envoie la position du conducteur ; retourne le statut courant.
   Future<String> envoyerPosition(String id, double lat, double lng) =>
@@ -190,14 +224,42 @@ class RideService {
       });
 
   /// Confirme la fin de course avec le code a 6 chiffres transmis par le
-  /// client. Retourne le nouveau statut ('completed').
-  Future<String> confirmerFin(String id, String code) => _run(() async {
-    final statut = await _sb.rpc(
-      'ride_confirm_otp',
-      params: {'p_ride': id, 'p_code': code},
-    );
-    return '$statut';
-  });
+  /// client. Retourne le nouveau statut ('completed'). Hors ligne : mise en
+  /// file (clé unique par course) et envoi au retour du réseau.
+  Future<String> confirmerFin(String id, String code) async {
+    if (await OutboxService.reseauIndisponible()) {
+      await OutboxService.instance.enregistrer(
+        kind: 'ride_confirm_otp',
+        clientRequestId: OutboxService.cleAction('ride', id, 'confirm-otp'),
+        payload: {'id': id, 'code': code},
+      );
+      throw const RideException(
+        'Hors ligne : la confirmation est enregistrée. Elle sera envoyée '
+        'automatiquement dès que le réseau revient.',
+      );
+    }
+    return _run(() async {
+      final statut = await _sb.rpc(
+        'ride_confirm_otp',
+        params: {'p_ride': id, 'p_code': code},
+      );
+      return '$statut';
+    });
+  }
+
+  /// Rejoue une confirmation de fin de course mise en file hors ligne.
+  /// Même contrat que [rejouerAction].
+  Future<bool> rejouerConfirmationFin(Map<String, dynamic> p) async {
+    try {
+      await _sb.rpc(
+        'ride_confirm_otp',
+        params: {'p_ride': p['id'], 'p_code': p['code']},
+      );
+      return true;
+    } on PostgrestException {
+      return false;
+    }
+  }
 
   /// Avis de fin de course (étoiles 1-5, commentaire de 500 caractères
   /// maximum). Le serveur valide course terminée, client et unicité, crédite
@@ -260,7 +322,15 @@ class RideService {
         .toList();
   });
 
-  RealtimeChannel ecouterCourse(String id, void Function() onChange) {
+  /// Écoute une course précise (filtre serveur eq id) et signale
+  /// [onAbonne] à chaque (re)souscription : le rafraîchissement lancé là
+  /// remplace le polling périodique, y compris après une coupure réseau que
+  /// Realtime vient de combler.
+  RealtimeChannel ecouterCourse(
+    String id,
+    void Function() onChange, {
+    void Function()? onAbonne,
+  }) {
     final canal = _sb.channel('ride-$id');
     canal
         .onPostgresChanges(
@@ -274,22 +344,36 @@ class RideService {
           ),
           callback: (_) => onChange(),
         )
-        .subscribe();
+        .subscribe((status, _) {
+          if (status == RealtimeSubscribeStatus.subscribed) onAbonne?.call();
+        });
     return canal;
   }
 
-  /// Toutes mes courses (la RLS filtre côté serveur).
-  RealtimeChannel ecouterMesCourses(void Function() onChange) {
-    final canal = _sb.channel('my-rides-${currentUserId ?? 'anon'}');
-    canal
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'rides',
-          callback: (_) => onChange(),
-        )
-        .subscribe();
-    return canal;
+  /// Toutes mes courses (la RLS filtre côté serveur). [colonneUtilisateur]
+  /// ('client_id' ou 'provider_id') pose en plus un filtre serveur sur
+  /// l'identifiant : Realtime ne livre plus que les changements des lignes de
+  /// l'utilisateur, au lieu d'évaluer toute la table pour ce client.
+  RealtimeChannel ecouterMesCourses(
+    void Function() onChange, {
+    String? colonneUtilisateur,
+  }) {
+    final uid = currentUserId;
+    final canal = _sb.channel('my-rides-${uid ?? 'anon'}');
+    canal.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'rides',
+      filter: colonneUtilisateur == null || uid == null
+          ? null
+          : PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: colonneUtilisateur,
+              value: uid,
+            ),
+      callback: (_) => onChange(),
+    );
+    return canal.subscribe();
   }
 
   Future<void> arreter(RealtimeChannel canal) async {
