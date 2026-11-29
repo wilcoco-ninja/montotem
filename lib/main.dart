@@ -172,6 +172,7 @@ Future<void> runMonTotemApp() async {
               'ride_confirm_otp',
               rides.rejouerConfirmationFin,
             )
+            ..enregistrerHandler('ride_avis', rides.rejouerAvis)
             ..enregistrerHandler('mission_action', missions.rejouerAgir)
             ..enregistrerHandler('mission_cancel', missions.rejouerAnnulation)
             ..enregistrerHandler('mission_avis', missions.rejouerAvis);

@@ -168,6 +168,7 @@ class MatchingService {
       clientsInsatisfaits: (m['clients_insatisfaits'] as num?)?.toInt() ?? 0,
       missionsCompletees: (m['missions_completees'] as num?)?.toInt() ?? 0,
       statutMission: m['statut_mission'] as String?,
+      nbAvis: (m['nb_avis'] as num?)?.toInt() ?? 0,
       finAbonnement: m['fin_abonnement'] != null
           ? DateTime.tryParse('${m['fin_abonnement']}')
           : null,

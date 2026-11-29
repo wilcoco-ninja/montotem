@@ -388,6 +388,23 @@ class MissionService {
     });
   });
 
+  /// Moyenne et nombre d'avis d'un prestataire, calculés côté serveur
+  /// (agrégat de mission_reviews : missions et courses confondues).
+  Future<({int nbAvis, double note})> statsAvis(String providerId) =>
+      _run(() async {
+        final r = await _sb.rpc(
+          'provider_review_stats',
+          params: {'p_provider': providerId},
+        );
+        final m = r is Map
+            ? Map<String, dynamic>.from(r)
+            : const <String, dynamic>{};
+        return (
+          nbAvis: (m['nb_avis'] as num?)?.toInt() ?? 0,
+          note: (m['note_moyenne'] as num?)?.toDouble() ?? 0,
+        );
+      });
+
   /// Indicateurs du prestataire connecté (note, missions, disponibilité).
   Future<Map<String, dynamic>?> maStats() => _run(() async {
     final uid = currentUserId;
