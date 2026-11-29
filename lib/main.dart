@@ -17,6 +17,7 @@ import 'core/power/power_mode_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
 import 'core/storage/session_securisee.dart';
+import 'core/tracking/suivi_premier_plan.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/sos_button.dart';
 import 'core/widgets/space_scope.dart';
@@ -133,6 +134,19 @@ Future<void> runMonTotemApp() async {
 
       if (startupError == null) {
         try {
+          SuiviPremierPlan.init();
+        } catch (e, stackTrace) {
+          developer.log(
+            'Erreur initialisation suivi premier plan',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'Main',
+          );
+        }
+      }
+
+      if (startupError == null) {
+        try {
           await PushService.instance.init();
         } catch (e, stackTrace) {
           developer.log(
@@ -148,12 +162,19 @@ Future<void> runMonTotemApp() async {
         try {
           await LocalCache.instance.init();
           await OutboxService.instance.init();
+          final rides = RideService();
+          final missions = MissionService();
           OutboxService.instance
-            ..enregistrerHandler('create_ride', RideService().rejouerCreation)
+            ..enregistrerHandler('create_ride', rides.rejouerCreation)
+            ..enregistrerHandler('create_mission', missions.rejouerCreation)
+            ..enregistrerHandler('ride_action', rides.rejouerAction)
             ..enregistrerHandler(
-              'create_mission',
-              MissionService().rejouerCreation,
-            );
+              'ride_confirm_otp',
+              rides.rejouerConfirmationFin,
+            )
+            ..enregistrerHandler('mission_action', missions.rejouerAgir)
+            ..enregistrerHandler('mission_cancel', missions.rejouerAnnulation)
+            ..enregistrerHandler('mission_avis', missions.rejouerAvis);
           OutboxService.instance.demarrer();
         } catch (e, stackTrace) {
           developer.log(
