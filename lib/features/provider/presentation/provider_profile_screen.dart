@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -93,7 +95,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
 
   Future<void> _aller(String route) async {
     await context.push(route);
-    if (mounted) _charger();
+    if (mounted) unawaited(_charger());
   }
 
   Future<void> _deconnecter() async {
@@ -661,8 +663,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           ? 'Non renseigné : les clients ne peuvent payer qu\'en espèces'
           : '${m.methode.libelle} · ${m.numero}',
       onTap: () async {
-        await showProviderMomoSheet(context);
-        if (mounted) _charger();
+        unawaited(showProviderMomoSheet(context));
+        if (mounted) unawaited(_charger());
       },
     );
   }

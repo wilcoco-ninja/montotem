@@ -136,7 +136,7 @@ class OutboxService {
         final essais = (e['essais'] as num?)?.toInt() ?? 0;
         if (essais >= _essaisMax) continue;
         final dernier = (e['dernier'] as num?)?.toInt() ?? 0;
-        final delaiBase = 30000;
+        const delaiBase = 30000;
         final facteur = 1 << (essais >= 5 ? 5 : essais);
         final echeance = dernier + delaiBase * facteur;
         if (essais > 0 && maintenant < echeance) continue;
@@ -211,6 +211,13 @@ class OutboxService {
       );
     }
     traiter();
+  }
+
+  /// Arrête l'écoute réseau (le service vit avec l'app ; utile aux tests
+  /// et aux redémarrages à chaud pour ne pas laisser de souscription).
+  void arreter() {
+    _reseauSouscription?.cancel();
+    _reseauSouscription = null;
   }
 
   static bool _sansReseau(dynamic r) {

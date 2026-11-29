@@ -512,7 +512,7 @@ class PrevisionMeteo {
     }
     final max = temperatureMax;
     if (max != null && max >= 35) {
-      return "Journée très chaude (${max.round()} °C) : pensez à boire.";
+      return 'Journée très chaude (${max.round()} °C) : pensez à boire.';
     }
     if (jourEnsoleille) {
       return 'Soleil toute la journée : parfait pour rouler !';

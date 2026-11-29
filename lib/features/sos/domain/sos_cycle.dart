@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Cycle de vie complet d'une intervention SOS (validé côté serveur) :
 /// demande → acceptation → suivi → fin → paiement → avis.

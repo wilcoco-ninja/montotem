@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:go_router/go_router.dart';
@@ -85,9 +85,11 @@ class _QuickSignupScreenState extends State<QuickSignupScreen> {
     try {
       await _service.sendOtp(phone);
       if (!mounted) return;
-      context.push(
-        RegistrationRole.withRole('/register/quick/otp', _role),
-        extra: phone,
+      unawaited(
+        context.push(
+          RegistrationRole.withRole('/register/quick/otp', _role),
+          extra: phone,
+        ),
       );
     } on QuickAuthException catch (e) {
       if (mounted) setState(() => _error = e.message);

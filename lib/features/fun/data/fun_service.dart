@@ -52,7 +52,7 @@ class FunService {
       final brut = '${e.message} ${e.details ?? ''}';
       if (brut.contains('ETOILES_INSUFISANTES')) {
         throw const FunException(
-          "Il vous manque des étoiles pour ce coffre. Gagnez-en en laissant "
+          'Il vous manque des étoiles pour ce coffre. Gagnez-en en laissant '
           'des avis après vos courses !',
         );
       }

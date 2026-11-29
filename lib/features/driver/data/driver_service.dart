@@ -196,7 +196,7 @@ class DriverService {
       final data = await _sb.rpc('my_rides');
       final uid = currentUserId;
       return (data as List)
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((e) => Ride.fromJson(Map<String, dynamic>.from(e)))
           .where((r) => r.providerId == uid)
           .toList();

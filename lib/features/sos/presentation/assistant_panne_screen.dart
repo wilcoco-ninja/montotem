@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -472,20 +472,26 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
-        for (final n in SosNiveauSecurite.values)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: RadioListTile<SosNiveauSecurite>(
-              value: n,
-              groupValue: _niveau,
-              onChanged: (v) {
-                if (v != null) setState(() => _niveau = v);
-              },
-              secondary: Icon(_iconeNiveau(n), color: _couleurNiveau(n)),
-              title: Text(n.libelle),
-              subtitle: Text(n.consigne),
-            ),
+        RadioGroup<SosNiveauSecurite>(
+          groupValue: _niveau,
+          onChanged: (v) {
+            if (v != null) setState(() => _niveau = v);
+          },
+          child: Column(
+            children: [
+              for (final n in SosNiveauSecurite.values)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: RadioListTile<SosNiveauSecurite>(
+                    value: n,
+                    secondary: Icon(_iconeNiveau(n), color: _couleurNiveau(n)),
+                    title: Text(n.libelle),
+                    subtitle: Text(n.consigne),
+                  ),
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: 16),
         AppButton(
           label: 'Continuer : mon véhicule',
@@ -1038,7 +1044,7 @@ class _CarteResume extends StatelessWidget {
                   Expanded(
                     child: Text(
                       description!.trim(),
-                      style: TextStyle(fontStyle: FontStyle.italic),
+                      style: const TextStyle(fontStyle: FontStyle.italic),
                     ),
                   ),
                 ],

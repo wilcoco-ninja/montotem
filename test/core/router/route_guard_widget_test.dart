@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -88,15 +88,15 @@ Future<void> _pomper(
 
 void main() {
   const visiteur = AuthSnapshot.visiteur();
-  final client = AuthSnapshot.utilisateur(
+  const client = AuthSnapshot.utilisateur(
     role: 'client',
     inscriptionComplete: true,
   );
-  final provider = AuthSnapshot.utilisateur(
+  const provider = AuthSnapshot.utilisateur(
     role: 'provider',
     inscriptionComplete: true,
   );
-  final admin = AuthSnapshot.utilisateur(
+  const admin = AuthSnapshot.utilisateur(
     role: 'admin',
     inscriptionComplete: true,
     isAdmin: true,
@@ -213,7 +213,7 @@ void main() {
         tester,
         url: '/',
         flavor: AppFlavor.pro,
-        auth: AuthSnapshot.utilisateur(
+        auth: const AuthSnapshot.utilisateur(
           role: 'provider',
           inscriptionComplete: false,
         ),
@@ -234,7 +234,7 @@ void main() {
       tester,
       url: '/',
       flavor: AppFlavor.client,
-      auth: AuthSnapshot.utilisateur(
+      auth: const AuthSnapshot.utilisateur(
         role: 'client',
         inscriptionComplete: false,
       ),

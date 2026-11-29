@@ -1,7 +1,8 @@
 import 'dart:developer' as developer;
+import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -19,7 +20,7 @@ import 'package:montotem/features/auth/presentation/widgets/photo_picker_field.d
 import 'package:montotem/features/provider/data/provider_catalog_service.dart';
 import 'package:montotem/features/provider/data/provider_skills_service.dart';
 import 'package:montotem/features/provider/domain/provider_trades.dart';
-import 'package:montotem/features/provider/presentation/widgets/position_picker_screen.dart';
+import 'package:montotem/features/onboarding/presentation/widgets/position_picker_screen.dart';
 
 class _Svc {
   _Svc({required this.id, required this.nom, required this.categorie});
@@ -208,7 +209,7 @@ class _ProviderRegistrationScreenState
       _longitude = resultat.longitude;
     });
 
-    _tenterGeocodageInverse(resultat);
+    unawaited(_tenterGeocodageInverse(resultat));
   }
 
   Future<void> _tenterGeocodageInverse(LatLng point) async {

@@ -170,11 +170,10 @@ class PushService {
   Future<void> _publierJeton() async {
     if (!_firebasePrete || _sb.auth.currentUser == null) return;
     try {
-      final jeton = await FirebaseMessaging.instance.getToken();
-      if (jeton != null) await _republierJeton(jeton);
-      FirebaseMessaging.instance.onTokenRefresh.listen(
+      FirebaseMessaging.instance.onRegistered.listen(
         (nouveau) => unawaited(_republierJeton(nouveau)),
       );
+      await FirebaseMessaging.instance.register();
     } catch (e) {
       developer.log('enregistrement jeton FCM', error: e, name: 'PushService');
     }
@@ -266,7 +265,7 @@ class PushService {
   Future<void> _ouvrir(Map<String, dynamic> data) async {
     final route = await _routePour(data);
     if (route == null) return;
-    AppRouter.router.push(route);
+    unawaited(AppRouter.router.push(route));
   }
 
   Future<String?> _routePour(Map<String, dynamic> d) async {

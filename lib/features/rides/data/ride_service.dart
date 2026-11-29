@@ -148,7 +148,7 @@ class RideService {
   Future<List<Ride>> mesCourses() => _run(() async {
     final data = await _sb.rpc('my_rides');
     return (data as List)
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map((e) => Ride.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   });
@@ -317,7 +317,7 @@ class RideService {
       params: {'p_lat': lat, 'p_lng': lng, 'p_radius_km': rayonKm},
     );
     return (data as List)
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map((e) => NearbyRide.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   });
