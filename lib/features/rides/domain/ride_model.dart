@@ -167,6 +167,7 @@ class Ride {
     this.clientPhone,
     this.providerPhone,
     this.providerMomo,
+    this.reviewed = false,
   });
 
   factory Ride.fromJson(Map<String, dynamic> j) {
@@ -213,6 +214,7 @@ class Ride {
               Map<String, dynamic>.from(j['provider_momo'] as Map),
             )
           : null,
+      reviewed: (j['reviewed'] as bool?) ?? false,
     );
   }
 
@@ -250,6 +252,9 @@ class Ride {
   final String? clientPhone;
   final String? providerPhone;
   final MomoAccount? providerMomo;
+
+  /// Avis déjà envoyé par le client pour cette course terminée.
+  final bool reviewed;
 
   /// Prix réellement dû : le prix final une fois la course terminée.
   int get prixFcfa => finalFareFcfa ?? fareFcfa;

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/features/sos/domain/sos_constants.dart';
+import 'package:montotem/features/sos/domain/sos_cycle.dart';
 
 /// Exception métier du module SOS. [code] reprend les codes renvoyés par
 /// la base (PANNE_INCOMPATIBLE, NON_CONNECTE, PRESTATAIRE_INCOMPATIBLE...).
@@ -86,6 +89,108 @@ class SosPrestataire {
       : nom;
 }
 
+/// Intervention SOS telle que renvoyée par la RPC `sos_details`.
+@immutable
+class SosIntervention {
+  const SosIntervention({
+    required this.id,
+    required this.prestataireId,
+    required this.vehiculeCode,
+    required this.panneCode,
+    required this.niveauSecurite,
+    required this.latitude,
+    required this.longitude,
+    required this.statut,
+    required this.creeLe,
+    this.repereLocal,
+    this.description,
+    this.devisTotalFcfa = 0,
+    this.events = const [],
+    this.avis,
+  });
+
+  factory SosIntervention.fromJson(Map<String, dynamic> j) {
+    final events = (j['events'] as List?)
+        ?.whereType<Map<String, dynamic>>()
+        .map((e) => SosEventJournal.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    final avisJson = j['avis'];
+    return SosIntervention(
+      id: '${j['id'] ?? ''}',
+      prestataireId: j['prestataire_id'] as String?,
+      vehiculeCode: '${j['vehicule_code'] ?? ''}',
+      panneCode: '${j['panne_code'] ?? ''}',
+      niveauSecurite: SosNiveauSecurite.fromCode(
+        j['niveau_securite'] as String?,
+      ),
+      latitude: (j['gps_lat'] as num?)?.toDouble() ?? 0,
+      longitude: (j['gps_lng'] as num?)?.toDouble() ?? 0,
+      statut: SosStatut.fromCode(j['statut'] as String?),
+      creeLe: DateTime.tryParse('${j['created_at'] ?? ''}') ?? DateTime.now(),
+      repereLocal: j['repere_local'] as String?,
+      description: j['description'] as String?,
+      devisTotalFcfa: (j['devis'] as Map?)?['total_fcfa'] is num
+          ? ((j['devis'] as Map)['total_fcfa'] as num).toInt()
+          : 0,
+      events: events ?? const [],
+      avis: avisJson is Map
+          ? SosAvis.fromJson(Map<String, dynamic>.from(avisJson))
+          : null,
+    );
+  }
+
+  final String id;
+  final String? prestataireId;
+  final String vehiculeCode;
+  final String panneCode;
+  final SosNiveauSecurite niveauSecurite;
+  final double latitude;
+  final double longitude;
+  final String? repereLocal;
+  final String? description;
+  final SosStatut statut;
+  final DateTime creeLe;
+  final int devisTotalFcfa;
+  final List<SosEventJournal> events;
+  final SosAvis? avis;
+}
+
+/// Ligne du journal (mission_events) d'une intervention.
+@immutable
+class SosEventJournal {
+  const SosEventJournal({
+    required this.kind,
+    required this.creeLe,
+    this.payload = const {},
+  });
+
+  factory SosEventJournal.fromJson(Map<String, dynamic> j) => SosEventJournal(
+    kind: '${j['kind'] ?? ''}',
+    creeLe: DateTime.tryParse('${j['created_at'] ?? ''}') ?? DateTime.now(),
+    payload: j['payload'] is Map
+        ? Map<String, dynamic>.from(j['payload'] as Map)
+        : const {},
+  );
+
+  final String kind;
+  final DateTime creeLe;
+  final Map<String, dynamic> payload;
+}
+
+/// Avis laissé par le client (sos_reviews).
+@immutable
+class SosAvis {
+  const SosAvis({required this.stars, this.comment});
+
+  factory SosAvis.fromJson(Map<String, dynamic> j) => SosAvis(
+    stars: (j['stars'] as num?)?.toInt() ?? 0,
+    comment: j['comment'] as String?,
+  );
+
+  final int stars;
+  final String? comment;
+}
+
 SosException _exception(Exception e) {
   if (e is PostgrestException) {
     final m = e.message;
@@ -136,6 +241,30 @@ class SosService {
 
   static final SosService instance = SosService._();
 
+  /// Délai d'attente par appel réseau (un serveur lent ne doit pas laisser
+  /// un client en panne devant un spinner infini).
+  static const Duration _delaiAppel = Duration(seconds: 12);
+
+  /// Exécute [action] avec un timeout, puis UNE relance automatique si le
+  /// délai est dépassé. Au 2èe échec : message clair au client.
+  static Future<T> _avecRelance<T>(Future<T> Function() action) async {
+    try {
+      return await action().timeout(_delaiAppel);
+    } on TimeoutException {
+      // Relance automatique unique : le réseau mobile retrouve parfois
+      // le signal en quelques secondes.
+      try {
+        return await action().timeout(_delaiAppel);
+      } on TimeoutException {
+        throw const SosException(
+          'Le serveur met trop de temps \u00e0 r\u00e9pondre. '
+          'V\u00e9rifiez votre r\u00e9seau puis r\u00e9essayez.',
+          code: 'DELAI_DEPASSE',
+        );
+      }
+    }
+  }
+
   /// Pannes autorisées pour un véhicule. Source locale (constantes) avec
   /// synchronisation depuis la base pour rester aligné si la matrice évolue.
   Future<List<SosPanne>> pannesPour(SosVehicule vehicule) async {
@@ -144,9 +273,11 @@ class SosService {
         .where((p) => codesLocaux.contains(p.code))
         .toList();
     try {
-      final data = await _sb.rpc(
-        'sos_pannes_pour_vehicule',
-        params: {'p_vehicule': vehicule.code},
+      final data = await _avecRelance(
+        () => _sb.rpc(
+          'sos_pannes_pour_vehicule',
+          params: {'p_vehicule': vehicule.code},
+        ),
       );
       if (data is List) {
         final serveur = data
@@ -172,16 +303,18 @@ class SosService {
     int limite = 8,
   }) async {
     try {
-      final data = await _sb.rpc(
-        'sos_match_providers',
-        params: {
-          'p_vehicule': vehicule.code,
-          'p_panne': panne.code,
-          'p_lat': latitude,
-          'p_lng': longitude,
-          'p_rayon_km': rayonKm,
-          'p_limit': limite,
-        },
+      final data = await _avecRelance(
+        () => _sb.rpc(
+          'sos_match_providers',
+          params: {
+            'p_vehicule': vehicule.code,
+            'p_panne': panne.code,
+            'p_lat': latitude,
+            'p_lng': longitude,
+            'p_rayon_km': rayonKm,
+            'p_limit': limite,
+          },
+        ),
       );
       if (data is! List) {
         return const [];
@@ -232,20 +365,22 @@ class SosService {
     String? description,
   }) async {
     try {
-      final id = await _sb.rpc(
-        'sos_demander_intervention',
-        params: {
-          'p_vehicule': vehicule.code,
-          'p_panne': panne.code,
-          'p_lat': latitude,
-          'p_lng': longitude,
-          'p_prestataire': prestataireId,
-          'p_niveau_securite': niveau?.code,
-          'p_repere_local': repereLocal,
-          'p_description': (description ?? '').trim().isEmpty
-              ? null
-              : (description ?? '').trim(),
-        },
+      final id = await _avecRelance(
+        () => _sb.rpc(
+          'sos_demander_intervention',
+          params: {
+            'p_vehicule': vehicule.code,
+            'p_panne': panne.code,
+            'p_lat': latitude,
+            'p_lng': longitude,
+            'p_prestataire': prestataireId,
+            'p_niveau_securite': niveau?.code,
+            'p_repere_local': repereLocal,
+            'p_description': (description ?? '').trim().isEmpty
+                ? null
+                : (description ?? '').trim(),
+          },
+        ),
       );
       return '$id';
     } catch (e) {
@@ -253,6 +388,111 @@ class SosService {
         throw _exception(e);
       }
       rethrow;
+    }
+  }
+
+  /// Détails d'une intervention (participants uniquement).
+  Future<SosIntervention> intervention(String id) async {
+    try {
+      final data = await _avecRelance(
+        () => _sb.rpc('sos_details', params: {'p_id': id}),
+      );
+      if (data is! Map) {
+        throw const SosException(
+          'Intervention introuvable.',
+          code: 'INTROUVABLE',
+        );
+      }
+      return SosIntervention.fromJson(Map<String, dynamic>.from(data));
+    } on Exception catch (e) {
+      throw _exception(e);
+    }
+  }
+
+  /// Prestataire : accepte (true) ou refuse (false) la demande.
+  Future<void> repondre(String id, {required bool accepter}) async {
+    try {
+      await _avecRelance(
+        () => _sb.rpc(
+          'sos_repondre_intervention',
+          params: {'p_id': id, 'p_accepter': accepter},
+        ),
+      );
+    } on Exception catch (e) {
+      throw _exception(e);
+    }
+  }
+
+  /// Prestataire : démarre le dépannage.
+  Future<void> demarrer(String id) =>
+      _transition('sos_demarrer_intervention', id);
+
+  /// Prestataire : clôture le dépannage.
+  Future<void> terminer(String id) =>
+      _transition('sos_terminer_intervention', id);
+
+  Future<void> _transition(String rpc, String id) async {
+    try {
+      await _avecRelance(() => _sb.rpc(rpc, params: {'p_id': id}));
+    } on Exception catch (e) {
+      throw _exception(e);
+    }
+  }
+
+  /// Client : déclare le paiement (à la fin du dépannage).
+  Future<void> payer(String id, SosMethodePaiement methode) async {
+    try {
+      await _avecRelance(
+        () => _sb.rpc(
+          'sos_payer_intervention',
+          params: {'p_id': id, 'p_methode': methode.code},
+        ),
+      );
+    } on Exception catch (e) {
+      throw _exception(e);
+    }
+  }
+
+  /// Client : laisse l'avis (1 seule fois, le serveur garantit l'unicité).
+  Future<void> noter(String id, int stars, String? commentaire) async {
+    try {
+      await _avecRelance(
+        () => _sb.rpc(
+          'sos_noter_intervention',
+          params: {
+            'p_id': id,
+            'p_note': stars,
+            'p_commentaire': (commentaire ?? '').trim().isEmpty
+                ? null
+                : (commentaire ?? '').trim(),
+          },
+        ),
+      );
+    } on Exception catch (e) {
+      throw _exception(e);
+    }
+  }
+
+  /// Prestataire : interventions qui lui sont adressées (les plus récentes).
+  Future<List<SosIntervention>> interventionsDuPrestataire() async {
+    try {
+      final lignes = await _avecRelance(
+        () => _sb
+            .from('sos_interventions')
+            .select(
+              'id, prestataire_id, vehicule_code, panne_code, '
+              'niveau_securite, gps_lat, gps_lng, repere_local, statut, '
+              'created_at, devis',
+            )
+            .eq('prestataire_id', _sb.auth.currentUser!.id)
+            .order('created_at', ascending: false)
+            .limit(30),
+      );
+      return lignes
+          .map((e) => SosIntervention.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return const [];
     }
   }
 

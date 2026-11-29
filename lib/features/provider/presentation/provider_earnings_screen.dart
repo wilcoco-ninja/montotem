@@ -86,7 +86,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
     _charger();
     _canalMissions = _missionService.ecouterMesMissions(() {
       if (mounted) _charger(silencieux: true);
-    });
+    }, colonneUtilisateur: 'provider_id');
     _canalWallet = _walletService.ecouter(() {
       if (mounted) _charger(silencieux: true);
     });
