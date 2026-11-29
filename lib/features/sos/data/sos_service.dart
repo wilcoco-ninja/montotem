@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/features/sos/domain/sos_constants.dart';
@@ -111,7 +111,7 @@ class SosIntervention {
 
   factory SosIntervention.fromJson(Map<String, dynamic> j) {
     final events = (j['events'] as List?)
-        ?.whereType<Map>()
+        ?.whereType<Map<String, dynamic>>()
         .map((e) => SosEventJournal.fromJson(Map<String, dynamic>.from(e)))
         .toList();
     final avisJson = j['avis'];
@@ -281,7 +281,7 @@ class SosService {
       );
       if (data is List) {
         final serveur = data
-            .whereType<Map>()
+            .whereType<Map<String, dynamic>>()
             .map((e) => SosPanne.fromJson(Map<String, dynamic>.from(e)))
             .toList();
         if (serveur.isNotEmpty) return serveur;
@@ -319,7 +319,7 @@ class SosService {
       if (data is! List) {
         return const [];
       }
-      final prestataires = data.whereType<Map>().map((e) {
+      final prestataires = data.whereType<Map<String, dynamic>>().map((e) {
         final j = Map<String, dynamic>.from(e);
         final devis = SosDevis.fromJson(
           Map<String, dynamic>.from(j['devis'] as Map? ?? const {}),
@@ -572,8 +572,8 @@ class ParCode {
     ),
     SosPanne(
       code: 'COURROIE_CASSEE',
-      libelle: "Courroie de scooter cassée (scooter : juste accélérer)",
-      description: "Transmission variateur-courroie : remplacement sur place.",
+      libelle: 'Courroie de scooter cassée (scooter : juste accélérer)',
+      description: 'Transmission variateur-courroie : remplacement sur place.',
       mainOeuvreFcfa: 3500,
       pieceObligatoire: true,
       pieceCode: 'COURROIE_SCOOTER',
@@ -582,7 +582,7 @@ class ParCode {
     ),
     SosPanne(
       code: 'CHAINE_CASSEE',
-      libelle: "Chaîne cassée (moto à vitesses)",
+      libelle: 'Chaîne cassée (moto à vitesses)',
       description: 'Kit chaîne : dérivation ou remplacement sur place.',
       mainOeuvreFcfa: 4000,
       pieceObligatoire: true,

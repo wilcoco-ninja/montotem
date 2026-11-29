@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -185,7 +185,7 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
           duration: Duration(seconds: 6),
         ),
       );
-      _charger(silencieux: true);
+      unawaited(_charger(silencieux: true));
     }
   }
 
@@ -204,7 +204,7 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
       ),
     );
     if (ok == true && mounted) {
-      _charger(silencieux: true);
+      unawaited(_charger(silencieux: true));
     }
   }
 

@@ -85,7 +85,7 @@ class AdminNotificationService {
       ]);
 
       final items = (resultats[0] as List)
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((e) => AdminNotification.fromJson(Map<String, dynamic>.from(e)))
           .toList();
       return AdminNotificationsPage(items: items, nonLues: resultats[1] as int);

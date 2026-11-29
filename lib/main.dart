@@ -3,7 +3,7 @@ import 'dart:developer' as developer;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart'; // ✅ corrigé
+import 'package:material_ui/material_ui.dart'; // ✅ corrigé
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -38,7 +38,7 @@ Future<void> bootstrap(AppFlavor flavor) async {
 /// Ancien `main()` renommé pour éviter le conflit avec les fichiers
 /// `main_client.dart` / `main_driver.dart` / `main_pro.dart`.
 Future<void> runMonTotemApp() async {
-  runZonedGuarded(
+  await runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
 

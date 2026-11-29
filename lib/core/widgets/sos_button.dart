@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,9 +11,14 @@ RoundedRectangleBorder get _sosShape =>
     RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
 
 /// Bouton SOS pour les barres d'application (≥ 52 dp, texte 19 px gras :
-/// blanc sur #D32F2F = 4,98:1, AAA « gros texte »).
+/// blanc sur #D32F2F = 4,98:1, AAA « gros texte »). [type] ouvre directement
+/// les questions d'une situation (ex. `accident`) via `/sos?type=…`.
 class SosAppBarButton extends StatelessWidget {
-  const SosAppBarButton({super.key});
+  const SosAppBarButton({super.key, this.type});
+
+  final String? type;
+
+  String get _cible => type == null ? '/sos' : '/sos?type=$type';
 
   @override
   Widget build(BuildContext context) {
@@ -28,9 +33,9 @@ class SosAppBarButton extends StatelessWidget {
           button: true,
           label: 'Urgence SOS. Ouvrir les secours',
           excludeSemantics: true,
-          onTap: () => context.push('/sos'),
+          onTap: () => context.push(_cible),
           child: FilledButton.icon(
-            onPressed: () => context.push('/sos'),
+            onPressed: () => context.push(_cible),
             icon: const Icon(Icons.emergency_rounded, size: 24),
             label: const Text('SOS'),
             style: FilledButton.styleFrom(

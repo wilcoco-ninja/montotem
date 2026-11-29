@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -1088,13 +1088,13 @@ class _ReportsTabState extends State<_ReportsTab>
           controller: controller,
           maxLines: 3,
           style: const TextStyle(color: _MC.ink),
-          decoration: InputDecoration(
+          decoration: const InputDecoration(
             labelText: 'Note / Raison (optionnel)',
-            labelStyle: const TextStyle(color: _MC.inkDim),
-            enabledBorder: const OutlineInputBorder(
+            labelStyle: TextStyle(color: _MC.inkDim),
+            enabledBorder: OutlineInputBorder(
               borderSide: BorderSide(color: _MC.line),
             ),
-            focusedBorder: const OutlineInputBorder(
+            focusedBorder: OutlineInputBorder(
               borderSide: BorderSide(color: _MC.info),
             ),
           ),
@@ -1420,7 +1420,7 @@ class _MissionDetailSheet extends StatelessWidget {
               McPanel(
                 title: 'EVENT LOG · ${events.length}',
                 child: events.isEmpty
-                    ? Text(
+                    ? const Text(
                         '—',
                         style: TextStyle(color: _MC.inkFaint, fontSize: 12),
                       )
@@ -1464,7 +1464,7 @@ class _MissionDetailSheet extends StatelessWidget {
               McPanel(
                 title: 'PAYMENTS · ${pays.length}',
                 child: pays.isEmpty
-                    ? Text(
+                    ? const Text(
                         '—',
                         style: TextStyle(color: _MC.inkFaint, fontSize: 12),
                       )
@@ -1502,7 +1502,7 @@ class _MissionDetailSheet extends StatelessWidget {
               McPanel(
                 title: 'COMMS · ${msgs.length}',
                 child: msgs.isEmpty
-                    ? Text(
+                    ? const Text(
                         '—',
                         style: TextStyle(color: _MC.inkFaint, fontSize: 12),
                       )

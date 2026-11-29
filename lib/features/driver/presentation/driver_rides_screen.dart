@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
@@ -152,7 +154,7 @@ class _DriverRidesScreenState extends State<DriverRidesScreen> {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                Text(label, style: TextStyle(fontSize: 13.5)),
+                Text(label, style: const TextStyle(fontSize: 13.5)),
               ],
             ),
           ),
@@ -172,7 +174,7 @@ class _DriverRidesScreenState extends State<DriverRidesScreen> {
       child: SoftCard(
         onTap: () async {
           await context.push('/driver/rides/${r.id}');
-          if (mounted) _charger();
+          if (mounted) unawaited(_charger());
         },
         child: Row(
           children: [

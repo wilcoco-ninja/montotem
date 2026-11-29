@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
@@ -68,7 +68,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       _info = info;
       _loading = false;
     });
-    _chargerProches();
+    unawaited(_chargerProches());
   }
 
   Future<void> _localiser() async {
@@ -84,7 +84,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         setState(() => _me = n);
         _envoyerPosition(q);
       }, onError: (_) {});
-      _chargerProches();
+      unawaited(_chargerProches());
     } catch (_) {
       // GPS indisponible : la carte reste sur Cotonou.
     }
@@ -135,7 +135,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       await _rides.action(n.id, 'accept');
       if (!mounted) return;
       await context.push('/driver/rides/${n.id}');
-      if (mounted) _chargerProches();
+      if (mounted) unawaited(_chargerProches());
     } on RideException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -447,7 +447,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       padding: const EdgeInsets.only(top: 12),
       child: Row(
         children: [
-          Icon(
+          const Icon(
             Icons.hourglass_top_rounded,
             size: 18,
             color: AppTheme.warningColor,
@@ -471,7 +471,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       onTap: () => context.push('/driver/rides'),
       child: Row(
         children: [
-          Icon(Icons.star_rounded, size: 20, color: AppTheme.warningColor),
+          const Icon(
+            Icons.star_rounded,
+            size: 20,
+            color: AppTheme.warningColor,
+          ),
           const SizedBox(width: 4),
           Text(
             info.noteMoyenne.toStringAsFixed(1),

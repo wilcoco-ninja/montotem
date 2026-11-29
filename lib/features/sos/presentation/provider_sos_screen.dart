@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:montotem/core/theme/app_theme.dart';
@@ -75,7 +77,7 @@ class _ProviderSosScreenState extends State<ProviderSosScreen> {
                               child: ListTile(
                                 onTap: () async {
                                   await context.push('/provider/sos/${i.id}');
-                                  if (mounted) _charger();
+                                  if (mounted) unawaited(_charger());
                                 },
                                 leading: Icon(
                                   Icons.report_problem_rounded,

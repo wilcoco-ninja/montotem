@@ -175,7 +175,7 @@ class Money implements Comparable<Money> {
   /// Partie entière (truncation vers zéro) en unités majeures.
   int get entier {
     if (devise.minorUnits == 0) return minorUnits;
-    final facteur = 100;
+    const facteur = 100;
     final negatif = minorUnits < 0;
     final abs = minorUnits.abs();
     final e = abs ~/ facteur;

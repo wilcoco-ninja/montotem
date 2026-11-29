@@ -37,7 +37,7 @@ class RideTariff {
     return brut.round().clamp(minFcfa, 500000);
   }
 
-  factory RideTariff.fromJson(Map json) {
+  factory RideTariff.fromJson(Map<String, dynamic> json) {
     return RideTariff(
       baseFcfa: (json['base_fcfa'] as num?)?.toInt() ?? 300,
       kmFcfa: (json['km_fcfa'] as num?)?.toInt() ?? 150,
@@ -77,7 +77,7 @@ class RideTariffs {
     'ride_kloboto_per_km_fcfa',
   ];
 
-  factory RideTariffs.fromRows(List rows) {
+  factory RideTariffs.fromRows(List<dynamic> rows) {
     const def = RideTariffs();
     var zem = def.zemidjan;
     var clo = def.cloboto;

@@ -233,7 +233,7 @@ class WalletConfig {
     var travel = 15;
     var seuil = -2000;
     var plafond = 5000;
-    for (final r in rows.whereType<Map>()) {
+    for (final r in rows.whereType<Map<String, dynamic>>()) {
       final valeur = (r['value_int'] as num?)?.toInt();
       if (valeur == null) continue;
       switch (r['key']) {

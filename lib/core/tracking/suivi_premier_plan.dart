@@ -213,7 +213,7 @@ class SuiviTaskHandler extends TaskHandler {
   ) async {
     await Supabase.initialize(
       url: url,
-      anonKey: cle,
+      publishableKey: cle,
       authOptions: const FlutterAuthClientOptions(
         localStorage: SessionSecuriseeLecture(),
         authFlowType: AuthFlowType.pkce,
