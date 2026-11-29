@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -331,7 +331,7 @@ class _SurvivalKitScreenState extends State<SurvivalKitScreen> {
                       foregroundColor: AppColors.navyOnDark,
                     ),
                     onPressed: () => context.push('/sos'),
-                    icon: TotemIcon(
+                    icon: const TotemIcon(
                       TotemGlyph.sos,
                       size: 30,
                       accent: AppColors.navyOnDark,
@@ -341,7 +341,7 @@ class _SurvivalKitScreenState extends State<SurvivalKitScreen> {
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () => context.go('/explore'),
-                    icon: TotemIcon(
+                    icon: const TotemIcon(
                       TotemGlyph.depannage,
                       size: 28,
                       color: AppColors.brandYellow,
@@ -509,7 +509,7 @@ class _GrosBoutonSos extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(
+                const Icon(
                   Icons.chevron_right_rounded,
                   color: AppColors.navy,
                   size: 32,
@@ -535,7 +535,7 @@ class _TitreSection extends StatelessWidget {
         header: true,
         child: Text(
           texte.toUpperCase(),
-          style: TextStyle(
+          style: const TextStyle(
             color: AppColors.brandYellow,
             fontSize: 15,
             fontWeight: FontWeight.w900,
@@ -730,7 +730,7 @@ class _BaliseScreenState extends State<_BaliseScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: _allume ? AppColors.brandYellow : scheme.background,
+      backgroundColor: _allume ? AppColors.brandYellow : scheme.surface,
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => Navigator.of(context).pop(),

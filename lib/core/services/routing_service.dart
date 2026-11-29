@@ -1,7 +1,6 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:latlong2/latlong.dart';
 
 /// Résultat d'un calcul d'itinéraire
@@ -86,6 +85,16 @@ class RouteResult {
 class RoutingService {
   static const String _baseUrl = 'https://router.project-osrm.org/route/v1';
 
+  /// Client unique, timeouts courts : un itinéraire qui tarde n'est
+  /// plus un itinéraire — le fallback ligne droite prend le relais.
+  static final Dio _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 8),
+    ),
+  );
+
   /// Calcule un itinéraire entre deux points
   ///
   /// [origin] Point de départ
@@ -107,26 +116,17 @@ class RoutingService {
         '$_baseUrl/$profile/${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}?overview=full&geometries=geojson&alternatives=${alternatives > 0 ? 'true' : 'false'}',
       );
 
-      final response = await http
-          .get(url)
-          .timeout(
-            const Duration(seconds: 15),
-            onTimeout: () => throw Exception('Timeout du service de routing'),
-          );
-
-      if (response.statusCode != 200) {
-        throw Exception('Erreur OSRM: ${response.statusCode}');
+      final response = await _dio.getUri<Map<String, dynamic>>(url);
+      final data = response.data;
+      if (data == null) {
+        throw Exception('Réponse OSRM vide');
       }
 
-      final data = json.decode(response.body);
-
-      if (data['code'] != 'Ok' ||
-          data['routes'] == null ||
-          data['routes'].isEmpty) {
+      final routes = data['routes'];
+      if (data['code'] != 'Ok' || routes is! List || routes.isEmpty) {
         throw Exception('Aucun itinéraire trouvé');
       }
 
-      final routes = data['routes'] as List;
       final results = <RouteResult>[];
 
       for (var i = 0; i < routes.length; i++) {

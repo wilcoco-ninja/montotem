@@ -1,25 +1,19 @@
-# This file configures the analyzer, which statically analyzes Dart code to
-# check for errors, warnings, and lints.
-#
-# The issues identified by the analyzer are surfaced in the UI of Dart-enabled
-# IDEs (https://dart.dev/tools#ides-and-editors). The analyzer can also be
-# invoked from the command line by running `flutter analyze`.
+# Analyse statique stricte : chaque warning est une dette potentielle en
+# terrain réel. Les règles const/typage évitent les reconstructions
+# inutiles et les oublis de retour ; avoid_print impose le logging
+# développeur (dart:developer) ; unawaited_futures/use_build_context_
+# synchronously protègent les parcours asynchrones (outbox, realtime).
 
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
   language:
-    strict-casts: false
+    strict-casts: true
+    strict-raw-types: true
   errors:
     unused_import: warning
     dead_code: warning
-    unawaited_futures: ignore
-    prefer_const_constructors: ignore
-    prefer_const_declarations: ignore
-    use_build_context_synchronously: ignore
-    deprecated_member_use: ignore
-    argument_type_not_assignable: warning
-    invalid_assignment: warning
+    invalid_annotation_target: ignore
   exclude:
     - build/**
     - android/**
@@ -28,9 +22,20 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
-    - "**/*.g.dart"
-    - "**/*.freezed.dart"
 
 linter:
   rules:
+    - always_declare_return_types
+    - avoid_print
     - avoid_relative_lib_imports
+    - avoid_unnecessary_containers
+    - cancel_subscriptions
+    - prefer_const_constructors
+    - prefer_const_constructors_in_immutables
+    - prefer_const_declarations
+    - prefer_final_locals
+    - prefer_single_quotes
+    - unawaited_futures
+    - unnecessary_late
+    - use_build_context_synchronously
+    - use_key_in_widget_constructors

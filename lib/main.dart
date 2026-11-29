@@ -3,7 +3,7 @@ import 'dart:developer' as developer;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart'; // ✅ corrigé
+import 'package:material_ui/material_ui.dart'; // ✅ corrigé
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -17,13 +17,15 @@ import 'core/power/power_mode_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
 import 'core/storage/session_securisee.dart';
+import 'core/tracking/suivi_premier_plan.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/sos_button.dart';
-import 'core/widgets/space_scope.dart';
+import 'core/theme/space_scope.dart';
 import 'core/widgets/survival_shell.dart';
 import 'features/emergency/data/emergency_numbers_repository.dart';
 import 'features/emergency/data/emergency_places_repository.dart';
 import 'features/requests/data/mission_service.dart';
+import 'features/weather/application/weather_provider.dart';
 import 'features/rides/data/ride_service.dart';
 
 /// ✅ Nouveau : point d'entrée commun aux 3 apps (client / driver / pro).
@@ -36,7 +38,7 @@ Future<void> bootstrap(AppFlavor flavor) async {
 /// Ancien `main()` renommé pour éviter le conflit avec les fichiers
 /// `main_client.dart` / `main_driver.dart` / `main_pro.dart`.
 Future<void> runMonTotemApp() async {
-  runZonedGuarded(
+  await runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
 
@@ -133,6 +135,19 @@ Future<void> runMonTotemApp() async {
 
       if (startupError == null) {
         try {
+          SuiviPremierPlan.init();
+        } catch (e, stackTrace) {
+          developer.log(
+            'Erreur initialisation suivi premier plan',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'Main',
+          );
+        }
+      }
+
+      if (startupError == null) {
+        try {
           await PushService.instance.init();
         } catch (e, stackTrace) {
           developer.log(
@@ -148,12 +163,20 @@ Future<void> runMonTotemApp() async {
         try {
           await LocalCache.instance.init();
           await OutboxService.instance.init();
+          final rides = RideService();
+          final missions = MissionService();
           OutboxService.instance
-            ..enregistrerHandler('create_ride', RideService().rejouerCreation)
+            ..enregistrerHandler('create_ride', rides.rejouerCreation)
+            ..enregistrerHandler('create_mission', missions.rejouerCreation)
+            ..enregistrerHandler('ride_action', rides.rejouerAction)
             ..enregistrerHandler(
-              'create_mission',
-              MissionService().rejouerCreation,
-            );
+              'ride_confirm_otp',
+              rides.rejouerConfirmationFin,
+            )
+            ..enregistrerHandler('ride_avis', rides.rejouerAvis)
+            ..enregistrerHandler('mission_action', missions.rejouerAgir)
+            ..enregistrerHandler('mission_cancel', missions.rejouerAnnulation)
+            ..enregistrerHandler('mission_avis', missions.rejouerAvis);
           OutboxService.instance.demarrer();
         } catch (e, stackTrace) {
           developer.log(
@@ -176,6 +199,7 @@ Future<void> runMonTotemApp() async {
                   ChangeNotifierProvider(
                     create: (_) => PowerModeController()..demarrer(),
                   ),
+                  ChangeNotifierProvider(create: (_) => WeatherProvider()),
                 ],
                 child: const MonTotemApp(),
               ),

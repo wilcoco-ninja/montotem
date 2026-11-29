@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/space_theme.dart';
@@ -7,40 +7,32 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('SpaceTheme : un thème distinct par espace', () {
-    test(
-      'les 4 espaces ont chacun leur ThemeData (identités distinctes)',
-      skip:
-          'Activé à la fusion de la phase 8 (PR #8) : à la base audit '
-          'ed6ca96, AppSpace.driver partage encore la palette prestataire ; '
-          'ce test verrouille le critère « thèmes distincts » dès la fusion.',
-      () {
-        ThemeData theme(AppSpace space) =>
-            SpaceTheme.of(space, Brightness.light);
-        final client = theme(AppSpace.client);
-        final driver = theme(AppSpace.driver);
-        final pro = theme(AppSpace.provider);
-        final admin = theme(AppSpace.admin);
+    test('les 4 espaces ont chacun leur ThemeData (identités distinctes)', () {
+      ThemeData theme(AppSpace space) => SpaceTheme.of(space, Brightness.light);
+      final client = theme(AppSpace.client);
+      final driver = theme(AppSpace.driver);
+      final pro = theme(AppSpace.provider);
+      final admin = theme(AppSpace.admin);
 
-        expect(identical(client, driver), isFalse);
-        expect(identical(driver, pro), isFalse);
-        expect(identical(pro, admin), isFalse);
-        expect(identical(client, admin), isFalse);
-        expect(identical(client, pro), isFalse);
-        expect(identical(driver, admin), isFalse);
+      expect(identical(client, driver), isFalse);
+      expect(identical(driver, pro), isFalse);
+      expect(identical(pro, admin), isFalse);
+      expect(identical(client, admin), isFalse);
+      expect(identical(client, pro), isFalse);
+      expect(identical(driver, admin), isFalse);
 
-        bool distinct(ThemeData a, ThemeData b) =>
-            a.colorScheme.primary != b.colorScheme.primary ||
-            a.colorScheme.surface != b.colorScheme.surface ||
-            a.scaffoldBackgroundColor != b.scaffoldBackgroundColor;
+      bool distinct(ThemeData a, ThemeData b) =>
+          a.colorScheme.primary != b.colorScheme.primary ||
+          a.colorScheme.surface != b.colorScheme.surface ||
+          a.scaffoldBackgroundColor != b.scaffoldBackgroundColor;
 
-        expect(distinct(client, driver), isTrue);
-        expect(distinct(client, pro), isTrue);
-        expect(distinct(client, admin), isTrue);
-        expect(distinct(driver, pro), isTrue);
-        expect(distinct(driver, admin), isTrue);
-        expect(distinct(pro, admin), isTrue);
-      },
-    );
+      expect(distinct(client, driver), isTrue);
+      expect(distinct(client, pro), isTrue);
+      expect(distinct(client, admin), isTrue);
+      expect(distinct(driver, pro), isTrue);
+      expect(distinct(driver, admin), isTrue);
+      expect(distinct(pro, admin), isTrue);
+    });
 
     test('client : clair et sombre, deux variantes', () {
       final clair = SpaceTheme.of(AppSpace.client, Brightness.light);

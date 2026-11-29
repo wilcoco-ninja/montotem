@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Source UNIQUE des couleurs MONTOTEM (« Design 50 ans »).
 ///

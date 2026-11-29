@@ -41,7 +41,7 @@ class PaymentAccountService {
           .select()
           .eq('actif', true);
       return (data as List)
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((e) => PaymentAccount.fromJson(Map<String, dynamic>.from(e)))
           .where((c) => c.numero.isNotEmpty && c.operateur.isNotEmpty)
           .toList();
