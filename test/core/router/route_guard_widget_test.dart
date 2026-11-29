@@ -1,0 +1,254 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:montotem/core/flavor/app_flavor.dart';
+import 'package:montotem/core/router/route_guard.dart';
+
+/// Écrans marqueurs : chaque route affiche son nom, ce qui permet d'assertion
+/// sur l'écran réellement affiché après application des redirections.
+class _Ecran extends StatelessWidget {
+  const _Ecran(this.nom);
+
+  final String nom;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(child: Text(nom, textDirection: TextDirection.ltr)),
+  );
+}
+
+GoRouter _routeur({required AppFlavor flavor, required AuthSnapshot auth}) =>
+    GoRouter(
+      initialLocation: '/',
+      redirect: (context, state) => RouteGuard.decide(
+        location: state.matchedLocation,
+        flavor: flavor,
+        auth: auth,
+        isWeb: false,
+      ),
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const _Ecran('carte')),
+        GoRoute(path: '/login', builder: (_, _) => const _Ecran('connexion')),
+        GoRoute(
+          path: '/register/client',
+          builder: (_, _) => const _Ecran('inscription-client'),
+        ),
+        GoRoute(
+          path: '/register/provider',
+          builder: (_, _) => const _Ecran('inscription-provider'),
+        ),
+        GoRoute(
+          path: '/register/driver',
+          builder: (_, _) => const _Ecran('inscription-driver'),
+        ),
+        GoRoute(path: '/home', redirect: (_, _) => '/'),
+        GoRoute(
+          path: '/ride/new',
+          builder: (_, _) => const _Ecran('course-client'),
+        ),
+        GoRoute(
+          path: '/driver/login',
+          builder: (_, _) => const _Ecran('connexion-driver'),
+        ),
+        GoRoute(
+          path: '/driver/home',
+          builder: (_, _) => const _Ecran('espace-driver'),
+        ),
+        GoRoute(
+          path: '/pro/login',
+          builder: (_, _) => const _Ecran('connexion-pro'),
+        ),
+        GoRoute(
+          path: '/provider/home',
+          builder: (_, _) => const _Ecran('espace-prestataire'),
+        ),
+        GoRoute(
+          path: '/admin/login',
+          builder: (_, _) => const _Ecran('connexion-admin'),
+        ),
+        GoRoute(
+          path: '/admin/dashboard',
+          builder: (_, _) => const _Ecran('console-admin'),
+        ),
+      ],
+    );
+
+Future<void> _pomper(
+  WidgetTester tester, {
+  required String url,
+  required AppFlavor flavor,
+  required AuthSnapshot auth,
+}) async {
+  final router = _routeur(flavor: flavor, auth: auth);
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  router.go(url);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  const visiteur = AuthSnapshot.visiteur();
+  final client = AuthSnapshot.utilisateur(
+    role: 'client',
+    inscriptionComplete: true,
+  );
+  final provider = AuthSnapshot.utilisateur(
+    role: 'provider',
+    inscriptionComplete: true,
+  );
+  final admin = AuthSnapshot.utilisateur(
+    role: 'admin',
+    inscriptionComplete: true,
+    isAdmin: true,
+  );
+
+  testWidgets('Non connecté forçant /ride/new → connexion client', (
+    tester,
+  ) async {
+    await _pomper(
+      tester,
+      url: '/ride/new',
+      flavor: AppFlavor.client,
+      auth: visiteur,
+    );
+    expect(find.text('connexion'), findsOneWidget);
+  });
+
+  testWidgets('Non connecté forçant /driver/home → porte driver', (
+    tester,
+  ) async {
+    await _pomper(
+      tester,
+      url: '/driver/home',
+      flavor: AppFlavor.client,
+      auth: visiteur,
+    );
+    expect(find.text('connexion-driver'), findsOneWidget);
+  });
+
+  testWidgets('Non connecté forçant /provider/home → porte Pro', (
+    tester,
+  ) async {
+    await _pomper(
+      tester,
+      url: '/provider/home',
+      flavor: AppFlavor.client,
+      auth: visiteur,
+    );
+    expect(find.text('connexion-pro'), findsOneWidget);
+  });
+
+  testWidgets('Non connecté forçant /admin/dashboard → porte admin', (
+    tester,
+  ) async {
+    await _pomper(
+      tester,
+      url: '/admin/dashboard',
+      flavor: AppFlavor.client,
+      auth: visiteur,
+    );
+    expect(find.text('connexion-admin'), findsOneWidget);
+  });
+
+  testWidgets('Client forçant /driver/home → refoulé chez lui', (tester) async {
+    await _pomper(
+      tester,
+      url: '/driver/home',
+      flavor: AppFlavor.client,
+      auth: client,
+    );
+    expect(find.text('carte'), findsOneWidget);
+  });
+
+  testWidgets('Client forçant /admin/dashboard → refoulé chez lui', (
+    tester,
+  ) async {
+    await _pomper(
+      tester,
+      url: '/admin/dashboard',
+      flavor: AppFlavor.client,
+      auth: client,
+    );
+    expect(find.text('carte'), findsOneWidget);
+  });
+
+  testWidgets('Prestataire forçant /ride/new → porte Pro', (tester) async {
+    await _pomper(
+      tester,
+      url: '/ride/new',
+      flavor: AppFlavor.client,
+      auth: provider,
+    );
+    expect(find.text('connexion-pro'), findsOneWidget);
+  });
+
+  testWidgets('Admin mobile forçant /ride/new → carte publique', (
+    tester,
+  ) async {
+    await _pomper(
+      tester,
+      url: '/ride/new',
+      flavor: AppFlavor.client,
+      auth: admin,
+    );
+    expect(find.text('carte'), findsOneWidget);
+  });
+
+  testWidgets('App Driver : client connecté forçant / → porte driver', (
+    tester,
+  ) async {
+    await _pomper(tester, url: '/', flavor: AppFlavor.driver, auth: client);
+    expect(find.text('connexion-driver'), findsOneWidget);
+  });
+
+  testWidgets('App Driver : prestataire complet → son espace', (tester) async {
+    await _pomper(tester, url: '/', flavor: AppFlavor.driver, auth: provider);
+    expect(find.text('espace-driver'), findsOneWidget);
+  });
+
+  testWidgets(
+    'App Pro : prestataire incomplet → inscription driver/prestataire',
+    (tester) async {
+      await _pomper(
+        tester,
+        url: '/',
+        flavor: AppFlavor.pro,
+        auth: AuthSnapshot.utilisateur(
+          role: 'provider',
+          inscriptionComplete: false,
+        ),
+      );
+      expect(find.text('inscription-provider'), findsOneWidget);
+    },
+  );
+
+  testWidgets('App Pro : visiteur → porte Pro', (tester) async {
+    await _pomper(tester, url: '/', flavor: AppFlavor.pro, auth: visiteur);
+    expect(find.text('connexion-pro'), findsOneWidget);
+  });
+
+  testWidgets('App client : client incomplet → inscription client', (
+    tester,
+  ) async {
+    await _pomper(
+      tester,
+      url: '/',
+      flavor: AppFlavor.client,
+      auth: AuthSnapshot.utilisateur(
+        role: 'client',
+        inscriptionComplete: false,
+      ),
+    );
+    expect(find.text('inscription-client'), findsOneWidget);
+  });
+
+  testWidgets('Client autorisé sur /ride/new → écran course', (tester) async {
+    await _pomper(
+      tester,
+      url: '/ride/new',
+      flavor: AppFlavor.client,
+      auth: client,
+    );
+    expect(find.text('course-client'), findsOneWidget);
+  });
+}
