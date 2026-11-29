@@ -1,17 +1,16 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 
-import 'package:montotem/core/services/weather_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/features/weather/application/weather_provider.dart';
+import 'package:montotem/features/weather/data/weather_service.dart';
 
-/// Météo réelle (Open-Meteo) pour un point du globe, en pastille repliable.
-///
-/// Se met à jour toute seule : quand [position] s'éloigne de plus de 3 km,
-/// puis toutes les 10 minutes. Jamais de valeur inventée : sans réseau ni
-/// donnée récente, la pastille affiche « Météo indisponible » et un bouton
-/// pour réessayer.
+/// Météo réelle (Open-Meteo) pour la position du client, en pastille
+/// repliable. Adossée à [WeatherProvider] : un seul timer pour toute
+/// l'app (10 minutes, plus rechargement si déplacement > 3 km). Jamais de
+/// valeur inventée : sans réseau ni donnée récente, la pastille affiche
+/// « Météo indisponible » et un bouton pour réessayer.
 class LiveWeatherChip extends StatefulWidget {
   const LiveWeatherChip({super.key, required this.position});
 
@@ -22,72 +21,33 @@ class LiveWeatherChip extends StatefulWidget {
 }
 
 class _LiveWeatherChipState extends State<LiveWeatherChip> {
-  final _service = WeatherService.instance;
-
-  WeatherData? _data;
-  bool _loading = true;
-  bool _failed = false;
   bool _open = false;
-  LatLng? _fetchedFor;
-  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _data = _service.cached(
+    context.read<WeatherProvider>().surveiller(
       widget.position.latitude,
       widget.position.longitude,
-    );
-    _load();
-    _timer = Timer.periodic(
-      const Duration(minutes: 10),
-      (_) => _load(force: true),
     );
   }
 
   @override
   void didUpdateWidget(LiveWeatherChip old) {
     super.didUpdateWidget(old);
-    final f = _fetchedFor;
-    if (f == null) return;
-    final km = WeatherService.kmBetween(
-      f.latitude,
-      f.longitude,
-      widget.position.latitude,
-      widget.position.longitude,
-    );
-    if (km > 3) _load();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load({bool force = false}) async {
-    final at = widget.position;
-    if (mounted) setState(() => _loading = true);
-    final w = await _service.tryGetWeather(
-      latitude: at.latitude,
-      longitude: at.longitude,
-      forceRefresh: force,
-    );
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
-      _failed = w == null && _data == null;
-      if (w != null) {
-        _data = w;
-        _fetchedFor = at;
-      }
-    });
+    if (old.position != widget.position) {
+      context.read<WeatherProvider>().surveiller(
+        widget.position.latitude,
+        widget.position.longitude,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final w = _data;
+    final meteo = context.watch<WeatherProvider>();
+    final w = meteo.actuelle;
 
     return Material(
       color: theme.colorScheme.surface.withValues(alpha: 0.96),
@@ -97,23 +57,23 @@ class _LiveWeatherChipState extends State<LiveWeatherChip> {
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: w == null
-            ? () => _load(force: true)
+            ? () => context.read<WeatherProvider>().rafraichir()
             : () => setState(() => _open = !_open),
         child: AnimatedSize(
           duration: const Duration(milliseconds: 180),
           alignment: Alignment.topLeft,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: w == null ? _empty() : _content(w, theme),
+            child: w == null ? _empty(meteo) : _content(w, meteo, theme),
           ),
         ),
       ),
     );
   }
 
-  Widget _empty() {
+  Widget _empty(WeatherProvider meteo) {
     final theme = Theme.of(context);
-    if (_loading && !_failed) {
+    if (meteo.chargement) {
       return const SizedBox(
         width: 22,
         height: 22,
@@ -132,7 +92,7 @@ class _LiveWeatherChipState extends State<LiveWeatherChip> {
     );
   }
 
-  Widget _content(WeatherData w, ThemeData theme) {
+  Widget _content(WeatherData w, WeatherProvider meteo, ThemeData theme) {
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.65);
 
     final head = Row(
@@ -156,7 +116,7 @@ class _LiveWeatherChipState extends State<LiveWeatherChip> {
           ],
         ),
         const SizedBox(width: 6),
-        if (_loading)
+        if (meteo.chargement)
           const SizedBox(
             width: 12,
             height: 12,
@@ -195,12 +155,11 @@ class _LiveWeatherChipState extends State<LiveWeatherChip> {
           'Vent ${w.windSpeedString}${wind == null ? '' : ' (du $wind)'}',
           AppColors.success,
         ),
-        if (w.precipitation > 0)
-          _line(
-            Icons.umbrella_rounded,
-            'Pluie ${w.precipitation.toStringAsFixed(1)} mm',
-            AppColors.navy,
-          ),
+        _line(
+          Icons.umbrella_rounded,
+          'Pluie (3 h) : ${meteo.previsions?.probaPluie3h ?? 0} %',
+          AppColors.navy,
+        ),
         if (w.isRaining || w.condition == WeatherCondition.stormy)
           Padding(
             padding: const EdgeInsets.only(top: 6),
