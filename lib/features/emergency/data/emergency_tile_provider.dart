@@ -4,15 +4,24 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 
 const String _userAgent = 'MonTotem/1.0 (bj.totem.app)';
 const String _urlTuiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+/// Client unique des tuiles : timeouts courts, réponse en octets.
+final Dio _dioTuiles = Dio(
+  BaseOptions(
+    connectTimeout: const Duration(seconds: 8),
+    receiveTimeout: const Duration(seconds: 12),
+    responseType: ResponseType.bytes,
+  ),
+);
 
 final Uint8List _transparent = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -101,7 +110,6 @@ class TileDiskCache {
   /// téléchargements massifs. Les tuiles déjà présentes sont ignorées.
   Future<void> prechargerAutour(LatLng centre, {double rayonKm = 3}) async {
     if (kIsWeb) return;
-    final client = http.Client();
     try {
       for (final z in const [13, 14, 15, 16]) {
         final n = math.pow(2, z).toDouble();
@@ -125,11 +133,13 @@ class TileDiskCache {
                 .replaceFirst('{x}', '$x')
                 .replaceFirst('{y}', '$y');
             try {
-              final res = await client
-                  .get(Uri.parse(url), headers: {'User-Agent': _userAgent})
-                  .timeout(const Duration(seconds: 10));
-              if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-                await ecrire(cle, res.bodyBytes);
+              final res = await _dioTuiles.get<List<int>>(
+                url,
+                options: Options(headers: {'User-Agent': _userAgent}),
+              );
+              final octets = res.data;
+              if (octets != null && octets.isNotEmpty) {
+                await ecrire(cle, Uint8List.fromList(octets));
               }
             } catch (_) {
               return; // Plus de réseau : on s'arrête sans insister.
@@ -138,8 +148,8 @@ class TileDiskCache {
           }
         }
       }
-    } finally {
-      client.close();
+    } catch (_) {
+      // Plus de réseau : le préchargement s'arrête sans insister.
     }
   }
 }
@@ -191,11 +201,13 @@ class _CachedTileImage extends ImageProvider<_CachedTileImage> {
     Uint8List? octets = await TileDiskCache.instance.lire(cle);
     if (octets == null) {
       try {
-        final res = await http
-            .get(Uri.parse(url), headers: headers)
-            .timeout(const Duration(seconds: 12));
-        if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-          octets = res.bodyBytes;
+        final res = await _dioTuiles.get<List<int>>(
+          url,
+          options: Options(headers: headers),
+        );
+        final recus = res.data;
+        if (recus != null && recus.isNotEmpty) {
+          octets = Uint8List.fromList(recus);
           unawaited(TileDiskCache.instance.ecrire(cle, octets));
         }
       } catch (_) {}

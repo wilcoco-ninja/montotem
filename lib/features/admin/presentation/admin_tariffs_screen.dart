@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -193,8 +193,8 @@ class _AdminTariffsScreenState extends State<AdminTariffsScreen> {
           content: Text(
             e.message.contains('row-level security') ||
                     e.message.contains('permission')
-                ? "Enregistrement refusé : seul le super_admin peut modifier "
-                      "les tarifs."
+                ? 'Enregistrement refusé : seul le super_admin peut modifier '
+                      'les tarifs.'
                 : 'Erreur : ${e.message}',
           ),
         ),

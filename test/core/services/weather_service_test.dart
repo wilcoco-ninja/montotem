@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:montotem/core/services/weather_service.dart';
+import 'package:montotem/features/weather/data/weather_service.dart';
 
 void main() {
   group('conditionFromWmo (codes WMO Open-Meteo)', () {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Icône représentative du métier — centralisée ici pour rester cohérente
 /// partout dans l'app (accueil carte, liste de recherche...).
@@ -49,6 +49,9 @@ class Prestataire {
   final int clientsInsatisfaits;
   final int? pointsBruts;
 
+  /// Nombre total d'avis reçus (missions et courses), calculé côté serveur.
+  final int nbAvis;
+
   const Prestataire({
     required this.id,
     required this.nom,
@@ -70,6 +73,7 @@ class Prestataire {
     this.clientsSatisfaits = 0,
     this.clientsInsatisfaits = 0,
     this.pointsBruts,
+    this.nbAvis = 0,
   });
 
   String get nomAffiche =>

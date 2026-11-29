@@ -84,8 +84,8 @@ class EmergencyNumbersRepository {
       .replaceAll('ç', 'c')
       .replaceAll('à', 'a');
 
-  void _appliquer(List liste) {
-    for (final e in liste.whereType<Map>()) {
+  void _appliquer(List<dynamic> liste) {
+    for (final e in liste.whereType<Map<String, dynamic>>()) {
       final j = Map<String, dynamic>.from(e);
       var c = CountryNumbers.fromJson(j);
       if (c.code.length != 2) continue;

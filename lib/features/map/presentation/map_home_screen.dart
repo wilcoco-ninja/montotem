@@ -2,14 +2,16 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/map/weather_alert_banner.dart';
+
+import 'package:montotem/features/weather/presentation/weather_alert_banner.dart';
+
 import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -204,7 +206,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       final data =
           await Supabase.instance.client.rpc('provider_vehicle_map') as List;
       return {
-        for (final row in data.whereType<Map>())
+        for (final row in data.whereType<Map<String, dynamic>>())
           '${row['provider_id']}':
               (row['vehicle_types'] as List?)?.map((e) => '$e').toList() ??
               const <String>[],

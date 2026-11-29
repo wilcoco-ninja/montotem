@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Métiers du dépannage (prestations, déplacement, carte des dépanneurs).
 const List<String> kMetiersDepannage = [

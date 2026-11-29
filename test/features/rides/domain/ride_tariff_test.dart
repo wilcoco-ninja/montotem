@@ -12,7 +12,10 @@ void main() {
     test('course très courte : pas de prix sous le minimum', () {
       const tarif = RideTariff(baseFcfa: 300, kmFcfa: 150, minFcfa: 100);
       expect(tarif.estimer(0), 300, reason: 'base seule, au-dessus du min');
-      expect(RideTariff(baseFcfa: 0, kmFcfa: 0, minFcfa: 100).estimer(0), 100);
+      expect(
+        const RideTariff(baseFcfa: 0, kmFcfa: 0, minFcfa: 100).estimer(0),
+        100,
+      );
     });
 
     test('les minutes comptent quand minuteFcfa > 0', () {

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Univers de véhicules gérés. Clé = valeur stockée en base
 /// (providers.vehicle_types / provider_catalog_items.categorie_vehicule).
@@ -155,7 +155,7 @@ class ProviderPublicCatalog {
         accepteMobileMoney: j['accepte_mobile_money'] == true,
         services:
             (j['services'] as List?)
-                ?.whereType<Map>()
+                ?.whereType<Map<String, dynamic>>()
                 .map((e) => ServiceTarif.fromJson(Map<String, dynamic>.from(e)))
                 .where((s) => s.prixFcfa > 0)
                 .toList() ??

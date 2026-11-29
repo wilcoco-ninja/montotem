@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -94,7 +96,7 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
       _tarifs = t;
       _initialisation = false;
     });
-    _localiser();
+    unawaited(_localiser());
   }
 
   Future<void> _localiser() async {
@@ -106,7 +108,7 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
       final p = await _location.getCurrentLocation();
       if (!mounted) return;
       setState(() => _depart = LatLng(p.latitude, p.longitude));
-      _recalculer();
+      unawaited(_recalculer());
     } on LocationPermissionException catch (e) {
       if (mounted) setState(() => _erreurLocalisation = e.message);
     } catch (_) {
@@ -147,7 +149,7 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
         _arrivee = r;
       }
     });
-    _recalculer();
+    unawaited(_recalculer());
   }
 
   Future<void> _recalculer() async {
@@ -229,7 +231,6 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
         kind: _kind,
         depart: d,
         arrivee: a,
-        tarifFcfa: _tarif,
         paiement: _paiement,
         adresseDepart: _texteOuNull(_repereDepart),
         adresseArrivee: _texteOuNull(_repereArrivee),

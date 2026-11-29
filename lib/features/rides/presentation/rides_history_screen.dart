@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
@@ -36,7 +38,7 @@ class _RidesHistoryScreenState extends State<RidesHistoryScreen> {
     _charger();
     _canal = _service.ecouterMesCourses(() {
       if (mounted) _charger(silencieux: true);
-    });
+    }, colonneUtilisateur: 'client_id');
   }
 
   @override
@@ -137,7 +139,7 @@ class _RidesHistoryScreenState extends State<RidesHistoryScreen> {
     return SoftCard(
       onTap: () async {
         await context.push('/rides/${r.id}');
-        if (mounted) _charger(silencieux: true);
+        if (mounted) unawaited(_charger(silencieux: true));
       },
       child: Row(
         children: [
