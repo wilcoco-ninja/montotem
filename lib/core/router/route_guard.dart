@@ -83,6 +83,7 @@ class RouteGuard {
 
   /// Écrans réservés au rôle client (prefixes).
   static const List<String> _ecransClient = [
+    '/intention',
     '/home',
     '/matching',
     '/nouvelle-demande',
