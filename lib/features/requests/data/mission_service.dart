@@ -154,12 +154,42 @@ class MissionService {
 
   /// action : accept | refuse | arrived | start_work | end_work
   /// Aucun montant : le prix de la réparation est celui des prestations.
-  Future<void> agir(String id, String action) => _run(
-    () => _sb.rpc(
-      'mission_provider_action',
-      params: {'p_mission': id, 'p_action': action},
-    ),
-  );
+  /// Hors ligne : l'action est rangée dans l'outbox (clé unique par action :
+  /// idempotence au rejeu) et partira au retour du réseau.
+  Future<void> agir(String id, String action) async {
+    if (await OutboxService.reseauIndisponible()) {
+      await OutboxService.instance.enregistrer(
+        kind: 'mission_action',
+        clientRequestId: OutboxService.cleAction('mission', id, action),
+        payload: {'id': id, 'action': action},
+      );
+      throw const MissionException(
+        'Hors ligne : votre action est enregistrée. Elle sera envoyée '
+        'automatiquement dès que le réseau revient.',
+      );
+    }
+    await _run(
+      () => _sb.rpc(
+        'mission_provider_action',
+        params: {'p_mission': id, 'p_action': action},
+      ),
+    );
+  }
+
+  /// Rejoue une action de mission mise en file hors ligne.
+  /// true : consommée. false : refus métier définitif du serveur (la tâche
+  /// est retirée). Exception : échec réseau transitoire (réessai).
+  Future<bool> rejouerAgir(Map<String, dynamic> p) async {
+    try {
+      await _sb.rpc(
+        'mission_provider_action',
+        params: {'p_mission': p['id'], 'p_action': p['action']},
+      );
+      return true;
+    } on PostgrestException {
+      return false;
+    }
+  }
 
   /// Retourne le statut courant (« arrived » si l'arrivée vient d'être détectée).
   Future<String> envoyerPosition(String id, double lat, double lng) =>
@@ -171,10 +201,41 @@ class MissionService {
         return '$s';
       });
 
-  Future<void> annuler(String id, {String? motif}) => _run(
-    () =>
-        _sb.rpc('cancel_mission', params: {'p_mission': id, 'p_reason': motif}),
-  );
+  /// Hors ligne : mise en file (clé unique par mission) et envoi au retour
+  /// du réseau.
+  Future<void> annuler(String id, {String? motif}) async {
+    if (await OutboxService.reseauIndisponible()) {
+      await OutboxService.instance.enregistrer(
+        kind: 'mission_cancel',
+        clientRequestId: OutboxService.cleAction('mission', id, 'annuler'),
+        payload: {'id': id, 'motif': motif},
+      );
+      throw const MissionException(
+        'Hors ligne : votre annulation est enregistrée. Elle sera envoyée '
+        'automatiquement dès que le réseau revient.',
+      );
+    }
+    await _run(
+      () => _sb.rpc(
+        'cancel_mission',
+        params: {'p_mission': id, 'p_reason': motif},
+      ),
+    );
+  }
+
+  /// Rejoue une annulation mise en file hors ligne. Même contrat que
+  /// [rejouerAgir].
+  Future<bool> rejouerAnnulation(Map<String, dynamic> p) async {
+    try {
+      await _sb.rpc(
+        'cancel_mission',
+        params: {'p_mission': p['id'], 'p_reason': p['motif']},
+      );
+      return true;
+    } on PostgrestException {
+      return false;
+    }
+  }
 
   Future<void> envoyerMessage(String id, String texte) => _run(
     () => _sb.rpc(
@@ -189,16 +250,46 @@ class MissionService {
       .eq('mission_id', id)
       .order('created_at');
 
-  /// Retourne les points d'étoiles gagnés.
-  Future<int> laisserAvis(String id, int etoiles, String? commentaire) => _run(
-    () async {
+  /// Retourne les points d'étoiles gagnés. Hors ligne : mise en file (clé
+  /// unique par mission) et envoi au retour du réseau ; les points ne sont
+  /// alors pas connus (0).
+  Future<int> laisserAvis(String id, int etoiles, String? commentaire) async {
+    if (await OutboxService.reseauIndisponible()) {
+      await OutboxService.instance.enregistrer(
+        kind: 'mission_avis',
+        clientRequestId: OutboxService.cleAction('mission', id, 'avis'),
+        payload: {'id': id, 'etoiles': etoiles, 'commentaire': commentaire},
+      );
+      throw const MissionException(
+        'Hors ligne : votre avis est enregistré. Il sera envoyé '
+        'automatiquement dès que le réseau revient.',
+      );
+    }
+    return _run(() async {
       final r = await _sb.rpc(
         'submit_review',
         params: {'p_mission': id, 'p_stars': etoiles, 'p_comment': commentaire},
       );
       return (r is Map ? (r['points'] as num?)?.toInt() : null) ?? 0;
-    },
-  );
+    });
+  }
+
+  /// Rejoue un avis mis en file hors ligne. Même contrat que [rejouerAgir].
+  Future<bool> rejouerAvis(Map<String, dynamic> p) async {
+    try {
+      await _sb.rpc(
+        'submit_review',
+        params: {
+          'p_mission': p['id'],
+          'p_stars': (p['etoiles'] as num?)?.toInt(),
+          'p_comment': p['commentaire'],
+        },
+      );
+      return true;
+    } on PostgrestException {
+      return false;
+    }
+  }
 
   Future<void> signaler({
     required String providerId,
@@ -297,6 +388,23 @@ class MissionService {
     });
   });
 
+  /// Moyenne et nombre d'avis d'un prestataire, calculés côté serveur
+  /// (agrégat de mission_reviews : missions et courses confondues).
+  Future<({int nbAvis, double note})> statsAvis(String providerId) =>
+      _run(() async {
+        final r = await _sb.rpc(
+          'provider_review_stats',
+          params: {'p_provider': providerId},
+        );
+        final m = r is Map
+            ? Map<String, dynamic>.from(r)
+            : const <String, dynamic>{};
+        return (
+          nbAvis: (m['nb_avis'] as num?)?.toInt() ?? 0,
+          note: (m['note_moyenne'] as num?)?.toDouble() ?? 0,
+        );
+      });
+
   /// Indicateurs du prestataire connecté (note, missions, disponibilité).
   Future<Map<String, dynamic>?> maStats() => _run(() async {
     final uid = currentUserId;
@@ -343,7 +451,15 @@ class MissionService {
     await _sb.from('providers').update({'disponible': value}).eq('id', uid);
   });
 
-  RealtimeChannel ecouterMission(String id, void Function() onChange) {
+  /// Écoute une mission précise (filtre serveur eq id) et signale
+  /// [onAbonne] à chaque (re)souscription : le rafraîchissement lancé là
+  /// remplace le polling périodique, y compris après une coupure réseau que
+  /// Realtime vient de combler.
+  RealtimeChannel ecouterMission(
+    String id,
+    void Function() onChange, {
+    void Function()? onAbonne,
+  }) {
     final canal = _sb.channel('mission-$id');
     canal
         .onPostgresChanges(
@@ -357,22 +473,37 @@ class MissionService {
           ),
           callback: (_) => onChange(),
         )
-        .subscribe();
+        .subscribe((status, _) {
+          if (status == RealtimeSubscribeStatus.subscribed) onAbonne?.call();
+        });
     return canal;
   }
 
   /// Toutes mes missions (la sécurité RLS filtre côté serveur).
-  RealtimeChannel ecouterMesMissions(void Function() onChange) {
-    final canal = _sb.channel('my-missions-${currentUserId ?? 'anon'}');
-    canal
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'missions',
-          callback: (_) => onChange(),
-        )
-        .subscribe();
-    return canal;
+  /// [colonneUtilisateur] ('client_id' ou 'provider_id') pose en plus un
+  /// filtre serveur sur l'identifiant : Realtime ne livre plus que les
+  /// changements des lignes de l'utilisateur, au lieu d'évaluer toute la
+  /// table pour ce client.
+  RealtimeChannel ecouterMesMissions(
+    void Function() onChange, {
+    String? colonneUtilisateur,
+  }) {
+    final uid = currentUserId;
+    final canal = _sb.channel('my-missions-${uid ?? 'anon'}');
+    canal.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'missions',
+      filter: colonneUtilisateur == null || uid == null
+          ? null
+          : PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: colonneUtilisateur,
+              value: uid,
+            ),
+      callback: (_) => onChange(),
+    );
+    return canal.subscribe();
   }
 
   Future<void> arreter(RealtimeChannel canal) async {

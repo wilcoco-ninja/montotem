@@ -38,7 +38,7 @@ class _RidesHistoryScreenState extends State<RidesHistoryScreen> {
     _charger();
     _canal = _service.ecouterMesCourses(() {
       if (mounted) _charger(silencieux: true);
-    });
+    }, colonneUtilisateur: 'client_id');
   }
 
   @override

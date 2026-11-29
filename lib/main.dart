@@ -17,13 +17,15 @@ import 'core/power/power_mode_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
 import 'core/storage/session_securisee.dart';
+import 'core/tracking/suivi_premier_plan.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/sos_button.dart';
-import 'core/widgets/space_scope.dart';
+import 'core/theme/space_scope.dart';
 import 'core/widgets/survival_shell.dart';
 import 'features/emergency/data/emergency_numbers_repository.dart';
 import 'features/emergency/data/emergency_places_repository.dart';
 import 'features/requests/data/mission_service.dart';
+import 'features/weather/application/weather_provider.dart';
 import 'features/rides/data/ride_service.dart';
 
 /// ✅ Nouveau : point d'entrée commun aux 3 apps (client / driver / pro).
@@ -36,160 +38,181 @@ Future<void> bootstrap(AppFlavor flavor) async {
 /// Ancien `main()` renommé pour éviter le conflit avec les fichiers
 /// `main_client.dart` / `main_driver.dart` / `main_pro.dart`.
 Future<void> runMonTotemApp() async {
-  unawaited(
-    runZonedGuarded(
-      () async {
-        WidgetsFlutterBinding.ensureInitialized();
+  await runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
 
-        ErrorWidget.builder = (FlutterErrorDetails details) {
-          if (kReleaseMode) return const SizedBox.shrink();
-          return _InlineErrorBox(details: details);
-        };
+      ErrorWidget.builder = (FlutterErrorDetails details) {
+        if (kReleaseMode) return const SizedBox.shrink();
+        return _InlineErrorBox(details: details);
+      };
 
-        FlutterError.onError = (FlutterErrorDetails details) {
-          FlutterError.presentError(details);
-          developer.log(
-            'FlutterError: ${details.exceptionAsString()}',
-            error: details.exception,
-            stackTrace: details.stack,
-            name: 'Main',
-          );
-        };
-
-        String? startupError;
-        bool envLoaded = false;
-
-        try {
-          await dotenv.load(fileName: 'assets/.env');
-          debugPrint('✅ .env chargé depuis assets/');
-          envLoaded = true;
-        } catch (e) {
-          debugPrint('⚠️ Échec assets/.env : $e');
-        }
-
-        if (!envLoaded && kIsWeb) {
-          try {
-            await dotenv.load(fileName: '.env');
-            debugPrint('✅ .env chargé depuis web/');
-            envLoaded = true;
-          } catch (e) {
-            debugPrint('⚠️ Échec web/.env : $e');
-          }
-        }
-
-        if (!envLoaded) {
-          startupError =
-              'Impossible de charger le fichier .env.\n\n'
-              'Assurez-vous que :\n'
-              '1. Le fichier existe à assets/.env\n'
-              '2. Il est déclaré dans pubspec.yaml sous "assets:"\n'
-              '3. Il contient SUPABASE_URL et SUPABASE_ANON_KEY';
-        }
-
-        if (startupError == null) {
-          try {
-            final url = dotenv.env['SUPABASE_URL'];
-            final key =
-                dotenv.env['SUPABASE_ANON_KEY'] ??
-                dotenv.env['SUPABASE_PUBLISHABLE_KEY'];
-
-            if (url == null || url.isEmpty || key == null || key.isEmpty) {
-              startupError = 'SUPABASE_URL ou SUPABASE_ANON_KEY manquant dans assets/.env.';
-            } else {
-              await Supabase.initialize(
-                url: url,
-                publishableKey: key,
-                authOptions: const FlutterAuthClientOptions(
-                  localStorage: SessionSecuriseeLecture(),
-                  authFlowType: AuthFlowType.pkce,
-                ),
-              );
-              debugPrint('✅ Supabase initialisé : $url');
-            }
-          } catch (e, stackTrace) {
-            developer.log(
-              'Erreur initialisation Supabase',
-              error: e,
-              stackTrace: stackTrace,
-              name: 'Main',
-            );
-            startupError = 'Impossible d\'initialiser Supabase : $e';
-          }
-        }
-
-        if (startupError == null) {
-          try {
-            await EmergencyNumbersRepository.instance.init();
-            unawaited(EmergencyPlacesRepository.instance.charger());
-          } catch (e, stackTrace) {
-            developer.log(
-              'Erreur chargement données urgence',
-              error: e,
-              stackTrace: stackTrace,
-              name: 'Main',
-            );
-          }
-        }
-
-        if (startupError == null) {
-          try {
-            await PushService.instance.init();
-          } catch (e, stackTrace) {
-            developer.log(
-              'Erreur initialisation PushService',
-              error: e,
-              stackTrace: stackTrace,
-              name: 'Main',
-            );
-          }
-        }
-
-        if (startupError == null) {
-          try {
-            await LocalCache.instance.init();
-            await OutboxService.instance.init();
-            OutboxService.instance
-              ..enregistrerHandler('create_ride', RideService().rejouerCreation)
-              ..enregistrerHandler(
-                'create_mission',
-                MissionService().rejouerCreation,
-              );
-            OutboxService.instance.demarrer();
-          } catch (e, stackTrace) {
-            developer.log(
-              'Erreur initialisation stockage local / outbox',
-              error: e,
-              stackTrace: stackTrace,
-              name: 'Main',
-            );
-          }
-        }
-
-        runApp(
-          startupError != null
-              ? _StartupErrorApp(message: startupError)
-              : MultiProvider(
-                  providers: [
-                    ChangeNotifierProvider(
-                      create: (_) => AccessibilityController()..load(),
-                    ),
-                    ChangeNotifierProvider(
-                      create: (_) => PowerModeController()..demarrer(),
-                    ),
-                  ],
-                  child: const MonTotemApp(),
-                ),
-        );
-      },
-      (error, stackTrace) {
+      FlutterError.onError = (FlutterErrorDetails details) {
+        FlutterError.presentError(details);
         developer.log(
-          'Unhandled async error in runZonedGuarded',
-          error: error,
-          stackTrace: stackTrace,
+          'FlutterError: ${details.exceptionAsString()}',
+          error: details.exception,
+          stackTrace: details.stack,
           name: 'Main',
         );
-      },
-    ),
+      };
+
+      String? startupError;
+      bool envLoaded = false;
+
+      try {
+        await dotenv.load(fileName: 'assets/.env');
+        debugPrint('✅ .env chargé depuis assets/');
+        envLoaded = true;
+      } catch (e) {
+        debugPrint('⚠️ Échec assets/.env : $e');
+      }
+
+      if (!envLoaded && kIsWeb) {
+        try {
+          await dotenv.load(fileName: '.env');
+          debugPrint('✅ .env chargé depuis web/');
+          envLoaded = true;
+        } catch (e) {
+          debugPrint('⚠️ Échec web/.env : $e');
+        }
+      }
+
+      if (!envLoaded) {
+        startupError =
+            'Impossible de charger le fichier .env.\n\n'
+            'Assurez-vous que :\n'
+            '1. Le fichier existe à assets/.env\n'
+            '2. Il est déclaré dans pubspec.yaml sous "assets:"\n'
+            '3. Il contient SUPABASE_URL et SUPABASE_ANON_KEY';
+      }
+
+      if (startupError == null) {
+        try {
+          final url = dotenv.env['SUPABASE_URL'];
+          final key =
+              dotenv.env['SUPABASE_ANON_KEY'] ??
+              dotenv.env['SUPABASE_PUBLISHABLE_KEY'];
+
+          if (url == null || url.isEmpty || key == null || key.isEmpty) {
+            startupError =
+                'SUPABASE_URL ou SUPABASE_ANON_KEY manquant dans assets/.env.';
+          } else {
+            await Supabase.initialize(
+              url: url,
+              publishableKey: key,
+              authOptions: const FlutterAuthClientOptions(
+                localStorage: SessionSecuriseeLecture(),
+                authFlowType: AuthFlowType.pkce,
+              ),
+            );
+            debugPrint('✅ Supabase initialisé : $url');
+          }
+        } catch (e, stackTrace) {
+          developer.log(
+            'Erreur initialisation Supabase',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'Main',
+          );
+          startupError = 'Impossible d\'initialiser Supabase : $e';
+        }
+      }
+
+      if (startupError == null) {
+        try {
+          await EmergencyNumbersRepository.instance.init();
+          unawaited(EmergencyPlacesRepository.instance.charger());
+        } catch (e, stackTrace) {
+          developer.log(
+            'Erreur chargement données urgence',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'Main',
+          );
+        }
+      }
+
+      if (startupError == null) {
+        try {
+          SuiviPremierPlan.init();
+        } catch (e, stackTrace) {
+          developer.log(
+            'Erreur initialisation suivi premier plan',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'Main',
+          );
+        }
+      }
+
+      if (startupError == null) {
+        try {
+          await PushService.instance.init();
+        } catch (e, stackTrace) {
+          developer.log(
+            'Erreur initialisation PushService',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'Main',
+          );
+        }
+      }
+
+      if (startupError == null) {
+        try {
+          await LocalCache.instance.init();
+          await OutboxService.instance.init();
+          final rides = RideService();
+          final missions = MissionService();
+          OutboxService.instance
+            ..enregistrerHandler('create_ride', rides.rejouerCreation)
+            ..enregistrerHandler('create_mission', missions.rejouerCreation)
+            ..enregistrerHandler('ride_action', rides.rejouerAction)
+            ..enregistrerHandler(
+              'ride_confirm_otp',
+              rides.rejouerConfirmationFin,
+            )
+            ..enregistrerHandler('ride_avis', rides.rejouerAvis)
+            ..enregistrerHandler('mission_action', missions.rejouerAgir)
+            ..enregistrerHandler('mission_cancel', missions.rejouerAnnulation)
+            ..enregistrerHandler('mission_avis', missions.rejouerAvis);
+          OutboxService.instance.demarrer();
+        } catch (e, stackTrace) {
+          developer.log(
+            'Erreur initialisation stockage local / outbox',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'Main',
+          );
+        }
+      }
+
+      runApp(
+        startupError != null
+            ? _StartupErrorApp(message: startupError)
+            : MultiProvider(
+                providers: [
+                  ChangeNotifierProvider(
+                    create: (_) => AccessibilityController()..load(),
+                  ),
+                  ChangeNotifierProvider(
+                    create: (_) => PowerModeController()..demarrer(),
+                  ),
+                  ChangeNotifierProvider(create: (_) => WeatherProvider()),
+                ],
+                child: const MonTotemApp(),
+              ),
+      );
+    },
+    (error, stackTrace) {
+      developer.log(
+        'Unhandled async error in runZonedGuarded',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'Main',
+      );
+    },
   );
 }
 

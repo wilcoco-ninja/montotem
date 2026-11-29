@@ -78,6 +78,7 @@ dependencies:
   material_ui: ^1.11.1
   cupertino_ui: ^1.1.7
   geocoding: ^5.0.1
+  flutter_foreground_task: ^11.0.3
 
 dev_dependencies:
   flutter_test:
