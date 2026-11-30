@@ -293,6 +293,7 @@ exception when insufficient_privilege then null; end $$;
 -- Liste blanche : doit rester exécutable par anon (aucune exception levée).
 perform public.get_emergency_numbers();
 perform public.sos_pannes_pour_vehicule('ZEM_MOTO');
+perform public.providers_map_public();
 
 \echo 'OK — F-31 : anon ne peut exécuter que la liste blanche'
 
