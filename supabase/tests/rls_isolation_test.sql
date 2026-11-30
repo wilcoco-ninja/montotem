@@ -297,6 +297,200 @@ perform public.providers_map_public();
 
 \echo 'OK — F-31 : anon ne peut exécuter que la liste blanche'
 
+-- ── 7. Recharges wallet Moneroo (Option A) ────────────────────────────────────
+-- Kill switch moneroo_recharge_active DÉSACTIVÉ par défaut (règle 7) :
+-- l'initiation doit refuser CÔTÉ SERVEUR. Activation en fixture, puis :
+-- prestataire seul, bornes de montant, une recharge à la fois, isolation A/B,
+-- aucune écriture directe, confirmation service_role (crédit + idempotence
+-- + montant invalide refusé), exécution interdite aux rôles finaux.
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+
+-- 7a. Kill switch désactivé : le prestataire P ne peut pas initier.
+do $$ begin
+  begin
+    perform public.initier_recharge_moneroo(2000);
+  exception when raise_exception then return;  -- PAIEMENT_DESACTIVE
+  end;
+  raise exception 'ECHEC : recharge Moneroo initiée alors que le kill switch est désactivé (règle 7)';
+end $$;
+
+-- Activation du kill switch (fixture, sous le rôle propriétaire).
+set local role postgres;
+update public.app_config set value_int = 1 where key = 'moneroo_recharge_active';
+
+-- 7b. Un client (A, non prestataire) ne peut pas initier (PAS_PRESTATAIRE).
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+do $$ begin
+  begin
+    perform public.initier_recharge_moneroo(2000);
+  exception when no_data_found then return;  -- PAS_PRESTATAIRE
+  end;
+  raise exception 'ECHEC : un client non prestataire a initié une recharge Moneroo';
+end $$;
+
+-- 7c. Prestataire P : initiation valide → référence MTM-XXXXXXXXXXXXXXXXXXXX.
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$
+declare v_ref text; v_montant integer;
+begin
+  select r.reference, r.montant_fcfa into v_ref, v_montant
+    from public.initier_recharge_moneroo(2000) r;
+  if v_ref !~ '^MTM-[A-Z0-9]{20}$' or v_montant is distinct from 2000 then
+    raise exception 'ECHEC : initiation Moneroo invalide (% | %)', v_ref, v_montant;
+  end if;
+end $$;
+
+-- 7d. Montants hors bornes refusés (mêmes bornes que la déclaration manuelle).
+do $$ begin
+  begin
+    perform public.initier_recharge_moneroo(100);
+  exception when invalid_parameter_value then return;  -- MONTANT_INVALIDE
+  end;
+  raise exception 'ECHEC : montant < 500 accepté par initier_recharge_moneroo';
+end $$;
+
+-- 7e. Une seconde recharge simultanée est refusée (RECHARGE_EN_COURS).
+do $$ begin
+  begin
+    perform public.initier_recharge_moneroo(3000);
+  exception when raise_exception then return;
+  end;
+  raise exception 'ECHEC : une seconde recharge simultanée a été initiée';
+end $$;
+
+-- 7f. Isolation : B ne lit aucune recharge de P.
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+do $$ begin
+  if (select count(*) from public.moneroo_payments) <> 0 then
+    raise exception 'ECHEC : B voit des recharges Moneroo qui ne sont pas les siennes';
+  end if;
+end $$;
+
+-- 7g. Aucune écriture directe sur moneroo_payments (règle 4 : RPC uniquement).
+do $$ begin
+  begin
+    insert into public.moneroo_payments (reference, user_id, montant_fcfa)
+    values ('MTM-AAAAAAAAAAAAAAAAAAAA',
+            '22222222-2222-2222-2222-222222222222', 2000);
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : insertion directe possible dans moneroo_payments';
+end $$;
+
+-- 7h. anon ne lit rien sur moneroo_payments.
+set local role anon;
+do $$ begin
+  if (select count(*) from public.moneroo_payments) <> 0 then
+    raise exception 'ECHEC : anon lit des recharges Moneroo';
+  end if;
+end $$;
+
+-- 7i. Confirmation (service_role) : montant invalide → rejetée, jamais créditée.
+set local role service_role;
+do $$ begin
+  if public.confirmer_recharge_moneroo(
+       (select reference from public.moneroo_payments
+         where user_id = '33333333-3333-3333-3333-333333333333' limit 1),
+       'pay_test_montant_invalide', 999, '{"src":"test"}'::jsonb)
+     <> 'montant_invalide' then
+    raise exception 'ECHEC : un montant invalide a été accepté (confirmer_recharge_moneroo)';
+  end if;
+end $$;
+do $$ begin
+  if (select balance_fcfa from public.wallets
+       where provider_id = '33333333-3333-3333-3333-333333333333') <> 5000 then
+    raise exception 'ECHEC : wallet crédité malgré un montant invalide';
+  end if;
+end $$;
+
+-- 7j. La recharge rejetée (failed) n'empêche pas une nouvelle initiation.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$
+declare v_ref text;
+begin
+  select r.reference into v_ref from public.initier_recharge_moneroo(2000) r;
+  if v_ref !~ '^MTM-[A-Z0-9]{20}$' then
+    raise exception 'ECHEC : seconde initiation Moneroo invalide (%)', v_ref;
+  end if;
+end $$;
+
+-- 7k. Confirmation au bon montant : crédit du wallet + audit + transaction.
+set local role service_role;
+do $$ declare v_verdict text; begin
+  v_verdict := public.confirmer_recharge_moneroo(
+    (select reference from public.moneroo_payments
+      where user_id = '33333333-3333-3333-3333-333333333333'
+        and status <> 'failed' limit 1),
+    'pay_test_succes', 2000, '{"src":"test"}'::jsonb);
+  if v_verdict <> 'creditee' then
+    raise exception 'ECHEC : confirmation Moneroo attendue creditee, reçue %', v_verdict;
+  end if;
+end $$;
+do $$ begin
+  if (select balance_fcfa from public.wallets
+       where provider_id = '33333333-3333-3333-3333-333333333333') <> 7000 then
+    raise exception 'ECHEC : wallet non crédité de 2000 FCFA après paiement Moneroo validé';
+  end if;
+end $$;
+set local role postgres;
+do $$ begin
+  if (select count(*) from public.admin_audit_log
+       where action = 'moneroo_recharge_creditee') <> 1 then
+    raise exception 'ECHEC : le crédit Moneroo n''a pas été journalisé (règle 6)';
+  end if;
+  if (select count(*) from public.admin_audit_log
+       where action = 'moneroo_recharge_rejetee') <> 1 then
+    raise exception 'ECHEC : le rejet de montant invalide n''a pas été journalisé (règle 6)';
+  end if;
+  if (select count(*) from public.wallet_transactions
+       where reference in (select reference from public.moneroo_payments
+                            where status = 'succeeded')) <> 1 then
+    raise exception 'ECHEC : aucune transaction wallet pour la recharge Moneroo';
+  end if;
+end $$;
+
+-- 7l. Idempotence : rejouer le même webhook ne crédite pas deux fois.
+set local role service_role;
+do $$ begin
+  if public.confirmer_recharge_moneroo(
+       (select reference from public.moneroo_payments where status = 'succeeded' limit 1),
+       'pay_test_succes', 2000, '{"src":"test"}'::jsonb)
+     <> 'deja_traite' then
+    raise exception 'ECHEC : rejouer le webhook Moneroo a modifié l''état (idempotence)';
+  end if;
+end $$;
+do $$ begin
+  if (select balance_fcfa from public.wallets
+       where provider_id = '33333333-3333-3333-3333-333333333333') <> 7000 then
+    raise exception 'ECHEC : wallet crédité deux fois (idempotence cassée)';
+  end if;
+end $$;
+
+-- 7m. Les RPC Edge Function sont interdites aux rôles finaux (règle 3).
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$ begin
+  begin
+    perform public.confirmer_recharge_moneroo('MTM-BBBBBBBBBBBBBBBBBBBB', 'x', 2000, null);
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : authenticated peut exécuter confirmer_recharge_moneroo';
+end $$;
+
+do $$ begin
+  begin
+    perform public.echouer_recharge_moneroo('MTM-BBBBBBBBBBBBBBBBBBBB', 'test', null);
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : authenticated peut exécuter echouer_recharge_moneroo';
+end $$;
+
+\echo 'OK — recharges Moneroo : kill switch, bornes, isolation, crédit idempotent, journalisation'
+
 rollback;
 
 \echo 'RLS : TOUS LES TESTS PASSENT (isolation A/B, écritures serveur only, anon)'
