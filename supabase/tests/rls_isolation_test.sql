@@ -10,7 +10,9 @@
 --   3. Aucun utilisateur connecté ne peut insérer/modifier/supprimer
 --      directement (tout passe par des RPC — grants révoqués, migration 050) ;
 --   4. Le rôle anon ne peut rien lire sur les données utilisateurs ;
---   5. Les données d'urgence restent publiques en lecture (par conception).
+--   5. Les données d'urgence restent publiques en lecture (par conception) ;
+--   6. Non-régression F-30 : le déclencheur stamp_zone_devise remplit
+--      zone_code = 'BJ' et currency_code = 'XOF' à l'insertion d'une mission.
 --
 -- PRÉREQUIS : migrations appliquées (dont 050_rls_policies). Lancer en LOCAL :
 --   supabase start
@@ -54,6 +56,15 @@ values (:'P', 'topup', 5000, 5000);
 insert into public.missions (client_id, provider_id, vehicle_type, problem,
                              client_lat, client_lng)
 values (:'A', :'P', 'moto', 'Panne moteur test', 6.37, 2.42);
+
+-- Non-régression F-30 : le déclencheur a tamponné zone/devise (BJ | XOF).
+do $$ begin
+  if (select count(*) from public.missions
+      where zone_code is distinct from 'BJ'
+         or currency_code is distinct from 'XOF') <> 0 then
+    raise exception 'ECHEC : stamp zone/devise — mission attendue en BJ | XOF (F-30)';
+  end if;
+end $$;
 
 insert into public.rides (client_id, provider_id, service_kind, pickup,
                           dropoff, distance_m, fare_fcfa)

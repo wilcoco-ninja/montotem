@@ -153,15 +153,16 @@ update public.wallets w
 -- ---------------------------------------------------------------------------
 -- 3. Déclencheurs : zone/devise remplie automatiquement à la création
 -- ---------------------------------------------------------------------------
-create or replace function public.devise_pays(p_pays text)
-returns record
+create or replace function public.devise_pays_v2(p_pays text)
+returns table (zone text, devise text)
 language sql
 stable
+set search_path = public
 as $func$
   -- La ligne fantôme garantit TOUJOURS exactement 1 résultat
   -- (repli Bénin/XOF si le pays n'a pas de zone active).
-  select coalesce(z.code, 'BJ') as zone,
-         coalesce(z.devise_code, 'XOF') as devise
+  select coalesce(z.code, 'BJ')::text,
+         coalesce(z.devise_code, 'XOF')::text
   from (select 1) as d
   left join public.zones z
     on z.code = upper(btrim(coalesce(p_pays, ''))) and z.actif;
@@ -188,7 +189,7 @@ begin
   v_pays := (select c.country_code from public.profiles c
               where c.id = v_uid);
   if v_pays is null then v_pays := 'BJ'; end if;
-  select * into r from public.devise_pays(v_pays);
+  select * into r from public.devise_pays_v2(v_pays);
   new.zone_code     := coalesce(r.zone, 'BJ');
   new.currency_code := coalesce(r.devise, 'XOF');
   return new;
