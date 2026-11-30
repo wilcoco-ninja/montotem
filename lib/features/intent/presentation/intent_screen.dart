@@ -99,8 +99,8 @@ class _IntentScreenState extends State<IntentScreen> {
               ),
               const SizedBox(height: 12),
               ClientIntentTile(
-                icon: const Icon(
-                  Icons.electric_rickshaw_rounded,
+                icon: const TotemIcon(
+                  TotemGlyph.clobotoPassager,
                   size: 30,
                   color: AppColors.successText,
                 ),
@@ -112,7 +112,11 @@ class _IntentScreenState extends State<IntentScreen> {
               ),
               const SizedBox(height: 12),
               ClientIntentTile(
-                icon: const TotemIcon(TotemGlyph.kloboto, size: 30),
+                icon: const TotemIcon(
+                  TotemGlyph.klobotoColis,
+                  size: 30,
+                  color: AppColors.successText,
+                ),
                 etiquette: 'Fret',
                 titre: 'Kloboto',
                 sousTitre: 'Tricycle fret : transport de marchandises.',

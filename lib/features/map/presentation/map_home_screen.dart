@@ -1041,7 +1041,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         Expanded(
           child: _serviceCard(
             context,
-            icone: const TotemIcon(TotemGlyph.kloboto, size: 30),
+            icone: const TotemIcon(
+              TotemGlyph.klobotoColis,
+              size: 30,
+              color: AppColors.successText,
+            ),
             etiquette: 'Disponible',
             titre: 'Kloboto',
             sousTitre:
@@ -1055,8 +1059,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         Expanded(
           child: _serviceCard(
             context,
-            icone: const Icon(
-              Icons.electric_rickshaw_rounded,
+            icone: const TotemIcon(
+              TotemGlyph.clobotoPassager,
               size: 30,
               color: AppColors.successText,
             ),
