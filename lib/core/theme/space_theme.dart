@@ -15,12 +15,17 @@ class _Palette {
     required this.inkSoft,
     required this.primary,
     required this.onPrimary,
+    required this.secondary,
+    required this.onSecondary,
+    required this.tertiary,
+    required this.onTertiary,
     required this.line,
     required this.danger,
     required this.radius,
     required this.buttonHeight,
     this.pill = false,
     this.dense = false,
+    this.navAccent,
   });
 
   final Brightness brightness;
@@ -32,6 +37,16 @@ class _Palette {
   final Color inkSoft;
   final Color primary;
   final Color onPrimary;
+
+  /// Secondaire de l'espace (palme, lagune…) : chips sélectionnées,
+  /// composants tonals ([secondaryContainer] teinté + encre AAA).
+  final Color secondary;
+  final Color onSecondary;
+
+  /// Accent de l'espace (latérite, safran, lagune pâle…) : navigation,
+  /// mises en avant. Certaines valeurs sont décor uniquement (latérite).
+  final Color tertiary;
+  final Color onTertiary;
   final Color line;
   final Color danger;
   final double radius;
@@ -42,6 +57,10 @@ class _Palette {
 
   /// Champs et boutons compacts (console admin).
   final bool dense;
+
+  /// Couleur d'accent de l'indicateur de navigation (sinon [primary]).
+  /// Ex. conducteur : lagune pâle pour la navigation.
+  final Color? navAccent;
 }
 
 /// Thème Material de chaque espace — client, conducteur, prestataire,
@@ -90,6 +109,10 @@ class SpaceTheme {
     inkSoft: Color(0xFF41505F), // 7,6:1 sur sable
     primary: SpaceColors.clientPrimary,
     onPrimary: Colors.white,
+    secondary: SpaceColors.clientSecondary,
+    onSecondary: SpaceColors.clientOnSecondary,
+    tertiary: SpaceColors.clientTertiary,
+    onTertiary: SpaceColors.clientOnTertiary,
     line: Color(0xFFE6DDCB),
     danger: Color(0xFFA31515),
     radius: 18,
@@ -108,6 +131,10 @@ class SpaceTheme {
     inkSoft: Color(0xFFB3C4D4), // 9,1:1
     primary: SpaceColors.clientPrimarySoft,
     onPrimary: Color(0xFF05202B), // 8,7:1 sur cyan
+    secondary: SpaceColors.clientSecondaryDark,
+    onSecondary: SpaceColors.clientOnSecondaryDark,
+    tertiary: SpaceColors.clientTertiaryDark,
+    onTertiary: SpaceColors.clientOnTertiaryDark,
     line: Color(0xFF25405A),
     danger: Color(0xFFFF9C94),
     radius: 18,
@@ -127,10 +154,15 @@ class SpaceTheme {
     inkSoft: SpaceColors.driverInkSoft,
     primary: SpaceColors.driverAccent,
     onPrimary: SpaceColors.driverOnAccent,
+    secondary: SpaceColors.driverSecondary,
+    onSecondary: SpaceColors.driverOnSecondary,
+    tertiary: SpaceColors.driverNav,
+    onTertiary: SpaceColors.driverOnNav,
     line: SpaceColors.driverLine,
     danger: Color(0xFFFF9C94),
     radius: 10,
     buttonHeight: 60,
+    navAccent: SpaceColors.driverNav,
   );
 
   static const _provider = _Palette(
@@ -143,6 +175,10 @@ class SpaceTheme {
     inkSoft: SpaceColors.proInkSoft,
     primary: SpaceColors.proAccent,
     onPrimary: SpaceColors.proOnAccent,
+    secondary: SpaceColors.proSecondary,
+    onSecondary: SpaceColors.proOnSecondary,
+    tertiary: SpaceColors.proTertiary,
+    onTertiary: SpaceColors.proOnTertiary,
     line: SpaceColors.proLine,
     danger: Color(0xFFFF9C94),
     radius: 10,
@@ -159,6 +195,10 @@ class SpaceTheme {
     inkSoft: SpaceColors.adminInkSoft,
     primary: SpaceColors.adminPrimary,
     onPrimary: Colors.white,
+    secondary: SpaceColors.adminSecondary,
+    onSecondary: SpaceColors.adminOnSecondary,
+    tertiary: SpaceColors.adminTertiary,
+    onTertiary: SpaceColors.adminOnTertiary,
     line: SpaceColors.adminLine,
     danger: Color(0xFFA31515),
     radius: 6,
@@ -174,6 +214,16 @@ class SpaceTheme {
     final scheme = base.colorScheme.copyWith(
       primary: p.primary,
       onPrimary: p.onPrimary,
+      secondary: p.secondary,
+      onSecondary: p.onSecondary,
+      // Conteneurs tonals (FilledButton.tonal, Switch…) : aplat TEINTÉ +
+      // encre de l'espace — texte AAA garanti quelle que soit la teinte.
+      secondaryContainer: p.secondary.withValues(alpha: 0.20),
+      onSecondaryContainer: p.ink,
+      tertiary: p.tertiary,
+      onTertiary: p.onTertiary,
+      tertiaryContainer: p.tertiary.withValues(alpha: 0.20),
+      onTertiaryContainer: p.ink,
       surface: p.surface,
       onSurface: p.ink,
       onSurfaceVariant: p.inkSoft,
@@ -365,7 +415,8 @@ class SpaceTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: p.primary.withValues(alpha: 0.10),
-        selectedColor: p.primary.withValues(alpha: 0.26),
+        // Chip sélectionnée : teinte SECONDaire de l'espace (+ encre AAA).
+        selectedColor: p.secondary.withValues(alpha: 0.26),
         labelStyle: TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: 14.5,
@@ -409,7 +460,9 @@ class SpaceTheme {
         height: p.dense ? 64 : 76,
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: p.primary.withValues(alpha: 0.2),
+        // Indicateur : accent de navigation de l'espace (conducteur :
+        // lagune pâle), sinon la couleur primaire.
+        indicatorColor: (p.navAccent ?? p.primary).withValues(alpha: 0.2),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (s) => TextStyle(
             fontSize: 13.5,
