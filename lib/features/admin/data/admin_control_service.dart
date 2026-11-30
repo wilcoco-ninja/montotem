@@ -4,7 +4,7 @@ class AdminControlService {
   SupabaseClient get _sb => Supabase.instance.client;
 
   List<Map<String, dynamic>> _liste(dynamic rows) => (rows as List)
-      .whereType<Map>()
+      .whereType<Map<String, dynamic>>()
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
 

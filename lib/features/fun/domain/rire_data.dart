@@ -1,10 +1,13 @@
 // lib/features/fun/domain/rire_data.dart
 //
-// Catalogue « Coffres d'étoiles » : blagues et devinettes ORIGINALES
-// écrites pour MonTotem. Style de comédie courte qui fait rire partout :
-// punchline en 2 lignes, folklore scolaire « Toto », devinettes à réponse
-// évidente. Ton famille — les plus petits peuvent répondre aux devinettes
-// de niveau « enfant ».
+// Catalogue « Coffres d'étoiles » et panneau d'attente : blagues et
+// devinettes ORIGINALES écrites pour MonTotem. Style de comédie courte qui
+// fait rire partout : punchline en 2 lignes, folklore scolaire « Toto »,
+// devinettes à réponse évidente. Ton famille — les plus petits peuvent
+// répondre aux devinettes de niveau « enfant ». Tous publics, aucune
+// référence choquante.
+
+import 'dart:math';
 
 /// Type de contenu d'un coffre.
 enum RireType { blague, devinette }
@@ -942,6 +945,22 @@ const List<ItemRire> kItemsRire = <ItemRire>[
     ],
   ),
 ];
+
+/// Tire UN élément au hasard pour le panneau d'attente.
+///
+/// Ne renvoie jamais [dernierId] (jamais deux fois le même de suite),
+/// privilégie les éléments non encore vus [vus], et fonctionne hors-ligne
+/// (catalogue 100 % local). Extension ultérieure possible par table
+/// Supabase sans changer les appelants.
+ItemRire tirerItem({String? dernierId, Set<String> vus = const <String>{}}) {
+  final candidats = kItemsRire
+      .where((i) => i.id != dernierId)
+      .toList(growable: false);
+  if (candidats.isEmpty) return kItemsRire.first;
+  final fraiches = candidats.where((i) => !vus.contains(i.id)).toList();
+  final pool = fraiches.isNotEmpty ? fraiches : candidats;
+  return pool[Random().nextInt(pool.length)];
+}
 
 /// Tire [n] éléments au hasard, en évitant au maximum ceux déjà vus.
 /// Si tout le catalogue a été vu, on re-pioche dans les anciens.

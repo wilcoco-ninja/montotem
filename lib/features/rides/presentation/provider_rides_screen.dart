@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
@@ -86,7 +86,7 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
           setState(() => _position = LatLng(q.latitude, q.longitude));
         }
       }, onError: (_) {});
-      _actualiser(silencieux: true);
+      unawaited(_actualiser(silencieux: true));
     } on LocationPermissionException catch (e) {
       if (mounted) setState(() => _erreurPosition = e.message);
     } catch (_) {
@@ -146,7 +146,7 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
 
       if (actives.isNotEmpty && !_redirige) {
         _redirige = true;
-        _ouvrirCourse(actives.first.id);
+        unawaited(_ouvrirCourse(actives.first.id));
       }
     } on RideException catch (e) {
       if (mounted && _info == null) setState(() => _error = e.message);
@@ -157,7 +157,7 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
 
   Future<void> _ouvrirCourse(String id) async {
     await context.push('/provider/rides/$id');
-    if (mounted) _actualiser(silencieux: true);
+    if (mounted) unawaited(_actualiser(silencieux: true));
   }
 
   Future<void> _basculer(bool enLigne) async {
@@ -183,7 +183,7 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
     } on RideException catch (e) {
       if (mounted) {
         _msg(e.message);
-        _actualiser(silencieux: true);
+        unawaited(_actualiser(silencieux: true));
       }
     } finally {
       if (mounted) setState(() => _busyId = null);

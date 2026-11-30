@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// ═══════════════════════════════════════════════════════════════════════════
 /// MISSION CONTROL — design system commun aux écrans admin MONTOTEM
@@ -74,12 +74,9 @@ class AdminStyle {
         ),
       ),
       dividerTheme: const DividerThemeData(color: line, thickness: 1, space: 1),
-      snackBarTheme: SnackBarThemeData(
+      snackBarTheme: const SnackBarThemeData(
         backgroundColor: panel,
-        contentTextStyle: const TextStyle(
-          color: ink,
-          fontWeight: FontWeight.w700,
-        ),
+        contentTextStyle: TextStyle(color: ink, fontWeight: FontWeight.w700),
         behavior: SnackBarBehavior.floating,
       ),
     );

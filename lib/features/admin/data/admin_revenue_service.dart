@@ -51,7 +51,7 @@ class RevenueSummary {
     int n(String k) => (j[k] as num?)?.toInt() ?? 0;
 
     final serie = ((j['series'] as List?) ?? const [])
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map<RevenueDay>((e) {
           final m = Map<String, dynamic>.from(e);
           return RevenueDay(

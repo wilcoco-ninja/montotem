@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
@@ -399,7 +399,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
             const SizedBox(height: 120),
-            EmptyState(
+            const EmptyState(
               icon: Icons.admin_panel_settings_outlined,
               title: 'Aucun administrateur secondaire',
               message: 'Créez des postes administratifs pour déléguer la gestion de MonTotem.',

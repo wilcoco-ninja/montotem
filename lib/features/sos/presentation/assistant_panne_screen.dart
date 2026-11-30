@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart' show Position;
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -42,6 +43,13 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
   bool _gpsFiable = false;
   SosNiveauSecurite _niveau = SosNiveauSecurite.attention;
   bool _localisationEnCours = true;
+
+  /// Précision du dernier fix GPS (mètres). Au-delà du seuil, la position
+  /// est avertie comme imprécise et le repère local devient essentiel.
+  double _precisionM = 0;
+
+  /// Repère local saisissable (pré-rempli avec les coordonnées GPS).
+  final TextEditingController _repereCtrl = TextEditingController();
 
   // Étape 2 — véhicule + précisions (motorisation, transmission).
   SosVehicule? _vehicule;
@@ -96,6 +104,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
   @override
   void dispose() {
     _description.dispose();
+    _repereCtrl.dispose();
     super.dispose();
   }
 
@@ -116,7 +125,9 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
       setState(() {
         _lat = p.latitude;
         _lng = p.longitude;
+        _precisionM = p.accuracy;
         _repere = repere;
+        _repereCtrl.text = repere;
         _gpsFiable = true;
         _localisationEnCours = false;
       });
@@ -127,12 +138,19 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
         _gpsFiable = false;
         _repere = e.message;
       });
+    } on LocationTimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _localisationEnCours = false;
+        _gpsFiable = false;
+        _repere = 'Le GPS met trop de temps \u2014 saisissez un repère local.';
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _localisationEnCours = false;
         _gpsFiable = false;
-        _repere = 'GPS indisponible — position par défaut : Cotonou.';
+        _repere = 'GPS indisponible \u2014 position par défaut : Cotonou.';
       });
     }
   }
@@ -272,29 +290,8 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
       );
       if (!mounted) return;
       setState(() => _commandeEnCours = null);
-      final reference = id.length >= 8 ? id.substring(0, 8) : id;
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          icon: const Icon(
-            Icons.check_circle_rounded,
-            color: AppTheme.successColor,
-            size: 48,
-          ),
-          title: const Text('Demande envoyée'),
-          content: Text(
-            'Votre demande SOS #$reference a été transmise à '
-            '${pr.nomAffiche}. Le devis affiché est garanti : toute '
-            'modification devra être acceptée par vous.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Fermer'),
-            ),
-          ],
-        ),
-      );
+      // Suivi du cycle complet : acceptation, dépannage, paiement, avis.
+      await context.push('/sos/intervention/$id');
     } on SosException catch (e) {
       if (!mounted) return;
       setState(() => _commandeEnCours = null);
@@ -454,26 +451,47 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
             ),
           ),
         ),
+        if (_gpsFiable && _precisionM > LocationService.precisionSeuilM) ...[
+          const SizedBox(height: 8),
+          _AvertissementPrecision(precisionM: _precisionM),
+        ],
+        const SizedBox(height: 8),
+        TextField(
+          controller: _repereCtrl,
+          maxLength: 120,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(
+            labelText: 'Repère local (recommandé)',
+            hintText: 'Exemple : devant la pharmacie du Carrefour Sainte Rita',
+            border: OutlineInputBorder(),
+          ),
+        ),
         const SizedBox(height: 8),
         Text(
           'Niveau de sécurité de la chaussée',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
-        for (final n in SosNiveauSecurite.values)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: RadioListTile<SosNiveauSecurite>(
-              value: n,
-              groupValue: _niveau,
-              onChanged: (v) {
-                if (v != null) setState(() => _niveau = v);
-              },
-              secondary: Icon(_iconeNiveau(n), color: _couleurNiveau(n)),
-              title: Text(n.libelle),
-              subtitle: Text(n.consigne),
-            ),
+        RadioGroup<SosNiveauSecurite>(
+          groupValue: _niveau,
+          onChanged: (v) {
+            if (v != null) setState(() => _niveau = v);
+          },
+          child: Column(
+            children: [
+              for (final n in SosNiveauSecurite.values)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: RadioListTile<SosNiveauSecurite>(
+                    value: n,
+                    secondary: Icon(_iconeNiveau(n), color: _couleurNiveau(n)),
+                    title: Text(n.libelle),
+                    subtitle: Text(n.consigne),
+                  ),
+                ),
+            ],
           ),
+        ),
         const SizedBox(height: 16),
         AppButton(
           label: 'Continuer : mon véhicule',
@@ -481,7 +499,12 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
           onPressed: _localisationEnCours
               ? null
               : () {
-                  setState(() => _etape = _Etape.vehicule);
+                  setState(() {
+                    _repere = _repereCtrl.text.trim().isEmpty
+                        ? _repere
+                        : _repereCtrl.text.trim();
+                    _etape = _Etape.vehicule;
+                  });
                 },
         ),
       ],
@@ -856,6 +879,39 @@ class _EnteteEtapes extends StatelessWidget {
   }
 }
 
+/// Bandeau affiché quand la précision GPS dépasse le seuil : le client
+/// est averti et orienté vers le repère local.
+class _AvertissementPrecision extends StatelessWidget {
+  const _AvertissementPrecision({required this.precisionM});
+
+  final double precisionM;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.warningColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.warningColor),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.gps_not_fixed_rounded, color: AppTheme.warningColor),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Position imprécise (±${precisionM.round()} m). '
+              'Précisez un repère local ci-dessous pour guider le dépanneur.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CarteChoix extends StatelessWidget {
   const _CarteChoix({
     required this.selected,
@@ -988,7 +1044,7 @@ class _CarteResume extends StatelessWidget {
                   Expanded(
                     child: Text(
                       description!.trim(),
-                      style: TextStyle(fontStyle: FontStyle.italic),
+                      style: const TextStyle(fontStyle: FontStyle.italic),
                     ),
                   ),
                 ],

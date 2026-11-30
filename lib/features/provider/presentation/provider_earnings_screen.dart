@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
@@ -84,7 +86,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
     _charger();
     _canalMissions = _missionService.ecouterMesMissions(() {
       if (mounted) _charger(silencieux: true);
-    });
+    }, colonneUtilisateur: 'provider_id');
     _canalWallet = _walletService.ecouter(() {
       if (mounted) _charger(silencieux: true);
     });
@@ -108,7 +110,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
         _error = null;
       });
     }
-    _chargerResume(silencieux: true);
+    unawaited(_chargerResume(silencieux: true));
 
     try {
       final uid = _missionService.currentUserId;
@@ -539,8 +541,8 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
       padding: const EdgeInsets.only(bottom: 10),
       child: SoftCard(
         onTap: () async {
-          await context.push('/provider/mission/${m.id}');
-          if (mounted) _charger(silencieux: true);
+          unawaited(context.push('/provider/mission/${m.id}'));
+          if (mounted) unawaited(_charger(silencieux: true));
         },
         child: Row(
           children: [

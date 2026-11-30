@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 /// File d'attente hors ligne (outbox) pour le reseau mobile instable (3G).
@@ -61,6 +62,15 @@ class OutboxService {
     _publier();
   }
 
+  /// Ouvre la boite dans [chemin] au lieu de path_provider : utilisé par les
+  /// tests unitaires uniquement (dans l'app, passer par [init]).
+  @visibleForTesting
+  Future<void> initPourTests(String chemin) async {
+    Hive.init(chemin);
+    _boite = await Hive.openBox<String>(_nomBoite);
+    _publier();
+  }
+
   /// Enregistre le handler qui sait rejouer [kind].
   /// A appeler apres [init] (composition racine, main.dart).
   void enregistrerHandler(
@@ -69,6 +79,12 @@ class OutboxService {
   ) {
     _handlers[kind] = handler;
   }
+
+  /// Clé unique et déterministe pour une action de mise à jour en file
+  /// (idempotence) : rejouer la même action logique réutilise la même entrée
+  /// au lieu d'en créer une seconde.
+  static String cleAction(String table, String id, String action) =>
+      'act-$table-$id-$action';
 
   /// Reference unique pour une demande en file (anti-redoublon).
   static String nouvelleReference(String prefixe) {
@@ -130,7 +146,7 @@ class OutboxService {
         final essais = (e['essais'] as num?)?.toInt() ?? 0;
         if (essais >= _essaisMax) continue;
         final dernier = (e['dernier'] as num?)?.toInt() ?? 0;
-        final delaiBase = 30000;
+        const delaiBase = 30000;
         final facteur = 1 << (essais >= 5 ? 5 : essais);
         final echeance = dernier + delaiBase * facteur;
         if (essais > 0 && maintenant < echeance) continue;
@@ -205,6 +221,13 @@ class OutboxService {
       );
     }
     traiter();
+  }
+
+  /// Arrête l'écoute réseau (le service vit avec l'app ; utile aux tests
+  /// et aux redémarrages à chaud pour ne pas laisser de souscription).
+  void arreter() {
+    _reseauSouscription?.cancel();
+    _reseauSouscription = null;
   }
 
   static bool _sansReseau(dynamic r) {

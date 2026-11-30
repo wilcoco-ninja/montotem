@@ -4,7 +4,7 @@ import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -90,6 +90,16 @@ class EmergencyPlacesRepository {
   static const Duration _validite = Duration(days: 14);
   static const Distance _distance = Distance();
 
+  /// Client unique Overpass : 30 s max, le résultat est mis en cache
+  /// 14 jours — une requête lente n'arrive qu'une fois par zone.
+  static final Dio _dioOverpass = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 30),
+      sendTimeout: const Duration(seconds: 10),
+    ),
+  );
+
   List<EmergencyPlace> _lieux = const [];
   Map<String, CachedRoute> _routes = {};
   LatLng? _centre;
@@ -120,7 +130,7 @@ class EmergencyPlacesRepository {
       );
       _date = DateTime.tryParse('${j['date']}');
       _lieux = (j['lieux'] as List)
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((e) => EmergencyPlace.fromJson(Map<String, dynamic>.from(e)))
           .toList();
       _routes = {
@@ -251,19 +261,25 @@ class EmergencyPlacesRepository {
         'nwr["amenity"="fire_station"]$a;'
         ');out center 120;';
 
-    final res = await http
-        .post(
-          Uri.parse('https://overpass-api.de/api/interpreter'),
-          headers: {'User-Agent': 'MonTotem/1.0 (bj.totem.app)'},
-          body: {'data': requete},
-        )
-        .timeout(const Duration(seconds: 30));
-    if (res.statusCode != 200) throw Exception('Overpass ${res.statusCode}');
+    final res = await _dioOverpass.post<String>(
+      'https://overpass-api.de/api/interpreter',
+      options: Options(
+        headers: {'User-Agent': 'MonTotem/1.0 (bj.totem.app)'},
+        contentType: Headers.formUrlEncodedContentType,
+        responseType: ResponseType.plain,
+      ),
+      data: 'data=${Uri.encodeQueryComponent(requete)}',
+    );
+    final brut = res.data;
+    if (brut == null || brut.isEmpty) {
+      throw Exception('Overpass : réponse vide');
+    }
 
-    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final data = jsonDecode(brut) as Map<String, dynamic>;
     final out = <EmergencyPlace>[];
     for (final e
-        in ((data['elements'] as List?) ?? const []).whereType<Map>()) {
+        in ((data['elements'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()) {
       final tags = Map<String, dynamic>.from((e['tags'] as Map?) ?? const {});
       final kind = switch ('${tags['amenity'] ?? ''}') {
         'hospital' || 'clinic' => ServiceKind.ambulance,
