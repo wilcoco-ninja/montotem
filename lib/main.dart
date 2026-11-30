@@ -13,6 +13,8 @@ import 'core/constants/app_constants.dart';
 import 'core/flavor/app_flavor.dart'; // ✅ ajouté
 import 'core/notifications/push_service.dart';
 import 'core/offline/outbox_service.dart';
+import 'core/payments/kkiapay_gateway.dart';
+import 'core/payments/payment_gateway.dart';
 import 'core/power/power_mode_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
@@ -200,6 +202,13 @@ Future<void> runMonTotemApp() async {
                     create: (_) => PowerModeController()..demarrer(),
                   ),
                   ChangeNotifierProvider(create: (_) => WeatherProvider()),
+                  Provider<PaymentGatewayRegistry>(
+                    create: (_) => PaymentGatewayRegistry(
+                      gateways: {PaymentProvider.kkiapay: KkiapayGateway()},
+                      providerByCountry: {'BJ': PaymentProvider.kkiapay},
+                      fallback: PaymentProvider.kkiapay,
+                    ),
+                  ),
                 ],
                 child: const MonTotemApp(),
               ),

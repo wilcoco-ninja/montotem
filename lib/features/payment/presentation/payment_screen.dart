@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'package:montotem/core/config/api_config.dart';
+import 'package:montotem/core/payments/payment_gateway.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
-import 'package:montotem/features/payment/data/payment_service.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key});
@@ -16,7 +17,6 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
-  final PaymentService _paymentService = PaymentService();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
@@ -68,38 +68,40 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
     setState(() => _isProcessing = true);
 
+    final request = PaymentRequest(
+      amount: amount,
+      phone: phone,
+      name: name,
+      reason: _reasonController.text.trim().isNotEmpty
+          ? _reasonController.text.trim()
+          : 'Paiement MONTOTEM',
+      countryCode: 'BJ',
+    );
+
     try {
-      final routeFuture = _paymentService.lancerPaiement(
-        context: context,
-        amount: amount,
-        phone: phone,
-        name: name,
-        reason: _reasonController.text.trim().isNotEmpty
-            ? _reasonController.text.trim()
-            : 'Paiement MONTOTEM',
-        apiKey: apiKey,
-        onSuccess: (transactionId, amount) {
-          if (!mounted) return;
+      final registry = context.read<PaymentGatewayRegistry>();
+      final resultat = await registry
+          .forCountry(request.countryCode)
+          .collect(request);
+      if (!mounted) return;
+      switch (resultat) {
+        case PaymentSuccess(:final transactionId):
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Paiement réussi ! Réf : $transactionId'),
               backgroundColor: AppTheme.successColor,
             ),
           );
-        },
-        onFailure: (reason) {
-          if (!mounted) return;
+        case PaymentCancelled():
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('Paiement annulé.')));
+        case PaymentFailure(:final message):
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Paiement échoué : $reason'),
+              content: Text('Paiement échoué : $message'),
               backgroundColor: AppTheme.errorColor,
             ),
           );
-        },
-      );
-
-      if (routeFuture != null) {
-        await routeFuture;
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
