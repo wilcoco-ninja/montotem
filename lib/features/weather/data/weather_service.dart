@@ -201,7 +201,7 @@ class WeatherService {
       final response = await _dio.getUri<Map<String, dynamic>>(uri);
       final json = response.data;
       if (json == null) throw const WeatherUnavailable('Service météo vide');
-      final data = _parse(json);
+      final data = parseOpenMeteo(json);
       _cache[key] = (data: data, at: DateTime.now());
       return data;
     } catch (_) {
@@ -212,7 +212,7 @@ class WeatherService {
     }
   }
 
-  WeatherData _parse(Map<String, dynamic> json) {
+  WeatherData parseOpenMeteo(Map<String, dynamic> json) {
     final c = json['current'] as Map<String, dynamic>?;
     if (c == null) throw const WeatherUnavailable();
 
@@ -223,7 +223,7 @@ class WeatherService {
     final wind = num0('wind_speed_10m');
     final isDay = (c['is_day'] as num?)?.toInt() != 0;
 
-    var condition = _conditionFromWmo(code);
+    var condition = conditionFromWmo(code);
     if (condition == WeatherCondition.sunny && temp >= 35) {
       condition = WeatherCondition.hot;
     } else if ((condition == WeatherCondition.sunny ||
@@ -248,7 +248,7 @@ class WeatherService {
   }
 
   /// Codes WMO (https://open-meteo.com/en/docs#weather_variable_documentation).
-  static WeatherCondition _conditionFromWmo(int code) {
+  static WeatherCondition conditionFromWmo(int code) {
     if (code == 0 || code == 1) return WeatherCondition.sunny;
     if (code == 2) return WeatherCondition.partlyCloudy;
     if (code == 3) return WeatherCondition.cloudy;
@@ -391,7 +391,7 @@ class WeatherService {
       if (json == null) {
         throw const WeatherUnavailable('Prévisions vides');
       }
-      final data = _parsePrevisions(json);
+      final data = parsePrevisionsOpenMeteo(json);
       _cachePrevisions[key] = (data: data, at: DateTime.now());
       return data;
     } catch (_) {
@@ -402,7 +402,7 @@ class WeatherService {
     }
   }
 
-  PrevisionMeteo _parsePrevisions(Map<String, dynamic> json) {
+  PrevisionMeteo parsePrevisionsOpenMeteo(Map<String, dynamic> json) {
     final hourly = json['hourly'] as Map<String, dynamic>?;
     final daily = json['daily'] as Map<String, dynamic>?;
     if (hourly == null) throw const WeatherUnavailable('Prévisions vides');
