@@ -17,12 +17,10 @@
 -- Idempotent : revoke/grant sont des opérations idempotentes, rejouable.
 -- Retour arrière : correction en avant (grant ciblé dans un nouveau script).
 --
--- AVANT exécution : relever la signature live de providers_map_public
--- (RPC des visiteurs sur la carte, absente du dépôt) avec :
---   select p.oid::regprocedure from pg_proc p
---    join pg_namespace n on n.oid = p.pronamespace
---   where n.nspname = 'public' and p.proname = 'providers_map_public';
--- puis décommenter/compléter la ligne blanche correspondante plus bas.
+-- Signature live de providers_map_public relevée sur la base par le
+-- propriétaire (pg_proc.oid::regprocedure) : providers_map_public() — sans
+-- argument, conforme à l'appel client .rpc('providers_map_public')
+-- (lib/features/auth/data/matching_service.dart:62). Liste blanche complète.
 -- ============================================================================
 
 begin;
@@ -61,11 +59,8 @@ grant execute on function public.provider_vehicle_map()
 grant execute on function public.provider_public_catalog(uuid)
   to anon, authenticated;
 
--- providers_map_public : RPC des visiteurs sur la carte (absente du dépôt).
--- Décommenter après avoir complété la signature relevée sur la base :
--- grant execute on function public.providers_map_public(
---   <signature relevée sur la base>)
---   to anon, authenticated;
+grant execute on function public.providers_map_public()
+  to anon, authenticated;
 
 commit;
 
