@@ -15,6 +15,13 @@ import 'totem_palette.dart';
 enum TotemGlyph {
   zemidjan,
   kloboto,
+
+  /// Tricycle couvert dédié au transport de passagers (cabine / toit).
+  clobotoPassager,
+
+  /// Tricycle utilitaire ouvert : benne / plateau arrière avec ridelles,
+  /// pour marchandises et colis (tricycle cargo à plateau).
+  klobotoColis,
   depannage,
   panne,
   sos,
@@ -195,6 +202,91 @@ class _TotemPainter extends CustomPainter {
         canvas.drawRRect(benne, _plein(accent.withValues(alpha: 0.38)));
         canvas.drawRRect(benne, trait);
         canvas.drawLine(const Offset(27, 13), const Offset(27, 31), trait);
+        break;
+
+      case TotemGlyph.clobotoPassager:
+        // Tricycle COUVERT : une roue avant, une roue arrière (vue de
+        // profil), cabine fermée avec toit et fenêtres.
+        canvas.drawCircle(const Offset(8, 37), 5.5, trait);
+        canvas.drawCircle(const Offset(34, 38), 5.5, trait);
+        // Fourche + guidon à l'avant
+        canvas.drawLine(const Offset(8, 37), const Offset(13, 24), trait);
+        canvas.drawLine(const Offset(13, 24), const Offset(12, 15), trait);
+        canvas.drawLine(const Offset(8, 15), const Offset(16, 15), trait);
+        // Cabine fermée : caisse arrondie avec toit plein (accent)
+        final caisse = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(16, 17, 27, 17),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(caisse, _plein(accent.withValues(alpha: 0.20)));
+        canvas.drawRRect(caisse, trait);
+        // Toit : barre pleine (la cabine est couverte)
+        canvas.drawLine(
+          const Offset(15, 17),
+          const Offset(44, 17),
+          _trait(accent, 4),
+        );
+        // Fenêtres passagers
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(20, 21, 8, 7),
+            const Radius.circular(1.5),
+          ),
+          _plein(accent.withValues(alpha: 0.55)),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(31, 21, 8, 7),
+            const Radius.circular(1.5),
+          ),
+          _plein(accent.withValues(alpha: 0.55)),
+        );
+        break;
+
+      case TotemGlyph.klobotoColis:
+        // Tricycle UTILITAIRE OUVERT : plateau arrière avec ridelles
+        // (montants) et un colis posé sur le plateau.
+        canvas.drawCircle(const Offset(8, 37), 5.5, trait);
+        canvas.drawCircle(const Offset(37, 37), 5.5, trait);
+        // Fourche + guidon
+        canvas.drawLine(const Offset(8, 37), const Offset(13, 24), trait);
+        canvas.drawLine(const Offset(13, 24), const Offset(12, 15), trait);
+        canvas.drawLine(const Offset(8, 15), const Offset(16, 15), trait);
+        // Plateau (benne ouverte, pas de caisse fermée)
+        canvas.drawLine(
+          const Offset(16, 34),
+          const Offset(44, 34),
+          _trait(color, 3.4),
+        );
+        // Ridelles : rail haut + montants verticaux
+        canvas.drawLine(
+          const Offset(20, 25),
+          const Offset(42, 25),
+          _trait(color, 2.4),
+        );
+        canvas.drawLine(const Offset(22, 25), const Offset(22, 34), trait);
+        canvas.drawLine(const Offset(30, 25), const Offset(30, 34), trait);
+        canvas.drawLine(const Offset(38, 25), const Offset(38, 34), trait);
+        // Colis posé sur le plateau (ruban d'emballage en accent)
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(24, 15, 10, 9),
+            const Radius.circular(1.5),
+          ),
+          _plein(accent.withValues(alpha: 0.38)),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(24, 15, 10, 9),
+            const Radius.circular(1.5),
+          ),
+          trait,
+        );
+        canvas.drawLine(
+          const Offset(29, 15),
+          const Offset(29, 24),
+          _trait(accent, 2.2),
+        );
         break;
 
       case TotemGlyph.depannage:
