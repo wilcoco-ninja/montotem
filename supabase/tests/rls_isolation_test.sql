@@ -270,6 +270,32 @@ end $$;
 
 \echo 'OK — anon n''a accès qu''aux numéros d''urgence'
 
+-- ── 6. F-31 : fermeture anon (default-deny) ─────────────────────────────────
+-- À exécuter APRÈS le script F-31_fermeture_anon.sql. Avant F-31, ces tests
+-- échouent volontairement : les fonctions restent exécutables par anon.
+set local role anon;
+
+do $$ begin
+  perform public.admin_dashboard_stats();
+  raise exception 'ECHEC : admin_dashboard_stats exécutable par anon (F-31)';
+exception when insufficient_privilege then null; end $$;
+
+do $$ begin
+  perform public.admin_rides();
+  raise exception 'ECHEC : admin_rides exécutable par anon (F-31)';
+exception when insufficient_privilege then null; end $$;
+
+do $$ begin
+  perform public.sos_details('00000000-0000-0000-0000-000000000000');
+  raise exception 'ECHEC : sos_details exécutable par anon (F-31)';
+exception when insufficient_privilege then null; end $$;
+
+-- Liste blanche : doit rester exécutable par anon (aucune exception levée).
+perform public.get_emergency_numbers();
+perform public.sos_pannes_pour_vehicule('ZEM_MOTO');
+
+\echo 'OK — F-31 : anon ne peut exécuter que la liste blanche'
+
 rollback;
 
 \echo 'RLS : TOUS LES TESTS PASSENT (isolation A/B, écritures serveur only, anon)'
