@@ -14,6 +14,7 @@ import 'core/flavor/app_flavor.dart'; // ✅ ajouté
 import 'core/notifications/push_service.dart';
 import 'core/offline/outbox_service.dart';
 import 'core/payments/kkiapay_gateway.dart';
+import 'core/payments/moneroo_gateway.dart';
 import 'core/payments/payment_gateway.dart';
 import 'core/power/power_mode_controller.dart';
 import 'core/router/app_router.dart';
@@ -204,9 +205,12 @@ Future<void> runMonTotemApp() async {
                   ChangeNotifierProvider(create: (_) => WeatherProvider()),
                   Provider<PaymentGatewayRegistry>(
                     create: (_) => PaymentGatewayRegistry(
-                      gateways: {PaymentProvider.kkiapay: KkiapayGateway()},
-                      providerByCountry: {'BJ': PaymentProvider.kkiapay},
-                      fallback: PaymentProvider.kkiapay,
+                      gateways: {
+                        PaymentProvider.kkiapay: KkiapayGateway(),
+                        PaymentProvider.moneroo: MonerooGateway.creerDefaut(),
+                      },
+                      providerByCountry: {'BJ': PaymentProvider.moneroo},
+                      fallback: PaymentProvider.moneroo,
                     ),
                   ),
                 ],

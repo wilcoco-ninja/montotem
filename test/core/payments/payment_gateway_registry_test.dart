@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:montotem/core/payments/moneroo_gateway.dart';
+import 'package:montotem/core/payments/moneroo_paiements_api.dart';
 import 'package:montotem/core/payments/payment_gateway.dart';
 
 class _GatewayFactice implements PaymentGateway {
@@ -15,6 +17,22 @@ class _GatewayFactice implements PaymentGateway {
   }
 }
 
+Future<IntentionMoneroo> _initierFactice(int montantFcfa) async => (
+  reference: 'MTM-TESTTESTTESTTESTTEST',
+  checkoutUrl: Uri.parse('https://pay.example/checkout'),
+);
+
+Future<bool> _ouvrirFactice(Uri url) async => true;
+
+Future<StatutPaiementMoneroo> _statutFactice(String reference) async =>
+    StatutPaiementMoneroo.enAttente;
+
+const MonerooGateway _monerooFactice = MonerooGateway(
+  initier: _initierFactice,
+  ouvrir: _ouvrirFactice,
+  lireStatut: _statutFactice,
+);
+
 PaymentGatewayRegistry _registre({
   required Map<PaymentProvider, PaymentGateway> gateways,
   required Map<String, PaymentProvider> providerByCountry,
@@ -27,27 +45,30 @@ PaymentGatewayRegistry _registre({
 
 void main() {
   group('PaymentGatewayRegistry — aiguillage pays → passerelle', () {
-    test('le pays BJ retourne le gateway KKiaPay', () {
-      const kkiapay = _GatewayFactice(PaymentProvider.kkiapay);
+    test('le pays BJ retourne le gateway Moneroo', () {
       final registry = _registre(
-        gateways: {PaymentProvider.kkiapay: kkiapay},
-        providerByCountry: {'BJ': PaymentProvider.kkiapay},
-        fallback: PaymentProvider.kkiapay,
+        gateways: {
+          PaymentProvider.moneroo: _monerooFactice,
+          PaymentProvider.kkiapay: const _GatewayFactice(
+            PaymentProvider.kkiapay,
+          ),
+        },
+        providerByCountry: {'BJ': PaymentProvider.moneroo},
+        fallback: PaymentProvider.moneroo,
       );
 
-      expect(registry.forCountry('BJ'), same(kkiapay));
-      expect(registry.forCountry('bj').provider, PaymentProvider.kkiapay);
+      expect(registry.forCountry('BJ'), same(_monerooFactice));
+      expect(registry.forCountry('bj').provider, PaymentProvider.moneroo);
     });
 
     test('un pays inconnu retourne le fallback', () {
-      const kkiapay = _GatewayFactice(PaymentProvider.kkiapay);
       const flutterwave = _GatewayFactice(PaymentProvider.flutterwave);
       final registry = _registre(
         gateways: {
-          PaymentProvider.kkiapay: kkiapay,
+          PaymentProvider.moneroo: _monerooFactice,
           PaymentProvider.flutterwave: flutterwave,
         },
-        providerByCountry: {'BJ': PaymentProvider.kkiapay},
+        providerByCountry: {'BJ': PaymentProvider.moneroo},
         fallback: PaymentProvider.flutterwave,
       );
 
@@ -57,12 +78,8 @@ void main() {
 
     test('un fallback absent de gateways lève StateError', () {
       final registry = _registre(
-        gateways: {
-          PaymentProvider.kkiapay: const _GatewayFactice(
-            PaymentProvider.kkiapay,
-          ),
-        },
-        providerByCountry: {'BJ': PaymentProvider.kkiapay},
+        gateways: {PaymentProvider.moneroo: _monerooFactice},
+        providerByCountry: {'BJ': PaymentProvider.moneroo},
         fallback: PaymentProvider.flutterwave,
       );
 

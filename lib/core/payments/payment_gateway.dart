@@ -8,7 +8,7 @@
 library;
 
 /// Fournisseurs de paiement supportés par l'application.
-enum PaymentProvider { kkiapay, flutterwave }
+enum PaymentProvider { kkiapay, moneroo, flutterwave }
 
 /// Demande de paiement indépendante du fournisseur.
 ///

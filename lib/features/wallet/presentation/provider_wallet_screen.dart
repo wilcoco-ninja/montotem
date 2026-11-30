@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show RealtimeChannel, Supabase, PostgrestException;
+
+import 'package:montotem/core/payments/payment_gateway.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
@@ -64,6 +68,7 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
   TopupRequest? _derniere;
   List<PaymentAccount> _comptes = const [];
   bool _loading = true;
+  bool _monerooEnCours = false;
   String? _error;
 
   @override
@@ -152,6 +157,67 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Numéro copié.')));
+  }
+
+  /// Recharge par Moneroo : initiation serveur (prix relu côté base, kill
+  /// switch serveur), ouverture de la page de paiement, puis sondage du
+  /// statut jusqu'à la confirmation par le webhook vérifié. Le wallet n'est
+  /// jamais crédité par l'application.
+  Future<void> _rechargerMoneroo(WalletSnapshot snap) async {
+    if (_monerooEnCours) return;
+    final dette = snap.wallet.balanceFcfa < 0 ? -snap.wallet.balanceFcfa : 0;
+    var suggere = ((dette + 499) ~/ 500) * 500;
+    if (suggere < kRechargeMinFcfa) suggere = kRechargeMinFcfa;
+    if (suggere > kRechargeMaxFcfa) suggere = kRechargeMaxFcfa;
+
+    final montant = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => _DialogueMontantMoneroo(suggere: suggere),
+    );
+    if (montant == null || !mounted) return;
+
+    setState(() => _monerooEnCours = true);
+    try {
+      final request = PaymentRequest(amount: montant, phone: '', name: '');
+      final registry = context.read<PaymentGatewayRegistry>();
+      final resultat = await registry
+          .forCountry(request.countryCode)
+          .collect(request);
+      if (!mounted) return;
+      switch (resultat) {
+        case PaymentSuccess():
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Recharge confirmée. Votre wallet a été crédité.'),
+              backgroundColor: AppTheme.successColor,
+            ),
+          );
+          unawaited(_charger(silencieux: true));
+        case PaymentCancelled():
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('Paiement annulé.')));
+        case PaymentFailure(:final message):
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Paiement échoué : $message'),
+              backgroundColor: AppTheme.errorColor,
+            ),
+          );
+          unawaited(_charger(silencieux: true));
+      }
+    } catch (e) {
+      developer.log('_rechargerMoneroo inattendu', error: e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Paiement interrompu. Vérifiez votre connexion.'),
+            backgroundColor: AppTheme.errorColor,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _monerooEnCours = false);
+    }
   }
 
   Future<void> _declarer(WalletSnapshot snap) async {
@@ -708,6 +774,16 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
             label: 'J\'ai payé : déclarer ma recharge',
             icon: Icons.send_rounded,
             onPressed: enAttente ? null : () => _declarer(snap),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: AppButton(
+              label: _monerooEnCours
+                  ? 'Paiement en cours de confirmation…'
+                  : 'Payer par Mobile Money (Moneroo)',
+              icon: Icons.phone_android_rounded,
+              onPressed: _monerooEnCours ? null : () => _rechargerMoneroo(snap),
+            ),
           ),
           if (enAttente)
             Padding(
@@ -1366,6 +1442,86 @@ class _PaiementCommissionSheetState extends State<_PaiementCommissionSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Dialogue de saisie du montant pour une recharge Moneroo. Mêmes bornes que
+/// la déclaration manuelle ([kRechargeMinFcfa] – 1 000 000 FCFA).
+class _DialogueMontantMoneroo extends StatefulWidget {
+  const _DialogueMontantMoneroo({required this.suggere});
+
+  final int suggere;
+
+  @override
+  State<_DialogueMontantMoneroo> createState() =>
+      _DialogueMontantMonerooState();
+}
+
+class _DialogueMontantMonerooState extends State<_DialogueMontantMoneroo> {
+  final TextEditingController _montant = TextEditingController();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _montant.text = '${widget.suggere}';
+  }
+
+  @override
+  void dispose() {
+    _montant.dispose();
+    super.dispose();
+  }
+
+  String? _valider(String? v) {
+    final n = int.tryParse((v ?? '').trim());
+    if (n == null) return 'Saisissez le montant à recharger';
+    if (n < kRechargeMinFcfa || n > kRechargeMaxFcfa) {
+      return 'Entre $kRechargeMinFcfa et 1 000 000 FCFA';
+    }
+    return null;
+  }
+
+  void _confirmer() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    Navigator.pop(context, int.parse(_montant.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Recharger par Mobile Money'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Un lien de paiement sécurisé (MTN MoMo, Moov Money) va être '
+              'créé. Votre wallet est crédité automatiquement dès la '
+              'confirmation du paiement.',
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _montant,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(labelText: 'Montant (FCFA)'),
+              validator: _valider,
+              onFieldSubmitted: (_) => _confirmer(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        TextButton(onPressed: _confirmer, child: const Text('Continuer')),
+      ],
     );
   }
 }
