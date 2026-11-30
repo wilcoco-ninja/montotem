@@ -155,7 +155,13 @@ class AppRouter {
     }
   }
 
+  /// Clé du navigateur racine : permet aux services (passerelles de
+  /// paiement) d'ouvrir un écran plein écran sans propager un BuildContext.
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
+
   static final GoRouter router = GoRouter(
+    navigatorKey: navigatorKey,
     // Chaque application s'ouvre sur SA porte : le client sur la carte,
     // le driver et le pro sur leur porte, l'admin sur la console.
     initialLocation: AppFlavor.current == AppFlavor.client
