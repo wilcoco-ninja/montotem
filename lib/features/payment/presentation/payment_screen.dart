@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'package:montotem/core/config/api_config.dart';
 import 'package:montotem/core/payments/payment_gateway.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
@@ -48,19 +47,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Veuillez remplir correctement tous les champs'),
-        ),
-      );
-      return;
-    }
-
-    final String apiKey = ApiConfig.kkiapayPublicKey;
-
-    if (apiKey.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Clé KKiaPay manquante. Vérifiez la configuration dans assets/.env',
-          ),
         ),
       );
       return;
