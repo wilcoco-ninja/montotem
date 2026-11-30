@@ -80,8 +80,9 @@ class MonerooPaiementsApi {
 
   String _messageStatut(int? status) {
     if (status == 401) return 'Session expirée. Reconnectez-vous.';
-    if (status == 403)
+    if (status == 403) {
       return 'Le paiement en ligne est momentanément désactivé.';
+    }
     if (status == 409) return 'Une recharge est déjà en cours de vérification.';
     if (status == 400) {
       return 'Le montant doit être compris entre 500 et 1 000 000 FCFA.';
