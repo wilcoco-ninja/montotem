@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:montotem/core/theme/app_theme.dart';
+import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/totem_icons.dart';
+import 'package:montotem/core/widgets/client_ui.dart';
 
 /// Écran d'intention : après connexion, le client ne voit qu'une seule
 /// question : « Que puis-je faire pour toi ? »
@@ -11,6 +13,11 @@ import 'package:montotem/core/theme/app_theme.dart';
 ///    (/assistant/panne : position, sécurité, véhicule, panne, dépanneur) ;
 ///  - « Je veux faire une course » → choix du véhicule (Zémidjan, Cloboto,
 ///    Kloboto) puis parcours course (/ride/new).
+///
+/// Nouvelle apparence (maquette client) : mêmes primitives que l'accueil
+/// (ClientIntentTile, en-tête MonTotem, pictogrammes Totem). Les couleurs
+/// d'accent sont des couleurs TEXTE AAA (≥ 7:1) ; le rouge d'urgence
+/// ([AppColors.emergencyStrong]) reste réservé au parcours panne.
 class IntentScreen extends StatefulWidget {
   const IntentScreen({super.key});
 
@@ -25,152 +32,150 @@ class _IntentScreenState extends State<IntentScreen> {
 
   void _retourQuestion() => setState(() => _choixCourse = false);
 
+  // ── UI : nouvelle apparence (même vocabulaire que l'accueil client) ──────
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_choixCourse ? 'Quel véhicule ?' : 'MonTotem'),
-        leading: _choixCourse
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: _retourQuestion,
-              )
-            : null,
-      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
+            _entete(context),
+            const SizedBox(height: 18),
             Text(
               _choixCourse
                   ? 'Avec quel véhicule ?'
                   : 'Que puis-je faire pour toi ?',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.headlineSmall?.copyWith(
+              style: const TextStyle(
+                fontSize: 26,
                 fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                height: 1.15,
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 4),
+            Text(
+              _choixCourse
+                  ? 'Course au prix officiel, chauffeur vérifié.'
+                  : 'Dites-moi ce dont vous avez besoin.',
+              style: TextStyle(fontSize: 15, color: context.textSecondary),
+            ),
+            const SizedBox(height: 20),
             if (!_choixCourse) ...[
-              _CarteIntention(
-                icone: Icons.report_problem_rounded,
-                couleur: AppTheme.errorColor,
+              ClientIntentTile(
+                icon: const TotemIcon(
+                  TotemGlyph.panne,
+                  size: 30,
+                  color: AppColors.emergencyStrong,
+                ),
+                etiquette: 'Urgence',
                 titre: 'Je suis en panne',
-                sousTitre:
-                    'Dépannage rapide : position, sécurité, véhicule, '
-                    'dépanneur garanti.',
+                sousTitre: 'Position, sécurité, véhicule, dépanneur garanti.',
+                color: AppColors.emergencyStrong,
                 onTap: () => context.push('/assistant/panne'),
               ),
-              const SizedBox(height: 16),
-              _CarteIntention(
-                icone: Icons.two_wheeler_rounded,
-                couleur: AppTheme.successColor,
+              const SizedBox(height: 12),
+              ClientIntentTile(
+                icon: TotemIcon(
+                  TotemGlyph.zemidjan,
+                  size: 30,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                etiquette: 'Prix officiel',
                 titre: 'Je veux faire une course',
                 sousTitre: 'Zémidjan, Cloboto ou Kloboto, au prix officiel.',
+                color: Theme.of(context).colorScheme.primary,
                 onTap: () => setState(() => _choixCourse = true),
               ),
             ] else ...[
-              _CarteIntention(
-                icone: Icons.two_wheeler_rounded,
-                couleur: AppTheme.warningColor,
+              ClientIntentTile(
+                icon: const TotemIcon(TotemGlyph.zemidjan, size: 30),
+                etiquette: 'Safran',
                 titre: 'Zémidjan',
                 sousTitre: 'Moto-taxi : rapide dans le trafic.',
+                color: AppColors.amberText,
                 onTap: () => context.push('/ride/new?kind=zemidjan'),
               ),
-              const SizedBox(height: 16),
-              _CarteIntention(
-                icone: Icons.directions_bus_filled_rounded,
-                couleur: AppTheme.successColor,
+              const SizedBox(height: 12),
+              ClientIntentTile(
+                icon: const Icon(
+                  Icons.electric_rickshaw_rounded,
+                  size: 30,
+                  color: AppColors.successText,
+                ),
+                etiquette: 'Passagers',
                 titre: 'Cloboto',
-                sousTitre: 'Tricycle passagers :courses courtes, en famille.',
+                sousTitre: 'Tricycle passagers : courses courtes, en famille.',
+                color: AppColors.successText,
                 onTap: () => context.push('/ride/new?kind=tricycle_passenger'),
               ),
-              const SizedBox(height: 16),
-              _CarteIntention(
-                icone: Icons.local_shipping_rounded,
-                couleur: AppTheme.successColor,
+              const SizedBox(height: 12),
+              ClientIntentTile(
+                icon: const TotemIcon(TotemGlyph.kloboto, size: 30),
+                etiquette: 'Fret',
                 titre: 'Kloboto',
                 sousTitre: 'Tricycle fret : transport de marchandises.',
+                color: AppColors.successText,
                 onTap: () => context.push('/ride/new?kind=tricycle_fret'),
               ),
             ],
-            const SizedBox(height: 32),
-            TextButton(
-              onPressed: () => context.go('/'),
-              child: const Text('Explorer la carte'),
+            const SizedBox(height: 16),
+            Center(
+              child: TextButton(
+                onPressed: () => context.go('/'),
+                child: const Text('Explorer la carte'),
+              ),
             ),
           ],
         ),
       ),
     );
   }
-}
 
-class _CarteIntention extends StatelessWidget {
-  const _CarteIntention({
-    required this.icone,
-    required this.couleur,
-    required this.titre,
-    required this.sousTitre,
-    required this.onTap,
-  });
-
-  final IconData icone;
-  final Color couleur;
-  final String titre;
-  final String sousTitre;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
+  /// En-tête de marque, identique à l'accueil client (logo + badge).
+  /// Le retour n'apparaît que sur l'écran de choix du véhicule.
+  Widget _entete(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: couleur.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icone, color: couleur, size: 30),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      titre,
-                      style: Theme.of(context).textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      sousTitre,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded),
-            ],
+    return Row(
+      children: [
+        if (_choixCourse) ...[
+          IconButton(
+            tooltip: 'Retour',
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: _retourQuestion,
+          ),
+          const SizedBox(width: 4),
+        ],
+        const TotemIcon(TotemGlyph.mark, size: 34),
+        const SizedBox(width: 10),
+        Text(
+          'MonTotem',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.4,
+            color: scheme.primary,
           ),
         ),
-      ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Text(
+            'Client',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: scheme.primary,
+            ),
+          ),
+        ),
+        const Spacer(),
+      ],
     );
   }
 }
