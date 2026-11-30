@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 /// File d'attente hors ligne (outbox) pour le reseau mobile instable (3G).
@@ -58,6 +59,15 @@ class OutboxService {
     } catch (e) {
       developer.log('Ouverture boite outbox', error: e, name: 'OutboxService');
     }
+    _publier();
+  }
+
+  /// Ouvre la boite dans [chemin] au lieu de path_provider : utilisé par les
+  /// tests unitaires uniquement (dans l'app, passer par [init]).
+  @visibleForTesting
+  Future<void> initPourTests(String chemin) async {
+    Hive.init(chemin);
+    _boite = await Hive.openBox<String>(_nomBoite);
     _publier();
   }
 

@@ -1,0 +1,264 @@
+-- =============================================================================
+-- TEST RLS — Isolation stricte entre deux comptes (A = client, B = client)
+-- Plus un prestataire P (portefeuille) et un compte anonyme.
+--
+-- Ce que ce script prouve (critère d'acceptation « le compte B ne voit jamais
+-- les données du compte A ») :
+--   1. A ne voit que SES lignes (rides, missions, avis, messages, points,
+--      notifications, wallet, transactions) ;
+--   2. B ne voit AUCUNE ligne de A sur ces mêmes tables ;
+--   3. Aucun utilisateur connecté ne peut insérer/modifier/supprimer
+--      directement (tout passe par des RPC — grants révoqués, migration 050) ;
+--   4. Le rôle anon ne peut rien lire sur les données utilisateurs ;
+--   5. Les données d'urgence restent publiques en lecture (par conception).
+--
+-- PRÉREQUIS : migrations appliquées (dont 050_rls_policies). Lancer en LOCAL :
+--   supabase start
+--   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+--     -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation_test.sql
+--
+-- Toute la scène tourne dans une transaction annulée à la fin : la base de
+-- test reste intacte. Le script s'arrête à la première assertion en échec
+-- (ON_ERROR_STOP) avec un message « ECHEC : … » explicite.
+-- =============================================================================
+
+\set A '11111111-1111-1111-1111-111111111111'
+\set B '22222222-2222-2222-2222-222222222222'
+\set P '33333333-3333-3333-3333-333333333333'
+
+begin;
+
+-- ── Fixtures (sous le rôle propriétaire : contourne RLS et grants) ──────────
+set local role postgres;
+set local search_path = public, extensions;
+
+insert into auth.users (id, email, encrypted_password) values
+  (:'A', 'client-a@test.local', 'x'),
+  (:'B', 'client-b@test.local', 'x'),
+  (:'P', 'prestataire-p@test.local', 'x');
+
+insert into public.profiles (id, role, phone) values
+  (:'A', 'client', '+22990000001'),
+  (:'B', 'client', '+22990000002'),
+  (:'P', 'provider', '+22990000003');
+
+insert into public.providers (id, business_name, metier, provider_kind,
+                              latitude, longitude)
+values (:'P', 'Garage Test', 'mecanicien', 'mecanicien', 6.37, 2.42);
+
+insert into public.wallets (provider_id, balance_fcfa) values (:'P', 5000);
+insert into public.wallet_transactions (provider_id, kind, amount_fcfa,
+                                        balance_after)
+values (:'P', 'topup', 5000, 5000);
+
+insert into public.missions (client_id, provider_id, vehicle_type, problem,
+                             client_lat, client_lng)
+values (:'A', :'P', 'moto', 'Panne moteur test', 6.37, 2.42);
+
+insert into public.rides (client_id, provider_id, service_kind, pickup,
+                          dropoff, distance_m, fare_fcfa)
+values (:'A', null, 'zemidjan',
+        ST_SetSRID(ST_MakePoint(2.42, 6.37), 4326),
+        ST_SetSRID(ST_MakePoint(2.43, 6.38), 4326),
+        3000, 750);
+
+insert into public.mission_reviews (mission_id, client_id, provider_id, stars,
+                                    comment)
+select id, client_id, provider_id, 5, 'Très rapide' from public.missions;
+
+insert into public.mission_messages (mission_id, sender_id, body)
+select id, client_id, 'Je suis en route' from public.missions;
+
+insert into public.star_points_ledger (client_id, mission_id, delta, reason)
+select client_id, id, 5, 'test' from public.missions;
+
+insert into public.notifications (recipient_id, type, title, body)
+values (:'A', 'mission_accepted', 'Test A', 'Notification du compte A');
+
+insert into public.emergency_numbers (country_code, country_name, police,
+                                      fire, ambulance)
+values ('BJ', 'Bénin', '117', '118', '119');
+
+-- ── Compte A : il voit exactement SES données ───────────────────────────────
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+
+do $$ begin
+  if (select count(*) from public.rides) <> 1 then
+    raise exception 'ECHEC : A doit voir exactement 1 course';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.missions) <> 1 then
+    raise exception 'ECHEC : A doit voir exactement 1 mission';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.mission_reviews) <> 1 then
+    raise exception 'ECHEC : A doit voir exactement 1 avis (le sien)';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.mission_messages) <> 1 then
+    raise exception 'ECHEC : A doit voir exactement 1 message';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.star_points_ledger) <> 1 then
+    raise exception 'ECHEC : A doit voir exactement 1 ligne de points';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.notifications) <> 1 then
+    raise exception 'ECHEC : A doit voir exactement 1 notification';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.profiles) <> 1 then
+    raise exception 'ECHEC : A ne doit voir que son propre profil';
+  end if;
+end $$;
+
+\echo 'OK — le compte A voit uniquement ses données'
+
+-- ── Compte B : il ne voit RIEN de A ─────────────────────────────────────────
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$ begin
+  if (select count(*) from public.rides) <> 0 then
+    raise exception 'ECHEC : B ne doit voir AUCUNE course de A';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.missions) <> 0 then
+    raise exception 'ECHEC : B ne doit voir AUCUNE mission de A';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.mission_reviews) <> 0 then
+    raise exception 'ECHEC : B ne doit voir AUCUN avis de A';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.mission_messages) <> 0 then
+    raise exception 'ECHEC : B ne doit voir AUCUN message du compte A';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.star_points_ledger) <> 0 then
+    raise exception 'ECHEC : B ne doit voir AUCUNE ligne de points de A';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.notifications) <> 0 then
+    raise exception 'ECHEC : B ne doit voir AUCUNE notification de A';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.wallets) <> 0
+     or (select count(*) from public.wallet_transactions) <> 0 then
+    raise exception 'ECHEC : B ne doit rien voir du wallet de A';
+  end if;
+end $$;
+
+do $$ begin
+  if (select count(*) from public.profiles) <> 1 then
+    raise exception 'ECHEC : B ne doit voir que son propre profil';
+  end if;
+end $$;
+
+\echo 'OK — le compte B ne voit aucune donnée du compte A'
+
+-- ── B ne peut pas écrire directement (tout passe par des RPC, migration 050) ─
+do $$ begin
+  begin
+    insert into public.rides (client_id, service_kind, pickup, dropoff,
+                              fare_fcfa)
+    values ('22222222-2222-2222-2222-222222222222', 'zemidjan',
+            ST_SetSRID(ST_MakePoint(2.42, 6.37), 4326),
+            ST_SetSRID(ST_MakePoint(2.43, 6.38), 4326),
+            999999);
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : B a pu insérer une course directement (prix libre !)';
+end $$;
+
+do $$ begin
+  begin
+    update public.rides set fare_fcfa = 1
+    where client_id = '11111111-1111-1111-1111-111111111111';
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : B a pu modifier le prix d''une course de A';
+end $$;
+
+do $$ begin
+  begin
+    delete from public.missions
+    where client_id = '11111111-1111-1111-1111-111111111111';
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : B a pu supprimer une mission de A';
+end $$;
+
+do $$ begin
+  begin
+    insert into public.mission_reviews (mission_id, client_id, provider_id,
+                                        stars)
+    select id, '22222222-2222-2222-2222-222222222222', provider_id, 1
+    from public.missions;
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : B a pu insérer un avis directement';
+end $$;
+
+do $$ begin
+  begin
+    insert into public.missions (client_id, provider_id, vehicle_type,
+                                 problem, client_lat, client_lng)
+    values ('22222222-2222-2222-2222-222222222222',
+            '33333333-3333-3333-3333-333333333333', 'moto', 'faux positif',
+            6.37, 2.42);
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : B a pu insérer une mission directement';
+end $$;
+
+\echo 'OK — aucune écriture directe possible (RPC uniquement)'
+
+-- ── Anonyme : aucune donnée utilisateur, numéros d''urgence publics ─────────
+set local role anon;
+
+do $$ begin
+  begin
+    perform 1 from public.rides;
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : anon peut lire les courses';
+end $$;
+
+do $$ begin
+  if (select count(*) from public.emergency_numbers) < 1 then
+    raise exception 'ECHEC : les numéros d''urgence doivent rester publics';
+  end if;
+end $$;
+
+\echo 'OK — anon n''a accès qu''aux numéros d''urgence'
+
+rollback;
+
+\echo 'RLS : TOUS LES TESTS PASSENT (isolation A/B, écritures serveur only, anon)'

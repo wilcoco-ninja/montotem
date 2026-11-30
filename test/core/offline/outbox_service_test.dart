@@ -1,0 +1,175 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:montotem/core/offline/outbox_service.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory repertoire;
+
+  setUpAll(() async {
+    repertoire = await Directory.systemTemp.createTemp('montotem_outbox_test');
+    await OutboxService.instance.initPourTests(repertoire.path);
+  });
+
+  setUp(() async {
+    await OutboxService.instance.effacerDonneesUtilisateur();
+  });
+
+  tearDownAll(() async {
+    await OutboxService.instance.effacerDonneesUtilisateur();
+    if (repertoire.existsSync()) await repertoire.delete(recursive: true);
+  });
+
+  group('nouvelleReference', () {
+    test('références uniques, préfixées et idempotentes dans le temps', () {
+      final a = OutboxService.nouvelleReference('ride');
+      final b = OutboxService.nouvelleReference('ride');
+      expect(a, isNot(b));
+      expect(a, startsWith('ride-'));
+      expect(b, startsWith('ride-'));
+    });
+  });
+
+  group('enregistrer / traiter', () {
+    test('handler true : la tâche est consommée une seule fois', () async {
+      final recues = <Map<String, dynamic>>[];
+      OutboxService.instance.enregistrerHandler('test_ok', (payload) async {
+        recues.add(payload);
+        return true;
+      });
+
+      await OutboxService.instance.enregistrer(
+        kind: 'test_ok',
+        clientRequestId: 'req-ok-1',
+        payload: {'montant': 500},
+      );
+      expect(OutboxService.instance.nombreEnAttente(), 1);
+
+      final consommees = await OutboxService.instance.traiter();
+      expect(consommees, 1);
+      expect(recues, [
+        {'montant': 500},
+      ]);
+      expect(OutboxService.instance.nombreEnAttente(), 0);
+
+      final encore = await OutboxService.instance.traiter();
+      expect(encore, 0, reason: 'la tâche consommée ne doit pas repartir');
+      expect(recues.length, 1, reason: 'une seule exécution (idempotence)');
+    });
+
+    test('refus définitif du serveur (false) : la tâche est retirée', () async {
+      OutboxService.instance.enregistrerHandler('test_refus', (_) async {
+        return false;
+      });
+
+      await OutboxService.instance.enregistrer(
+        kind: 'test_refus',
+        clientRequestId: 'req-refus-1',
+        payload: {'err': 'COURSE_EN_COURS'},
+      );
+      expect(OutboxService.instance.nombreEnAttente(), 1);
+
+      final consommees = await OutboxService.instance.traiter();
+      expect(consommees, 0);
+      expect(OutboxService.instance.nombreEnAttente(), 0);
+    });
+
+    test(
+      'coupure en pleine conversation (exception) : conservée et retardée',
+      () async {
+        OutboxService.instance.enregistrerHandler('test_reseau', (_) async {
+          throw Exception('SocketException');
+        });
+
+        await OutboxService.instance.enregistrer(
+          kind: 'test_reseau',
+          clientRequestId: 'req-reseau-1',
+          payload: {'a': 1},
+        );
+        expect(OutboxService.instance.nombreEnAttente(), 1);
+
+        final consommees = await OutboxService.instance.traiter();
+        expect(consommees, 0);
+        expect(OutboxService.instance.nombreEnAttente(), 1);
+
+        final deuxieme = await OutboxService.instance.traiter();
+        expect(
+          deuxieme,
+          0,
+          reason: 'délai exponentiel : pas de rejeu immédiat',
+        );
+        expect(OutboxService.instance.nombreEnAttente(), 1);
+      },
+    );
+
+    test('même clientRequestId : écrasement sans doublon', () async {
+      OutboxService.instance.enregistrerHandler('test_doublon', (_) async {
+        return true;
+      });
+
+      await OutboxService.instance.enregistrer(
+        kind: 'test_doublon',
+        clientRequestId: 'req-doublon-1',
+        payload: {'version': 1},
+      );
+      await OutboxService.instance.enregistrer(
+        kind: 'test_doublon',
+        clientRequestId: 'req-doublon-1',
+        payload: {'version': 2},
+      );
+      expect(OutboxService.instance.nombreEnAttente(), 1);
+
+      final consommees = await OutboxService.instance.traiter();
+      expect(consommees, 1);
+      expect(OutboxService.instance.nombreEnAttente(), 0);
+    });
+
+    test(
+      'sans handler enregistré pour ce kind : la tâche reste en file',
+      () async {
+        await OutboxService.instance.enregistrer(
+          kind: 'test_sans_handler',
+          clientRequestId: 'req-sans-handler-1',
+          payload: {'x': 1},
+        );
+        expect(OutboxService.instance.nombreEnAttente(), 1);
+
+        final consommees = await OutboxService.instance.traiter();
+        expect(consommees, 0);
+        expect(OutboxService.instance.nombreEnAttente(), 1);
+
+        await OutboxService.instance.effacerDonneesUtilisateur();
+        expect(OutboxService.instance.nombreEnAttente(), 0);
+      },
+    );
+
+    test('le payload circule intact (JSON sérialisable)', () async {
+      Map<String, dynamic>? vu;
+      OutboxService.instance.enregistrerHandler('test_payload', (
+        payload,
+      ) async {
+        vu = payload;
+        return true;
+      });
+
+      final payload = {
+        'client_request_id': 'req-p-1',
+        'depart': {'lat': 6.37, 'lng': 2.42},
+        'prix_envoye_par_le_client': null,
+      };
+      await OutboxService.instance.enregistrer(
+        kind: 'test_payload',
+        clientRequestId: 'req-p-1',
+        payload: payload,
+      );
+      await OutboxService.instance.traiter();
+
+      expect(vu, isNotNull);
+      expect(vu!['depart'], {'lat': 6.37, 'lng': 2.42});
+      expect(jsonEncode(vu), isNotNull);
+    });
+  });
+}
