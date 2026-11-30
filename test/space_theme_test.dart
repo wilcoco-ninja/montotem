@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/space_theme.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
@@ -116,6 +119,118 @@ void main() {
         SpaceTheme.of(AppSpace.admin, Brightness.light).colorScheme.primary,
       };
       expect(primaires.length, 4);
+    });
+  });
+
+  group('Conformité à la spécification des espaces (hex exacts)', () {
+    // Ratio de contraste WCAG 2.x entre deux couleurs (1:1 → 21:1).
+    double ratio(Color a, Color b) {
+      double canal(double c) => c <= 0.03928
+          ? c / 12.92
+          : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+
+      double lum(Color c) =>
+          0.2126 * canal(c.r) + 0.7152 * canal(c.g) + 0.0722 * canal(c.b);
+      final clair = lum(a) > lum(b) ? lum(a) : lum(b);
+      final sombre = lum(a) > lum(b) ? lum(b) : lum(a);
+      return (clair + 0.05) / (sombre + 0.05);
+    }
+
+    void verifieCouple(ColorScheme s, String nom) {
+      // onPrimary : porté par les libellés de boutons → AAA (≥ 7:1) partout.
+      expect(
+        ratio(s.primary, s.onPrimary),
+        greaterThanOrEqualTo(7),
+        reason: 'onPrimary/$nom',
+      );
+      // onSurface / onSurfaceVariant : textes courants → AAA.
+      expect(
+        ratio(s.surface, s.onSurface),
+        greaterThanOrEqualTo(7),
+        reason: 'onSurface/$nom',
+      );
+    }
+
+    test('client : sable, nuit lagune, lagune/palme/latérite-safran', () {
+      final themeJour = SpaceTheme.of(AppSpace.client, Brightness.light);
+      final jour = themeJour.colorScheme;
+      expect(themeJour.scaffoldBackgroundColor, const Color(0xFFFAF5EC));
+      expect(jour.primary, const Color(0xFF0B4F6C)); // Lagune
+      expect(jour.secondary, const Color(0xFF1B7A54)); // Palme foncée
+      expect(jour.tertiary, const Color(0xFFD9542B)); // Latérite (décor)
+      verifieCouple(jour, 'client-jour');
+
+      final themeNuit = SpaceTheme.of(AppSpace.client, Brightness.dark);
+      final nuit = themeNuit.colorScheme;
+      expect(themeNuit.scaffoldBackgroundColor, const Color(0xFF08141F));
+      expect(nuit.primary, const Color(0xFF5CC8E8)); // Lagune pâle
+      expect(nuit.secondary, const Color(0xFF3DDC97)); // Palme
+      expect(nuit.tertiary, const Color(0xFFFFC21A)); // Safran
+      verifieCouple(nuit, 'client-nuit');
+    });
+
+    test(
+      'conducteur : asphalte, safran/onPrimary sombre, palme, lagune pâle',
+      () {
+        final t = SpaceTheme.of(AppSpace.driver, Brightness.light);
+        final s = t.colorScheme;
+        expect(t.scaffoldBackgroundColor, const Color(0xFF0D0F12));
+        expect(s.primary, const Color(0xFFFFC400)); // Safran conducteur
+        expect(s.onPrimary, const Color(0xFF1A1400)); // texte sombre sur safran
+        expect(
+          s.secondary,
+          const Color(0xFF3DDC97),
+        ); // Palme (en ligne, revenus)
+        expect(s.tertiary, const Color(0xFF5CC8E8)); // Lagune pâle (navigation)
+        verifieCouple(s, 'driver');
+        expect(ratio(s.secondary, s.onSecondary), greaterThanOrEqualTo(7));
+        expect(ratio(s.tertiary, s.onTertiary), greaterThanOrEqualTo(7));
+      },
+    );
+
+    test('prestataire : atelier, orange signal, palme, latérite', () {
+      final t = SpaceTheme.of(AppSpace.provider, Brightness.light);
+      final s = t.colorScheme;
+      expect(t.scaffoldBackgroundColor, const Color(0xFF0E1217));
+      expect(s.primary, const Color(0xFFFF8A1F)); // Orange signal
+      expect(s.secondary, const Color(0xFF3DDC97)); // Palme (missions, wallet)
+      expect(s.tertiary, const Color(0xFFD9542B)); // Latérite (atelier, décor)
+      verifieCouple(s, 'provider');
+      expect(ratio(s.secondary, s.onSecondary), greaterThanOrEqualTo(7));
+      // Latérite : décor uniquement (≥ 3:1 composant, jamais texte normal).
+      expect(ratio(s.tertiary, s.onTertiary), greaterThanOrEqualTo(3));
+    });
+
+    test('admin : tour de contrôle, sarcelle, lagune, safran', () {
+      final t = SpaceTheme.of(AppSpace.admin, Brightness.light);
+      final s = t.colorScheme;
+      expect(t.scaffoldBackgroundColor, const Color(0xFFEDF0F4));
+      expect(s.primary, const Color(0xFF0F4C5C)); // Sarcelle
+      expect(s.secondary, const Color(0xFF0B4F6C)); // Lagune
+      expect(s.tertiary, const Color(0xFFFFC21A)); // Safran (validations)
+      verifieCouple(s, 'admin');
+      expect(ratio(s.secondary, s.onSecondary), greaterThanOrEqualTo(7));
+      expect(ratio(s.tertiary, s.onTertiary), greaterThanOrEqualTo(7));
+    });
+
+    test('le rouge d’urgence n’est ni primary, ni secondary, ni tertiary', () {
+      final rouges = [
+        AppColors.emergency,
+        AppColors.emergencyStrong,
+        Totem.urgence,
+        Totem.urgenceProfond,
+        Totem.urgenceClair,
+      ];
+      for (final space in AppSpace.values) {
+        final s = SpaceTheme.of(space, Brightness.light).colorScheme;
+        expect(rouges, isNot(contains(s.primary)), reason: 'primary $space');
+        expect(
+          rouges,
+          isNot(contains(s.secondary)),
+          reason: 'secondary $space',
+        );
+        expect(rouges, isNot(contains(s.tertiary)), reason: 'tertiary $space');
+      }
     });
   });
 }
