@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:montotem/core/theme/totem_icons.dart';
+
 /// Métiers du dépannage (prestations, déplacement, carte des dépanneurs).
 const List<String> kMetiersDepannage = [
   'Mécanicien',
@@ -47,6 +49,21 @@ const Map<String, IconData> kIconesMetier = {
   'Zémidjan': Icons.two_wheeler_rounded,
   'Tricycle Passagers': Icons.electric_rickshaw_rounded,
   'Tricycle Fret': Icons.local_shipping_rounded,
+};
+
+/// Pictogrammes Totem dédiés par métier (dessinés en code, aucune image).
+///
+/// ADDITIF : les métiers absents de cette map retombent sur [kIconesMetier]
+/// (voir MetierIcon). Les clés sont toujours des métiers de [kTousMetiers] —
+/// les libellés transport sont ceux du serveur (provider_kind), jamais
+/// renommés ici.
+const Map<String, TotemGlyph> kTotemsMetier = {
+  'Zémidjan': TotemGlyph.zemidjan,
+  'Tricycle Passagers': TotemGlyph.clobotoPassager,
+  'Tricycle Fret': TotemGlyph.klobotoColis,
+  'Dépanneuse / Remorquage': TotemGlyph.remorquage,
+  'Vulcanisateur pneu': TotemGlyph.pneu,
+  'Mécanicien': TotemGlyph.depannage,
 };
 
 bool estMetierTransport(String? metier) =>
