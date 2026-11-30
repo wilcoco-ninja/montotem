@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -244,7 +244,8 @@ class _MatchingScreenState extends State<MatchingScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${p.metier} • ${p.noteMoyenne.toStringAsFixed(1)} ★',
+                      '${p.metier} • ${p.noteMoyenne.toStringAsFixed(1)} ★ '
+                      '(${p.nbAvis} avis)',
                       style: TextStyle(
                         fontSize: 13,
                         color: onSurface.withValues(alpha: 0.7),

@@ -70,8 +70,12 @@ class WalletService {
       ]);
 
       final walletRow = res[0] as Map<String, dynamic>?;
-      final txRows = (res[1] as List).whereType<Map>().toList();
-      final configRows = (res[2] as List).whereType<Map>().toList();
+      final txRows = (res[1] as List)
+          .whereType<Map<String, dynamic>>()
+          .toList();
+      final configRows = (res[2] as List)
+          .whereType<Map<String, dynamic>>()
+          .toList();
 
       final snapshot = WalletSnapshot(
         wallet: walletRow == null
@@ -131,7 +135,7 @@ class WalletService {
         wallet: Wallet.fromJson(Map<String, dynamic>.from(j['wallet'] as Map)),
         config: WalletConfig.fromRows(j['config'] as List),
         transactions: (j['tx'] as List)
-            .whereType<Map>()
+            .whereType<Map<String, dynamic>>()
             .map(
               (e) => WalletTransaction.fromJson(Map<String, dynamic>.from(e)),
             )

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -454,8 +454,8 @@ class _CarteItemState extends State<_CarteItem> {
                 child: !estDevinette
                     ? const SizedBox.shrink(key: ValueKey<String>('blague'))
                     : _juste == true
-                    ? _EtoilesBravo(
-                        key: const ValueKey<String>('bravo'),
+                    ? const _EtoilesBravo(
+                        key: ValueKey<String>('bravo'),
                         texte: 'Bravo ! Bonne réponse :',
                       )
                     : Padding(

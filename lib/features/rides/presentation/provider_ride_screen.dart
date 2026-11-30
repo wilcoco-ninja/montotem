@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart' show Position;
@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/tracking/suivi_premier_plan.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
@@ -120,8 +121,10 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       await _gps?.cancel();
       _gps = null;
       _gpsDemarre = false;
+      unawaited(SuiviPremierPlan.arreter());
       return;
     }
+    unawaited(SuiviPremierPlan.demarrer(type: 'ride', id: r.id));
     if (_gpsDemarre) return;
     _gpsDemarre = true;
     try {
