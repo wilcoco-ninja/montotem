@@ -783,3 +783,103 @@ class _BottomItem extends StatelessWidget {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Tuile d'intention (écran « Que puis-je faire pour toi ? » / choix véhicule)
+// ---------------------------------------------------------------------------
+
+/// Tuile d'intention : même vocabulaire visuel que les cartes de service de
+/// l'accueil (aplat teinté AAA, pastille d'icône sur fond surface, étiquette
+/// en capitales, chevron). [color] est une couleur TEXTE AAA (≥ 7:1) ; le
+/// rouge d'urgence ([AppColors.emergencyStrong]) est réservé au parcours panne.
+class ClientIntentTile extends StatelessWidget {
+  const ClientIntentTile({
+    super.key,
+    required this.icon,
+    required this.etiquette,
+    required this.titre,
+    required this.sousTitre,
+    required this.color,
+    required this.onTap,
+  });
+
+  /// Icône affichée dans la pastille (TotemIcon ou Icon Material).
+  final Widget icon;
+  final String etiquette;
+  final String titre;
+  final String sousTitre;
+
+  /// Couleur d'accent : étiquette + teinte de fond. Toujours AAA sur blanc.
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: '$titre. $etiquette. $sousTitre',
+      excludeSemantics: true,
+      child: ClientCard(
+        onTap: onTap,
+        color: color.withValues(alpha: 0.08),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                shape: BoxShape.circle,
+              ),
+              child: Center(child: icon),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    etiquette.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.8,
+                      color: color,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    titre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    sousTitre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.3,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.chevron_right_rounded, color: context.textTertiary),
+          ],
+        ),
+      ),
+    );
+  }
+}
