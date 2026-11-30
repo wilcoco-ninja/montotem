@@ -9,7 +9,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
-import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/fun/presentation/widgets/panneau_attente.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
@@ -17,6 +16,7 @@ import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/requests/presentation/mission_chat_sheet.dart';
 import 'package:montotem/features/requests/presentation/widgets/mission_payments_card.dart';
 import 'package:montotem/features/requests/presentation/widgets/report_provider_sheet.dart';
+import 'package:montotem/features/rides/presentation/widgets/section_avis.dart';
 
 class ClientRequestDetailScreen extends StatefulWidget {
   const ClientRequestDetailScreen({super.key, required this.requestId});
@@ -31,16 +31,12 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
   static const Distance _distance = Distance();
 
   final MissionService _service = MissionService();
-  final TextEditingController _commentaire = TextEditingController();
   RealtimeChannel? _canal;
 
   Mission? _m;
   bool _loading = true;
   String? _error;
-  bool _envoiAvis = false;
-  int _etoiles = 5;
   bool _avisPasse = false;
-  int? _pointsGagnes;
 
   @override
   void initState() {
@@ -53,7 +49,6 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
 
   @override
   void dispose() {
-    _commentaire.dispose();
     final c = _canal;
     if (c != null) _service.arreter(c);
     super.dispose();
@@ -122,24 +117,6 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
       await _charger(silencieux: true);
     } on MissionException catch (e) {
       if (mounted) _msg(e.message);
-    }
-  }
-
-  Future<void> _envoyerAvis() async {
-    setState(() => _envoiAvis = true);
-    try {
-      final pts = await _service.laisserAvis(
-        widget.requestId,
-        _etoiles,
-        _commentaire.text.trim().isEmpty ? null : _commentaire.text.trim(),
-      );
-      if (!mounted) return;
-      setState(() => _pointsGagnes = pts);
-      await _charger(silencieux: true);
-    } on MissionException catch (e) {
-      if (mounted) _msg(e.message);
-    } finally {
-      if (mounted) setState(() => _envoiAvis = false);
     }
   }
 
@@ -382,64 +359,33 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
           !m.reviewed &&
           !_avisPasse) ...[
         const SectionTitle('Votre avis'),
-        SoftCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Donnez une note et gagnez des points d\'étoiles.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (i) {
-                  final v = i + 1;
-                  return IconButton(
-                    iconSize: 44,
-                    tooltip: '$v étoile${v > 1 ? 's' : ''}',
-                    icon: Icon(
-                      v <= _etoiles
-                          ? Icons.star_rounded
-                          : Icons.star_border_rounded,
-                      color: Colors.amber.shade700,
-                    ),
-                    onPressed: () => setState(() => _etoiles = v),
-                  );
-                }),
-              ),
-              AppTextField(
-                label: 'Commentaire (20 caractères = 5 points bonus)',
-                icon: Icons.chat_bubble_outline_rounded,
-                controller: _commentaire,
-                maxLines: 3,
-                maxLength: 500,
-              ),
-              const SizedBox(height: 12),
-              AppButton(
-                label: 'Envoyer mon avis',
-                icon: Icons.send_rounded,
-                loading: _envoiAvis,
-                onPressed: _envoyerAvis,
-              ),
-              AppButton(
-                label: 'Passer',
-                variant: AppButtonVariant.text,
-                onPressed: () => setState(() => _avisPasse = true),
-              ),
-            ],
-          ),
+        SectionAvis(
+          titre: 'Donnez une note et gagnez des points d\'étoiles.',
+          sousTitre: 'Ton avis aide les prochains clients.',
+          labelCommentaire: 'Commentaire (20 caractères = 5 points bonus)',
+          onEnvoyer: (etoiles, commentaire) async {
+            try {
+              final pts = await _service.laisserAvis(
+                widget.requestId,
+                etoiles,
+                commentaire,
+              );
+              unawaited(_charger(silencieux: true));
+              return pts;
+            } on MissionException catch (e) {
+              if (mounted) _msg(e.message);
+              return -1;
+            }
+          },
+          onPasse: () => setState(() => _avisPasse = true),
         ),
       ],
-      if (_pointsGagnes != null ||
-          (m.reviewed && m.status == MissionStatus.completed))
+      if (m.reviewed && m.status == MissionStatus.completed)
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: Center(
             child: StatusPill(
-              label: _pointsGagnes != null
-                  ? 'Merci ! +$_pointsGagnes points d\'étoiles'
-                  : 'Avis envoyé, merci !',
+              label: 'Avis envoyé, merci !',
               color: scheme.secondary,
               icon: Icons.stars_rounded,
             ),
