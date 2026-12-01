@@ -5,10 +5,7 @@ import 'package:montotem/features/provider/data/pro_compte_service.dart';
 import 'package:montotem/features/provider/presentation/provider_dossier_etat_screen.dart';
 
 /// État factice réutilisable.
-ProCompteEtatCourant _etat(
-  ProCompteEtat code, {
-  bool active = true,
-}) =>
+ProCompteEtatCourant _etat(ProCompteEtat code, {bool active = true}) =>
     ProCompteEtatCourant(
       active: active,
       etat: code,
@@ -18,11 +15,11 @@ ProCompteEtatCourant _etat(
 /// Faux service : aucun appel réseau — états en mémoire, appels tracés.
 class _FakeProCompteService extends ProCompteService {
   _FakeProCompteService({ProCompteEtatCourant? etat, this.delai = 72})
-      : etat = etat ?? _etat(ProCompteEtat.inscrit),
-        super(
-          uidProvider: () => 'uid-test',
-          reseauIndisponibleProvider: () async => false,
-        );
+    : etat = etat ?? _etat(ProCompteEtat.inscrit),
+      super(
+        uidProvider: () => 'uid-test',
+        reseauIndisponibleProvider: () async => false,
+      );
 
   ProCompteEtatCourant etat;
   int delai;
@@ -59,16 +56,15 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Écran Mon dossier d\'inscription (R7 A+B)', () {
-    testWidgets('étape en cours affichée + délai annoncé (dossier soumis)',
-      (tester) async {
+    testWidgets('étape en cours affichée + délai annoncé (dossier soumis)', (
+      tester,
+    ) async {
       final service = _FakeProCompteService(
         etat: _etat(ProCompteEtat.dossierSoumis),
         delai: 72,
       );
       await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderDossierEtatScreen(service: service),
-        ),
+        MaterialApp(home: ProviderDossierEtatScreen(service: service)),
       );
       await tester.pumpAndSettle();
 
@@ -84,36 +80,31 @@ void main() {
       expect(find.text('Recevoir un code par SMS'), findsNothing);
     });
 
-    testWidgets('flag 0 : bandeau d\'information, aucune action possible',
-      (tester) async {
+    testWidgets('flag 0 : bandeau d\'information, aucune action possible', (
+      tester,
+    ) async {
       final service = _FakeProCompteService(
         etat: _etat(ProCompteEtat.contactConfirme, active: false),
       );
       await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderDossierEtatScreen(service: service),
-        ),
+        MaterialApp(home: ProviderDossierEtatScreen(service: service)),
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.textContaining('momentanément indisponible'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('momentanément indisponible'), findsOneWidget);
       expect(find.text('Soumettre mon dossier'), findsNothing);
       expect(find.textContaining('Votre parcours'), findsNothing);
       expect(service.appelsSoumettre, isEmpty);
     });
 
-    testWidgets('contact confirmé : bouton « Soumettre mon dossier » appelé',
-      (tester) async {
+    testWidgets('contact confirmé : bouton « Soumettre mon dossier » appelé', (
+      tester,
+    ) async {
       final service = _FakeProCompteService(
         etat: _etat(ProCompteEtat.contactConfirme),
       );
       await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderDossierEtatScreen(service: service),
-        ),
+        MaterialApp(home: ProviderDossierEtatScreen(service: service)),
       );
       await tester.pumpAndSettle();
 
@@ -127,14 +118,10 @@ void main() {
     });
 
     testWidgets('inscrit : cartes de confirmation du contact (SMS / '
-      'WhatsApp / email), aucun bouton de soumission', (tester) async {
-      final service = _FakeProCompteService(
-        etat: _etat(ProCompteEtat.inscrit),
-      );
+        'WhatsApp / email), aucun bouton de soumission', (tester) async {
+      final service = _FakeProCompteService(etat: _etat(ProCompteEtat.inscrit));
       await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderDossierEtatScreen(service: service),
-        ),
+        MaterialApp(home: ProviderDossierEtatScreen(service: service)),
       );
       await tester.pumpAndSettle();
 
@@ -152,15 +139,12 @@ void main() {
         etat: _etat(ProCompteEtat.suspendu),
       );
       await tester.pumpWidget(
-        MaterialApp(
-          home: ProviderDossierEtatScreen(service: service),
-        ),
+        MaterialApp(home: ProviderDossierEtatScreen(service: service)),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('Suspendu'), findsOneWidget);
-      expect(find.textContaining('contactez notre équipe'),
-          findsOneWidget);
+      expect(find.textContaining('contactez notre équipe'), findsOneWidget);
       expect(find.text('Soumettre mon dossier'), findsNothing);
       expect(service.appelsSoumettre, isEmpty);
     });

@@ -22,7 +22,7 @@ class AdminPartenairesException implements Exception {
 /// Échec réseau / session : distinct d'un refus métier.
 class AdminPartenairesReseauException extends AdminPartenairesException {
   const AdminPartenairesReseauException()
-      : super('Connexion impossible. Vérifiez votre réseau et réessayez.');
+    : super('Connexion impossible. Vérifiez votre réseau et réessayez.');
 }
 
 /// Une pièce du referencement pro en attente de vérification.
@@ -82,37 +82,33 @@ class PieceAVerifier {
 
   static String? _s(dynamic v) => v == null ? null : '$v';
 
-  static DateTime? _d(dynamic v) =>
-      v == null ? null : DateTime.tryParse('$v');
+  static DateTime? _d(dynamic v) => v == null ? null : DateTime.tryParse('$v');
 
-  factory PieceAVerifier.fromJson(Map<String, dynamic> j) =>
-      PieceAVerifier(
-        id: '${j['id'] ?? ''}',
-        providerId: '${j['provider_id'] ?? ''}',
-        nom: '${j['nom'] ?? 'Prestataire'}',
-        telephone: j['telephone'] as String?,
-        metiers: (j['metiers'] as List?)?.map((m) => '$m').toList() ??
-            const [],
-        typeCode: '${j['type_code'] ?? ''}',
-        typeLibelle: '${j['type_libelle'] ?? j['type_code'] ?? ''}',
-        statut: '${j['statut'] ?? ''}',
-        mime: '${j['mime'] ?? ''}',
-        taille: (j['taille'] as num?)?.toInt() ?? 0,
-        soumisLe:
-            DateTime.tryParse('${j['soumis_le'] ?? ''}') ?? DateTime.now(),
-        joursAttente: (j['jours_attente'] as num?)?.toInt() ?? 0,
-        expireLe: j['expire_le'] == null
-            ? null
-            : DateTime.tryParse('${j['expire_le']}'),
-        niveauMax: (j['niveau_max'] as num?)?.toInt(),
-        complet: j['complet'] == true,
-        prisePar: _s(j['prise_par']),
-        priseParNom: _s(j['prise_par_nom']),
-        priseExpireLe: _d(j['prise_expire_le']),
-        alerte: _s(j['alerte']),
-        doublon: j['doublon'] == true,
-        scanStatut: _s(j['scan_statut']),
-      );
+  factory PieceAVerifier.fromJson(Map<String, dynamic> j) => PieceAVerifier(
+    id: '${j['id'] ?? ''}',
+    providerId: '${j['provider_id'] ?? ''}',
+    nom: '${j['nom'] ?? 'Prestataire'}',
+    telephone: j['telephone'] as String?,
+    metiers: (j['metiers'] as List?)?.map((m) => '$m').toList() ?? const [],
+    typeCode: '${j['type_code'] ?? ''}',
+    typeLibelle: '${j['type_libelle'] ?? j['type_code'] ?? ''}',
+    statut: '${j['statut'] ?? ''}',
+    mime: '${j['mime'] ?? ''}',
+    taille: (j['taille'] as num?)?.toInt() ?? 0,
+    soumisLe: DateTime.tryParse('${j['soumis_le'] ?? ''}') ?? DateTime.now(),
+    joursAttente: (j['jours_attente'] as num?)?.toInt() ?? 0,
+    expireLe: j['expire_le'] == null
+        ? null
+        : DateTime.tryParse('${j['expire_le']}'),
+    niveauMax: (j['niveau_max'] as num?)?.toInt(),
+    complet: j['complet'] == true,
+    prisePar: _s(j['prise_par']),
+    priseParNom: _s(j['prise_par_nom']),
+    priseExpireLe: _d(j['prise_expire_le']),
+    alerte: _s(j['alerte']),
+    doublon: j['doublon'] == true,
+    scanStatut: _s(j['scan_statut']),
+  );
 
   String get statutLibelle => switch (statut) {
     'soumis' => 'Soumis',
@@ -155,8 +151,7 @@ class PropositionReferentiel {
         libelle: '${j['libelle'] ?? ''}',
         description: '${j['description'] ?? ''}',
         statut: '${j['statut'] ?? ''}',
-        creeLe:
-            DateTime.tryParse('${j['created_at'] ?? ''}') ?? DateTime.now(),
+        creeLe: DateTime.tryParse('${j['created_at'] ?? ''}') ?? DateTime.now(),
         fusionDans: j['fusion_dans'] as String?,
       );
 
@@ -296,17 +291,20 @@ class StockProAdmin {
   });
 
   factory StockProAdmin.fromJson(Map<String, dynamic> j) {
-    final etagere = (j['etagere'] as List?)
+    final etagere =
+        (j['etagere'] as List?)
             ?.whereType<Map<String, dynamic>>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList() ??
         const <Map<String, dynamic>>[];
-    final mouvements = (j['mouvements'] as List?)
+    final mouvements =
+        (j['mouvements'] as List?)
             ?.whereType<Map<String, dynamic>>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList() ??
         const <Map<String, dynamic>>[];
-    final lignes = (j['facture_lignes'] as List?)
+    final lignes =
+        (j['facture_lignes'] as List?)
             ?.whereType<Map<String, dynamic>>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList() ??
@@ -383,23 +381,22 @@ class AdminPartenairesService {
     String? metier,
     String? type,
     int? ancienneteMinJours,
-  }) =>
-      _run(() async {
-        final data = await appelerRpc('admin_file_documents', {
-          'p_statut': statut,
-          'p_metier': metier,
-          'p_type': type,
-          'p_anciennete_min_jours': ancienneteMinJours,
-        });
-        if (data is! List) return const [];
-        return data
-            .whereType<Map<String, dynamic>>()
-            .map((e) => PieceAVerifier.fromJson(Map<String, dynamic>.from(e)))
-            .where((p) => p.id.isNotEmpty)
-            .toList();
-      });
+  }) => _run(() async {
+    final data = await appelerRpc('admin_file_documents', {
+      'p_statut': statut,
+      'p_metier': metier,
+      'p_type': type,
+      'p_anciennete_min_jours': ancienneteMinJours,
+    });
+    if (data is! List) return const [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map((e) => PieceAVerifier.fromJson(Map<String, dynamic>.from(e)))
+        .where((p) => p.id.isNotEmpty)
+        .toList();
+  });
 
-// ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
   // 1bis. Prise EXCLUSIVE (R7-D) : bail lu côté serveur (app_config,
   // défaut 15 min, renouvelable, libéré à l'expiration). Deux
   // administrateurs ne peuvent pas traiter le même document.
@@ -409,65 +406,65 @@ class AdminPartenairesService {
   /// Prend (ou renouvelle) le bail sur un document. Lève
   /// [AdminPartenairesException] si un autre vérificateur le détient.
   Future<DateTime> prendreVerif(String documentId) => _run(() async {
-        final exp = await appelerRpc('admin_prendre_verif', {
-          'p_document_id': documentId,
-        });
-        final parsed = DateTime.tryParse('$exp');
-        if (parsed == null) {
-          throw const AdminPartenairesException('Prise impossible.');
-        }
-        return parsed;
-      });
+    final exp = await appelerRpc('admin_prendre_verif', {
+      'p_document_id': documentId,
+    });
+    final parsed = DateTime.tryParse('$exp');
+    if (parsed == null) {
+      throw const AdminPartenairesException('Prise impossible.');
+    }
+    return parsed;
+  });
 
   /// Prolonge le bail (uniquement à son nom).
   Future<DateTime> prolongerVerif(String documentId) => _run(() async {
-        final exp = await appelerRpc('admin_prolonger_verif', {
-          'p_document_id': documentId,
-        });
-        final parsed = DateTime.tryParse('$exp');
-        if (parsed == null) {
-          throw const AdminPartenairesException('Prolongement impossible.');
-        }
-        return parsed;
-      });
+    final exp = await appelerRpc('admin_prolonger_verif', {
+      'p_document_id': documentId,
+    });
+    final parsed = DateTime.tryParse('$exp');
+    if (parsed == null) {
+      throw const AdminPartenairesException('Prolongement impossible.');
+    }
+    return parsed;
+  });
 
   /// Libère SA prise (une prise d'autrui reste — elle expire seule).
   Future<void> libererVerif(String documentId) => _run(
-        () => appelerRpc('admin_liberer_verif', {
-          'p_document_id': documentId,
-        }),
-      );
+    () => appelerRpc('admin_liberer_verif', {'p_document_id': documentId}),
+  );
 
   /// Interface antivirus (R7-C) : option activée dans app_config ?
   /// Aucun fournisseur n'est branché sans accord du propriétaire.
   Future<bool> antivirusActif() => _run(() async {
-        final rows = await _sb
-            .from('app_config')
-            .select('value_int')
-            .eq('key', 'pro.documents.antivirus.active')
-            .limit(1);
-        return ((rows as List)
+    final rows = await _sb
+        .from('app_config')
+        .select('value_int')
+        .eq('key', 'pro.documents.antivirus.active')
+        .limit(1);
+    return ((rows as List)
                     .whereType<Map<String, dynamic>>()
-                    .firstOrNull?['value_int'] as num?)
-                ?.toInt() ==
-            1;
-      });
+                    .firstOrNull?['value_int']
+                as num?)
+            ?.toInt() ==
+        1;
+  });
 
   /// R7-F : kill switch MFA du poste admin (app_config 'admin.mfa.exige').
   /// À 0 : aucun blocage côté client (comportement actuel) — la vraie porte
   /// reste côté serveur. À 1 : l'écran des pièces exige une session aal2.
   Future<bool> mfaExige() => _run(() async {
-        final rows = await _sb
-            .from('app_config')
-            .select('value_int')
-            .eq('key', 'admin.mfa.exige')
-            .limit(1);
-        return ((rows as List)
+    final rows = await _sb
+        .from('app_config')
+        .select('value_int')
+        .eq('key', 'admin.mfa.exige')
+        .limit(1);
+    return ((rows as List)
                     .whereType<Map<String, dynamic>>()
-                    .firstOrNull?['value_int'] as num?)
-                ?.toInt() ==
-            1;
-      });
+                    .firstOrNull?['value_int']
+                as num?)
+            ?.toInt() ==
+        1;
+  });
 
   // ---------------------------------------------------------------------------
   // 2. Ouverture d'une pièce — CHAQUE ouverture est auditée côté serveur
@@ -476,69 +473,55 @@ class AdminPartenairesService {
   Future<String> urlOuvrirDocument(
     String documentId, {
     int dureeSecondes = dureeUrlMaxSecondes,
-  }) =>
-      _run(() async {
-        final chemin = await appelerRpc('admin_ouvrir_document', {
-          'p_document_id': documentId,
-        });
-        if (chemin is! String || chemin.isEmpty) {
-          throw const AdminPartenairesException('Document introuvable.');
-        }
-        // Verrou F-29 : jamais plus de 15 minutes, jamais moins de 5.
-        final duree = dureeSecondes.clamp(
-          dureeUrlMinSecondes,
-          dureeUrlMaxSecondes,
-        );
-        return _sb.storage.from('pro-documents').createSignedUrl(
-              chemin,
-              duree,
-            );
-      });
+  }) => _run(() async {
+    final chemin = await appelerRpc('admin_ouvrir_document', {
+      'p_document_id': documentId,
+    });
+    if (chemin is! String || chemin.isEmpty) {
+      throw const AdminPartenairesException('Document introuvable.');
+    }
+    // Verrou F-29 : jamais plus de 15 minutes, jamais moins de 5.
+    final duree = dureeSecondes.clamp(dureeUrlMinSecondes, dureeUrlMaxSecondes);
+    return _sb.storage.from('pro-documents').createSignedUrl(chemin, duree);
+  });
 
   // ---------------------------------------------------------------------------
   // 3. Actions sur les pièces et compétences
   // ---------------------------------------------------------------------------
-  Future<void> validerDocument(
-    String documentId, {
-    DateTime? expireLe,
-  }) =>
-      _run(
-        () => appelerRpc('admin_valider_document', {
-          'p_document_id': documentId,
-          'p_statut': 'valide',
-          'p_motif_refus': null,
-          'p_expire_le': expireLe?.toIso8601String(),
-        }),
-      );
+  Future<void> validerDocument(String documentId, {DateTime? expireLe}) => _run(
+    () => appelerRpc('admin_valider_document', {
+      'p_document_id': documentId,
+      'p_statut': 'valide',
+      'p_motif_refus': null,
+      'p_expire_le': expireLe?.toIso8601String(),
+    }),
+  );
 
   Future<void> refuserDocument(String documentId, String motif) => _run(
-        () => appelerRpc('admin_valider_document', {
-          'p_document_id': documentId,
-          'p_statut': 'refuse',
-          'p_motif_refus': motif,
-          'p_expire_le': null,
-        }),
-      );
+    () => appelerRpc('admin_valider_document', {
+      'p_document_id': documentId,
+      'p_statut': 'refuse',
+      'p_motif_refus': motif,
+      'p_expire_le': null,
+    }),
+  );
 
   /// Fixe le niveau vérifié d'une compétence (1, 2 ou 3).
   Future<void> validerCompetence(
     String providerId,
     String competenceCode,
     int niveau,
-  ) =>
-      _run(
-        () => appelerRpc('admin_valider_competence', {
-          'p_provider_id': providerId,
-          'p_competence_code': competenceCode,
-          'p_niveau_valide': niveau,
-        }),
-      );
+  ) => _run(
+    () => appelerRpc('admin_valider_competence', {
+      'p_provider_id': providerId,
+      'p_competence_code': competenceCode,
+      'p_niveau_valide': niveau,
+    }),
+  );
 
   /// Compétences déclarées d'un prestataire (lecture admin RLS) — pour
   /// « fixer le niveau » (1, 2, 3) sans jamais voir de document.
-  Future<List<CompetenceProAdmin>> chargerCompetencesPro(
-    String providerId,
-  ) =>
+  Future<List<CompetenceProAdmin>> chargerCompetencesPro(String providerId) =>
       _run(() async {
         final rows = await _sb
             .from('pro_competence')
@@ -575,15 +558,14 @@ class AdminPartenairesService {
     String metierCode, {
     required bool valide,
     String? motif,
-  }) =>
-      _run(
-        () => appelerRpc('admin_valider_metier', {
-          'p_provider_id': providerId,
-          'p_metier_code': metierCode,
-          'p_statut': valide ? 'valide' : 'refuse',
-          'p_motif': motif,
-        }),
-      );
+  }) => _run(
+    () => appelerRpc('admin_valider_metier', {
+      'p_provider_id': providerId,
+      'p_metier_code': metierCode,
+      'p_statut': valide ? 'valide' : 'refuse',
+      'p_motif': motif,
+    }),
+  );
 
   /// Enregistre un test pratique (grille, note 0-100, durée).
   Future<String> enregistrerTestPratique(
@@ -592,65 +574,63 @@ class AdminPartenairesService {
     Map<String, dynamic>? grille,
     int? note,
     int? dureeSecondes,
-  }) =>
-      _run(() async {
-        final id = await appelerRpc('admin_enregistrer_test_pratique', {
-          'p_provider_id': providerId,
-          'p_metier_code': metierCode,
-          'p_grille': grille,
-          'p_note': note,
-          'p_duree_secondes': dureeSecondes,
-        });
-        return '$id';
-      });
+  }) => _run(() async {
+    final id = await appelerRpc('admin_enregistrer_test_pratique', {
+      'p_provider_id': providerId,
+      'p_metier_code': metierCode,
+      'p_grille': grille,
+      'p_note': note,
+      'p_duree_secondes': dureeSecondes,
+    });
+    return '$id';
+  });
 
   // ---------------------------------------------------------------------------
   // 4. Propositions de référentiel
   // ---------------------------------------------------------------------------
   Future<List<PropositionReferentiel>> chargerPropositions({
     bool enAttenteSeulement = true,
-  }) =>
-      _run(() async {
-        var query = _sb
-            .from('proposition_referentiel')
-            .select('id, type, libelle, description, statut, created_at, '
-                'fusion_dans')
-            .order('created_at', ascending: true);
-        if (enAttenteSeulement) {
-          query = query.eq('statut', 'en_attente');
-        }
-        final rows = await query;
-        return rows
-            .whereType<Map<String, dynamic>>()
-            .map((e) =>
-                PropositionReferentiel.fromJson(Map<String, dynamic>.from(e)))
-            .where((p) => p.id.isNotEmpty)
-            .toList();
-      });
+  }) => _run(() async {
+    var query = _sb
+        .from('proposition_referentiel')
+        .select(
+          'id, type, libelle, description, statut, created_at, '
+          'fusion_dans',
+        )
+        .order('created_at', ascending: true);
+    if (enAttenteSeulement) {
+      query = query.eq('statut', 'en_attente');
+    }
+    final rows = await query;
+    return rows
+        .whereType<Map<String, dynamic>>()
+        .map(
+          (e) => PropositionReferentiel.fromJson(Map<String, dynamic>.from(e)),
+        )
+        .where((p) => p.id.isNotEmpty)
+        .toList();
+  });
 
   /// Accepte : crée l'entrée dans le référentiel (RPC audité, atomique).
   /// Renvoie `<type>:<code>` de l'entrée créée.
   Future<String> accepterProposition(String propositionId) => _run(() async {
-        final cree = await appelerRpc('admin_accepter_proposition', {
-          'p_proposition_id': propositionId,
-        });
-        return '$cree';
-      });
+    final cree = await appelerRpc('admin_accepter_proposition', {
+      'p_proposition_id': propositionId,
+    });
+    return '$cree';
+  });
 
   Future<void> refuserProposition(String propositionId, String motif) => _run(
-        () => appelerRpc('admin_traiter_proposition', {
-          'p_proposition_id': propositionId,
-          'p_acceptee': false,
-          'p_motif': motif,
-        }),
-      );
+    () => appelerRpc('admin_traiter_proposition', {
+      'p_proposition_id': propositionId,
+      'p_acceptee': false,
+      'p_motif': motif,
+    }),
+  );
 
   /// Fusionne la proposition avec une entrée EXISTANTE du référentiel
   /// (le libellé proposé devient un alias, tracé + audité).
-  Future<String> fusionnerProposition(
-    String propositionId,
-    String cibleCode,
-  ) =>
+  Future<String> fusionnerProposition(String propositionId, String cibleCode) =>
       _run(() async {
         final cible = await appelerRpc('admin_fusionner_proposition', {
           'p_proposition_id': propositionId,
@@ -663,35 +643,38 @@ class AdminPartenairesService {
   // 5. Référentiels pour les filtres et le choix de fusion
   // ---------------------------------------------------------------------------
   Future<List<EntreeReferentiel>> chargerMetiers() => _run(() async {
-        final rows = await _sb
-            .from('metier')
-            .select('code, libelle')
-            .order('libelle');
-        return rows
-            .whereType<Map<String, dynamic>>()
-            .map((e) => EntreeReferentiel(
-                  code: '${e['code'] ?? ''}',
-                  libelle: '${e['libelle'] ?? e['code'] ?? ''}',
-                ))
-            .where((m) => m.code.isNotEmpty)
-            .toList();
-      });
+    final rows = await _sb
+        .from('metier')
+        .select('code, libelle')
+        .order('libelle');
+    return rows
+        .whereType<Map<String, dynamic>>()
+        .map(
+          (e) => EntreeReferentiel(
+            code: '${e['code'] ?? ''}',
+            libelle: '${e['libelle'] ?? e['code'] ?? ''}',
+          ),
+        )
+        .where((m) => m.code.isNotEmpty)
+        .toList();
+  });
 
-  Future<List<EntreeReferentiel>> chargerTypesJustificatifs() =>
-      _run(() async {
-        final rows = await _sb
-            .from('justificatif_type')
-            .select('code, libelle')
-            .order('libelle');
-        return rows
-            .whereType<Map<String, dynamic>>()
-            .map((e) => EntreeReferentiel(
-                  code: '${e['code'] ?? ''}',
-                  libelle: '${e['libelle'] ?? e['code'] ?? ''}',
-                ))
-            .where((t) => t.code.isNotEmpty)
-            .toList();
-      });
+  Future<List<EntreeReferentiel>> chargerTypesJustificatifs() => _run(() async {
+    final rows = await _sb
+        .from('justificatif_type')
+        .select('code, libelle')
+        .order('libelle');
+    return rows
+        .whereType<Map<String, dynamic>>()
+        .map(
+          (e) => EntreeReferentiel(
+            code: '${e['code'] ?? ''}',
+            libelle: '${e['libelle'] ?? e['code'] ?? ''}',
+          ),
+        )
+        .where((t) => t.code.isNotEmpty)
+        .toList();
+  });
 
   /// Cibles possibles pour une fusion, selon le type de proposition.
   Future<List<EntreeReferentiel>> chargerCiblesFusion(String type) =>
@@ -705,10 +688,12 @@ class AdminPartenairesService {
               .order('libelle');
           return rows
               .whereType<Map<String, dynamic>>()
-              .map((e) => EntreeReferentiel(
-                    code: '${e['code'] ?? ''}',
-                    libelle: '${e['libelle'] ?? e['code'] ?? ''}',
-                  ))
+              .map(
+                (e) => EntreeReferentiel(
+                  code: '${e['code'] ?? ''}',
+                  libelle: '${e['libelle'] ?? e['code'] ?? ''}',
+                ),
+              )
               .toList();
         }),
         'vehicule' => _run(() async {
@@ -718,10 +703,12 @@ class AdminPartenairesService {
               .order('libelle');
           return rows
               .whereType<Map<String, dynamic>>()
-              .map((e) => EntreeReferentiel(
-                    code: '${e['code'] ?? ''}',
-                    libelle: '${e['libelle'] ?? e['code'] ?? ''}',
-                  ))
+              .map(
+                (e) => EntreeReferentiel(
+                  code: '${e['code'] ?? ''}',
+                  libelle: '${e['libelle'] ?? e['code'] ?? ''}',
+                ),
+              )
               .toList();
         }),
         // R6 : le type 'outil' a été retiré (migration 20261108000013) —
@@ -734,10 +721,12 @@ class AdminPartenairesService {
               .order('libelle');
           return rows
               .whereType<Map<String, dynamic>>()
-              .map((e) => EntreeReferentiel(
-                    code: '${e['code'] ?? ''}',
-                    libelle: '${e['libelle'] ?? e['code'] ?? ''}',
-                  ))
+              .map(
+                (e) => EntreeReferentiel(
+                  code: '${e['code'] ?? ''}',
+                  libelle: '${e['libelle'] ?? e['code'] ?? ''}',
+                ),
+              )
               .where((t) => t.code.isNotEmpty)
               .toList();
         }),
@@ -752,37 +741,32 @@ class AdminPartenairesService {
     String statut = 'a_verifier',
     String? type,
     int? ancienneteMinJours,
-  }) =>
-      _run(() async {
-        final data = await appelerRpc('admin_file_lieux', {
-          'p_statut': statut,
-          'p_type': type,
-          'p_anciennete_min_jours': ancienneteMinJours,
-        });
-        if (data is! List) return const [];
-        return data
-            .whereType<Map<String, dynamic>>()
-            .map((e) => LieuAVerifier.fromJson(Map<String, dynamic>.from(e)))
-            .where((l) => l.id.isNotEmpty)
-            .toList();
-      });
+  }) => _run(() async {
+    final data = await appelerRpc('admin_file_lieux', {
+      'p_statut': statut,
+      'p_type': type,
+      'p_anciennete_min_jours': ancienneteMinJours,
+    });
+    if (data is! List) return const [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map((e) => LieuAVerifier.fromJson(Map<String, dynamic>.from(e)))
+        .where((l) => l.id.isNotEmpty)
+        .toList();
+  });
 
   /// Lieu visité ou confirmé par le personnel (« verifie »).
   Future<void> validerLieu(String providerId, String lieuId) => _run(
-        () => appelerRpc('admin_valider_lieu', {
-          'p_provider_id': providerId,
-          'p_lieu_id': lieuId,
-          'p_statut': 'verifie',
-          'p_motif': null,
-        }),
-      );
+    () => appelerRpc('admin_valider_lieu', {
+      'p_provider_id': providerId,
+      'p_lieu_id': lieuId,
+      'p_statut': 'verifie',
+      'p_motif': null,
+    }),
+  );
 
   /// Refus d'un lieu — motif obligatoire (vérifié aussi côté serveur).
-  Future<void> refuserLieu(
-    String providerId,
-    String lieuId,
-    String motif,
-  ) =>
+  Future<void> refuserLieu(String providerId, String lieuId, String motif) =>
       _run(
         () => appelerRpc('admin_valider_lieu', {
           'p_provider_id': providerId,
@@ -797,14 +781,12 @@ class AdminPartenairesService {
   //    ouverture auditée côté serveur (admin_lire_stock_pro).
   // ---------------------------------------------------------------------------
   Future<StockProAdmin> lireStockPro(String providerId) => _run(() async {
-        final data = await appelerRpc('admin_lire_stock_pro', {
-          'p_provider_id': providerId,
-        });
-        if (data is! Map) {
-          throw const AdminPartenairesException('Stock introuvable.');
-        }
-        return StockProAdmin.fromJson(
-          Map<String, dynamic>.from(data as Map),
-        );
-      });
+    final data = await appelerRpc('admin_lire_stock_pro', {
+      'p_provider_id': providerId,
+    });
+    if (data is! Map) {
+      throw const AdminPartenairesException('Stock introuvable.');
+    }
+    return StockProAdmin.fromJson(Map<String, dynamic>.from(data as Map));
+  });
 }

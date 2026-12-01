@@ -250,8 +250,10 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
     final expire = avecExpiration
         ? DateTime.now().add(const Duration(days: 365))
         : null;
-    await _action(() => _service.validerDocument(p.id, expireLe: expire),
-        'Pièce validée.');
+    await _action(
+      () => _service.validerDocument(p.id, expireLe: expire),
+      'Pièce validée.',
+    );
   }
 
   Future<void> _refuser(PieceAVerifier p) async {
@@ -261,8 +263,10 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
       builder: (context) => _DialogueRefusPiece(controleur: motifCtrl),
     );
     if (motif == null || motif.isEmpty) return;
-    await _action(() => _service.refuserDocument(p.id, motif),
-        'Pièce refusée avec motif.');
+    await _action(
+      () => _service.refuserDocument(p.id, motif),
+      'Pièce refusée avec motif.',
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -454,7 +458,7 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
                             value: t.code,
                             child: Text(t.libelle),
                           ),
-                    ],
+                      ],
                       onChanged: (v) {
                         setState(() => _type = v);
                         _charger(silencieux: true);
@@ -487,31 +491,31 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
                       ),
                     )
                   : _pieces.isEmpty && !_chargement
-                      ? const Center(
-                          child: Text('Aucune pièce dans cette sélection.'),
-                        )
-                      : RefreshIndicator(
-                          onRefresh: () => _charger(silencieux: true),
-                          child: ListView(
-                            padding: const EdgeInsets.all(16),
-                            children: [
-                              for (final p in _pieces)
-                                _CartePiece(
-                                  piece: p,
-                                  actionEnCours: _actionEnCours,
-                                  monUid: _monUid,
-                                  antivirusActif: _antivirusActif,
-                                  onOuvrir: () => _ouvrir(p),
-                                  onDetail: () => _ouvrirDetail(p),
-                                  onValider: () => _valider(p),
-                                  onRefuser: () => _refuser(p),
-                                  onPrendre: () => _prendre(p),
-                                  onProlonger: () => _prolonger(p),
-                                  onLiberer: () => _liberer(p),
-                                ),
-                            ],
-                          ),
-                        ),
+                  ? const Center(
+                      child: Text('Aucune pièce dans cette sélection.'),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: () => _charger(silencieux: true),
+                      child: ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          for (final p in _pieces)
+                            _CartePiece(
+                              piece: p,
+                              actionEnCours: _actionEnCours,
+                              monUid: _monUid,
+                              antivirusActif: _antivirusActif,
+                              onOuvrir: () => _ouvrir(p),
+                              onDetail: () => _ouvrirDetail(p),
+                              onValider: () => _valider(p),
+                              onRefuser: () => _refuser(p),
+                              onPrendre: () => _prendre(p),
+                              onProlonger: () => _prolonger(p),
+                              onLiberer: () => _liberer(p),
+                            ),
+                        ],
+                      ),
+                    ),
             ),
           ],
         ),
@@ -570,10 +574,8 @@ class _CartePiece extends StatelessWidget {
       ),
       child: Text(
         texte,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: texte2,
-            ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(fontWeight: FontWeight.w700, color: texte2),
       ),
     );
   }
@@ -623,17 +625,15 @@ class _CartePiece extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               '${piece.typeLibelle} · ${piece.statutLibelle} · $_tailleLisible',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.outline),
             ),
             const SizedBox(height: 4),
             Text(
               'Métiers : ${piece.metiers.isEmpty ? '—' : piece.metiers.join(', ')}'
               ' · Soumise le ${format.format(piece.soumisLe.toLocal())}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.outline),
             ),
             // R7-C : signalements automatiques du pré-contrôle (doublon,
             // antivirus) — jamais de blocage automatique du doublon.
@@ -657,7 +657,8 @@ class _CartePiece extends StatelessWidget {
                     _badge(
                       context,
                       'Scan antivirus : en attente',
-                      Theme.of(context).colorScheme.outline.withValues(alpha: 0.14),
+                      Theme.of(context).colorScheme.outline
+                          .withValues(alpha: 0.14),
                       Theme.of(context).colorScheme.onSurface,
                     )
                   else if (piece.scanStatut == 'scan_ok')
@@ -689,23 +690,21 @@ class _CartePiece extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: estMaPrise
                       ? AppColors.success.withValues(alpha: 0.10)
-                      : Theme.of(context)
-                          .colorScheme
-                          .outline
-                          .withValues(alpha: 0.12),
+                      : Theme.of(context).colorScheme.outline
+                            .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   estMaPrise
                       ? 'Vous traitez ce dossier — bail jusqu\'à '
-                          '${piece.priseExpireLe == null ? '—' : formatHeure.format(piece.priseExpireLe!.toLocal())}'
+                            '${piece.priseExpireLe == null ? '—' : formatHeure.format(piece.priseExpireLe!.toLocal())}'
                       : 'Pris par ${piece.priseParNom ?? 'un autre vérificateur'}'
-                          '${piece.priseExpireLe == null ? '' : ' jusqu\'à ${formatHeure.format(piece.priseExpireLe!.toLocal())}'}'
-                          ' — actions désactivées.',
+                            '${piece.priseExpireLe == null ? '' : ' jusqu\'à ${formatHeure.format(piece.priseExpireLe!.toLocal())}'}'
+                            ' — actions désactivées.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -739,23 +738,21 @@ class _CartePiece extends StatelessWidget {
                   label: 'Ouvrir (lien court)',
                   icon: Icons.open_in_new_rounded,
                   variant: AppButtonVariant.secondary,
-                  onPressed:
-                      estPrisParAutre || actionEnCours ? null : onOuvrir,
+                  onPressed: estPrisParAutre || actionEnCours ? null : onOuvrir,
                 ),
                 AppButton(
                   label: 'Détail du pro',
                   icon: Icons.person_search_rounded,
                   variant: AppButtonVariant.secondary,
-                  onPressed:
-                      estPrisParAutre || actionEnCours ? null : onDetail,
+                  onPressed: estPrisParAutre || actionEnCours ? null : onDetail,
                 ),
                 Tooltip(
                   message: scanBloque
                       ? 'Scan antivirus requis avant validation '
-                          "(statut actuel : ${piece.scanStatut ?? '—'})"
+                            "(statut actuel : ${piece.scanStatut ?? '—'})"
                       : estPrisParAutre
-                          ? 'Dossier pris par un autre vérificateur.'
-                          : '',
+                      ? 'Dossier pris par un autre vérificateur.'
+                      : '',
                   child: AppButton(
                     label: 'Valider',
                     icon: Icons.check_rounded,
@@ -770,8 +767,9 @@ class _CartePiece extends StatelessWidget {
                     label: 'Refuser',
                     icon: Icons.close_rounded,
                     variant: AppButtonVariant.danger,
-                    onPressed:
-                        !estPrisParAutre && !actionEnCours ? onRefuser : null,
+                    onPressed: !estPrisParAutre && !actionEnCours
+                        ? onRefuser
+                        : null,
                   ),
                 ),
               ],
@@ -872,8 +870,9 @@ class _PanneauDetailPieceState extends State<_PanneauDetailPiece> {
 
   Future<void> _chargerCompetences() async {
     try {
-      final liste = await widget.service
-          .chargerCompetencesPro(widget.piece.providerId);
+      final liste = await widget.service.chargerCompetencesPro(
+        widget.piece.providerId,
+      );
       if (!mounted) return;
       setState(() {
         _competences = liste;
@@ -906,8 +905,10 @@ class _PanneauDetailPieceState extends State<_PanneauDetailPiece> {
   Future<void> _enregistrerTest() async {
     final note = _noteTest;
     if (note == null) {
-      widget.onMessage('Choisissez une note pour le test pratique.',
-          erreur: true);
+      widget.onMessage(
+        'Choisissez une note pour le test pratique.',
+        erreur: true,
+      );
       return;
     }
     setState(() => _actionEnCours = true);
@@ -968,20 +969,14 @@ class _PanneauDetailPieceState extends State<_PanneauDetailPiece> {
                             children: [
                               Text(
                                 c.libelle,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
+                                style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                               Text(
                                 '${c.sourceLibelle} · déclaré niveau '
                                 '${c.niveauDeclare}'
-                                '${c.estVerifiee
-                                    ? ' · vérifié niveau ${c.niveauValide}'
-                                    : ' · non vérifié'}',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
+                                '${c.estVerifiee ? ' · vérifié niveau ${c.niveauValide}' : ' · non vérifié'}',
+                                style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
                                       color: Theme.of(context)
                                           .colorScheme

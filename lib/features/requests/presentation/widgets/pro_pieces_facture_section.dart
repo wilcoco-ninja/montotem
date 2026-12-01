@@ -46,10 +46,13 @@ class _ProPiecesFactureSectionState extends State<ProPiecesFactureSection> {
           .select('value_int')
           .eq('key', 'pro.profil_etendu.enabled')
           .limit(1);
-      final active = ((flag as List)
-              .whereType<Map<String, dynamic>>()
-              .firstOrNull?['value_int'] as num?)
-          ?.toInt() == 1;
+      final active =
+          ((flag as List)
+                      .whereType<Map<String, dynamic>>()
+                      .firstOrNull?['value_int']
+                  as num?)
+              ?.toInt() ==
+          1;
       if (active) {
         _lignes = await _service.lignesFactureMission(widget.missionId);
       }
@@ -100,17 +103,17 @@ class _ProPiecesFactureSectionState extends State<ProPiecesFactureSection> {
                     child: Text(
                       '${l.quantite} × ${l.libelle} (${l.libelleEtat})',
                       style: TextStyle(
-                        decoration:
-                            l.annule ? TextDecoration.lineThrough : null,
+                        decoration: l.annule
+                            ? TextDecoration.lineThrough
+                            : null,
                       ),
                     ),
                   ),
                   if (l.annule)
                     Text(
                       'annulée',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: scheme.outline,
-                      ),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: scheme.outline),
                     ),
                 ],
               ),

@@ -100,8 +100,11 @@ class _AdminMfaEnrolementScreenState extends State<AdminMfaEnrolementScreen> {
   Future<void> _confirmerCode() async {
     final code = _codeController.text.trim().replaceAll(' ', '');
     if (code.length < 6) {
-      setState(() => _erreur = 'Saisissez le code à 6 chiffres de votre '
-          'application d\'authentification.');
+      setState(
+        () => _erreur =
+            'Saisissez le code à 6 chiffres de votre '
+            'application d\'authentification.',
+      );
       return;
     }
     setState(() {
@@ -181,13 +184,13 @@ class _AdminMfaEnrolementScreenState extends State<AdminMfaEnrolementScreen> {
                         Text(
                           _reverification
                               ? 'Pour continuer, confirmez votre identité avec '
-                                  'un code de votre application '
-                                  'd\'authentification.'
+                                    'un code de votre application '
+                                    'd\'authentification.'
                               : 'Le poste d\'administration exige une seconde '
-                                  'étape de connexion : un code à usage unique '
-                                  'généré par votre application '
-                                  'd\'authentification (TOTP). Le code SMS '
-                                  'n\'est pas utilisé pour le personnel.',
+                                    'étape de connexion : un code à usage unique '
+                                    'généré par votre application '
+                                    'd\'authentification (TOTP). Le code SMS '
+                                    'n\'est pas utilisé pour le personnel.',
                           style: Theme.of(context).textTheme..bodyMedium,
                         ),
                       ],

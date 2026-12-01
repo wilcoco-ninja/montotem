@@ -5,6 +5,7 @@ import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
+
 import 'provider_proposition_form.dart';
 
 /// Écran « Mes métiers et compétences » (phase R3).
@@ -63,8 +64,11 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     try {
       await _service.declarerMetier(m.code);
       await _charger();
-      if (mounted) _msg('Métier « ${m.libelle} » déclaré : il sera vérifié '
-          'par notre équipe.');
+      if (mounted)
+        _msg(
+          'Métier « ${m.libelle} » déclaré : il sera vérifié '
+          'par notre équipe.',
+        );
     } on ProDocumentsException catch (e) {
       if (mounted) _msg(e.message);
     } finally {
@@ -166,8 +170,10 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                           child: Row(
                             children: [
                               // Non critique : le rouge reste réservé au SOS.
-                              Icon(Icons.schedule_rounded,
-                                  color: scheme.primary),
+                              Icon(
+                                Icons.schedule_rounded,
+                                color: scheme.primary,
+                              ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -235,7 +241,9 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                     ],
 
                     // Mes compétences.
-                    SectionTitle('Mes compétences (${_etat.competences.length})'),
+                    SectionTitle(
+                      'Mes compétences (${_etat.competences.length})',
+                    ),
                     if (_etat.competences.isEmpty)
                       Text(
                         'Aucune compétence déclarée pour le moment.',
@@ -246,9 +254,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: _etat.competences
-                            .map(
-                              (c) => _chipCompetence(c),
-                            )
+                            .map((c) => _chipCompetence(c))
                             .toList(),
                       ),
 
@@ -273,7 +279,9 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                     ],
 
                     // Mes justificatifs.
-                    SectionTitle('Mes justificatifs (${_etat.documents.length})'),
+                    SectionTitle(
+                      'Mes justificatifs (${_etat.documents.length})',
+                    ),
                     if (_etat.documents.isEmpty)
                       Text(
                         'Aucun justificatif envoyé. Un diplôme n\'est jamais '
@@ -293,7 +301,8 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                     // Point 3 : proposer un élément absent de la liste.
                     const SizedBox(height: 12),
                     AppButton(
-                      label: 'Proposer un métier, une compétence ou un diplôme '
+                      label:
+                          'Proposer un métier, une compétence ou un diplôme '
                           'absent de la liste',
                       icon: Icons.lightbulb_outline_rounded,
                       variant: AppButtonVariant.secondary,

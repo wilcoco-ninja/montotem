@@ -38,7 +38,7 @@ class EnrolementTotp {
 
 class AdminMfaService {
   AdminMfaService({SupabaseClient? client})
-      : _sb = client ?? Supabase.instance.client;
+    : _sb = client ?? Supabase.instance.client;
 
   final SupabaseClient _sb;
 
@@ -54,7 +54,11 @@ class AdminMfaService {
       final res = await _sb.auth.mfa.getAuthenticatorAssuranceLevel();
       return res.currentLevel == AuthenticatorAssuranceLevels.aal2;
     } catch (e) {
-      developer.log('Lecture AAL impossible', error: e, name: 'AdminMfaService');
+      developer.log(
+        'Lecture AAL impossible',
+        error: e,
+        name: 'AdminMfaService',
+      );
       return false;
     }
   }
@@ -94,7 +98,11 @@ class AdminMfaService {
           'Enrôlement TOTP indisponible pour le moment. Réessayez.',
         );
       }
-      return EnrolementTotp(factorId: res.id, uri: totp.uri, secret: totp.secret);
+      return EnrolementTotp(
+        factorId: res.id,
+        uri: totp.uri,
+        secret: totp.secret,
+      );
     } on AdminMfaException {
       rethrow;
     } on AuthException catch (e) {

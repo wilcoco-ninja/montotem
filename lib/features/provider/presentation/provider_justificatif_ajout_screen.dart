@@ -72,21 +72,25 @@ class _ProviderJustificatifAjoutScreenState
 
   /// Prendre une photo avec l'appareil photo (ImageSource.camera).
   Future<void> _prendrePhoto() async {
-    await _choisir(() => _picker.pickImage(
-      source: ImageSource.camera,
-      imageQuality: 90,
-      maxWidth: 2000,
-    ));
+    await _choisir(
+      () => _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 90,
+        maxWidth: 2000,
+      ),
+    );
   }
 
   /// Choisir une image dans la galerie (ImageSource.gallery) — choix distinct
   /// de l'appareil photo.
   Future<void> _choisirGalerie() async {
-    await _choisir(() => _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 90,
-      maxWidth: 2000,
-    ));
+    await _choisir(
+      () => _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 90,
+        maxWidth: 2000,
+      ),
+    );
   }
 
   /// Choisir un document (PDF, Word, texte ou image) dans le stockage du
@@ -97,7 +101,14 @@ class _ProviderJustificatifAjoutScreenState
       final f = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const [
-          'pdf', 'doc', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp',
+          'pdf',
+          'doc',
+          'docx',
+          'txt',
+          'jpg',
+          'jpeg',
+          'png',
+          'webp',
         ],
       );
       if (f == null) return; // sélection annulée
@@ -121,9 +132,7 @@ class _ProviderJustificatifAjoutScreenState
     }
   }
 
-  Future<void> _choisir(
-    Future<XFile?> Function() selection,
-  ) async {
+  Future<void> _choisir(Future<XFile?> Function() selection) async {
     if (_envoi) return;
     try {
       final x = await selection();
@@ -189,7 +198,8 @@ class _ProviderJustificatifAjoutScreenState
 
   @override
   Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8);
+    final muted = Theme.of(context).colorScheme.onSurface
+        .withValues(alpha: 0.8);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ajouter un justificatif')),
@@ -289,14 +299,16 @@ class _ProviderJustificatifAjoutScreenState
                                 ),
                                 IconButton(
                                   tooltip: 'Retirer le fichier',
-                                  icon: const Icon(Icons.close_rounded,
-                                      color: AppColors.emergencyStrong),
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    color: AppColors.emergencyStrong,
+                                  ),
                                   onPressed: _envoi
                                       ? null
                                       : () => setState(() {
-                                        _bytes = null;
-                                        _nomFichier = null;
-                                      }),
+                                          _bytes = null;
+                                          _nomFichier = null;
+                                        }),
                                 ),
                               ],
                             ),

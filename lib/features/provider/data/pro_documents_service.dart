@@ -72,11 +72,10 @@ enum TypeFichierPro {
 class TypeJustificatif {
   const TypeJustificatif({required this.code, required this.libelle});
 
-  factory TypeJustificatif.fromJson(Map<String, dynamic> j) =>
-      TypeJustificatif(
-        code: j['code'] as String,
-        libelle: (j['libelle'] as String?) ?? (j['code'] as String),
-      );
+  factory TypeJustificatif.fromJson(Map<String, dynamic> j) => TypeJustificatif(
+    code: j['code'] as String,
+    libelle: (j['libelle'] as String?) ?? (j['code'] as String),
+  );
 
   final String code;
   final String libelle;
@@ -185,11 +184,10 @@ class ProDocumentEtat {
 class MetierDisponible {
   const MetierDisponible({required this.code, required this.libelle});
 
-  factory MetierDisponible.fromJson(Map<String, dynamic> j) =>
-      MetierDisponible(
-        code: j['code'] as String,
-        libelle: (j['libelle'] as String?) ?? (j['code'] as String),
-      );
+  factory MetierDisponible.fromJson(Map<String, dynamic> j) => MetierDisponible(
+    code: j['code'] as String,
+    libelle: (j['libelle'] as String?) ?? (j['code'] as String),
+  );
 
   final String code;
   final String libelle;
@@ -257,7 +255,7 @@ class ResultatEnvoi {
     true,
     true,
     'Réseau absent : justificatif enregistré sur le téléphone, il partira '
-        'automatiquement dès le retour du réseau.',
+    'automatiquement dès le retour du réseau.',
   );
   factory ResultatEnvoi.echec(String message) =>
       ResultatEnvoi._(false, false, message);
@@ -318,7 +316,8 @@ class ProDocumentsService {
           '(JPEG, PNG, WebP, PDF, DOC, DOCX, TXT uniquement).';
     }
     if (m.contains('trop grand')) return 'Fichier trop grand.';
-    if (m.contains('Nombre maximal')) return 'Nombre maximal de documents atteint.';
+    if (m.contains('Nombre maximal'))
+      return 'Nombre maximal de documents atteint.';
     if (m.contains('Métier inconnu')) return 'Métier inconnu ou désactivé.';
     if (m.contains('Compétence inconnue')) {
       return 'Compétence inconnue ou désactivée.';
@@ -356,11 +355,16 @@ class ProDocumentsService {
 
     final res = await Future.wait([
       // 0 : flag (affichage uniquement — le serveur reste l'autorité).
-      _sb.from('app_config').select('value_int').eq(
-        'key', 'pro.documents.enabled').limit(1),
+      _sb
+          .from('app_config')
+          .select('value_int')
+          .eq('key', 'pro.documents.enabled')
+          .limit(1),
       // 1 : mes métiers déclarés.
-      _sb.from('pro_metier').select('metier_code, statut').eq(
-        'provider_id', uid),
+      _sb
+          .from('pro_metier')
+          .select('metier_code, statut')
+          .eq('provider_id', uid),
       // 2 : référentiel des métiers.
       _sb.from('metier').select('code, libelle, actif'),
       // 3 : mes compétences déclarées.
@@ -381,15 +385,20 @@ class ProDocumentsService {
     ]);
 
     final active =
-        ((res[0] as List).whereType<Map<String, dynamic>>().firstOrNull?['value_int']
-                as num?)?.toInt() == 1;
+        ((res[0] as List)
+                    .whereType<Map<String, dynamic>>()
+                    .firstOrNull?['value_int']
+                as num?)
+            ?.toInt() ==
+        1;
 
     final metiersRefs = (res[2] as List)
         .whereType<Map<String, dynamic>>()
         .map((r) => Map<String, dynamic>.from(r))
         .toList(growable: false);
     final libellesMetiers = <String, String>{
-      for (final m in metiersRefs) m['code'] as String: (m['libelle'] as String?) ?? '',
+      for (final m in metiersRefs)
+        m['code'] as String: (m['libelle'] as String?) ?? '',
     };
     final metiersActifs = metiersRefs
         .where((m) => (m['actif'] as bool?) ?? true)
@@ -399,10 +408,12 @@ class ProDocumentsService {
     final metiers = (res[1] as List)
         .whereType<Map<String, dynamic>>()
         .map((r) => Map<String, dynamic>.from(r))
-        .map((r) => ProMetierEtat.fromJson({
-          ...r,
-          'libelle': libellesMetiers[r['metier_code']] ?? r['metier_code'],
-        }))
+        .map(
+          (r) => ProMetierEtat.fromJson({
+            ...r,
+            'libelle': libellesMetiers[r['metier_code']] ?? r['metier_code'],
+          }),
+        )
         .toList(growable: false);
     final codesMetiersDeclares = metiers.map((m) => m.code).toSet();
 
@@ -418,14 +429,16 @@ class ProDocumentsService {
     final competences = (res[3] as List)
         .whereType<Map<String, dynamic>>()
         .map((r) => Map<String, dynamic>.from(r))
-        .map((r) => ProCompetenceEtat.fromJson({
-          ...r,
-          'libelle': libellesCompetences[r['competence_code']] ??
-              r['competence_code'],
-        }))
+        .map(
+          (r) => ProCompetenceEtat.fromJson({
+            ...r,
+            'libelle':
+                libellesCompetences[r['competence_code']] ??
+                r['competence_code'],
+          }),
+        )
         .toList(growable: false);
-    final codesCompetencesDeclarees =
-        competences.map((c) => c.code).toSet();
+    final codesCompetencesDeclarees = competences.map((c) => c.code).toSet();
 
     final typesRefs = (res[6] as List)
         .whereType<Map<String, dynamic>>()
@@ -439,10 +452,12 @@ class ProDocumentsService {
     final documents = (res[5] as List)
         .whereType<Map<String, dynamic>>()
         .map((r) => Map<String, dynamic>.from(r))
-        .map((r) => ProDocumentEtat.fromJson({
-          ...r,
-          'libelle': libellesTypes[r['type_code']] ?? r['type_code'],
-        }))
+        .map(
+          (r) => ProDocumentEtat.fromJson({
+            ...r,
+            'libelle': libellesTypes[r['type_code']] ?? r['type_code'],
+          }),
+        )
         .toList(growable: false);
 
     return ProEtatComplet(
@@ -474,11 +489,14 @@ class ProDocumentsService {
     int niveau,
     String? source,
   ) => _run(
-    () => _sb.rpc('pro_declarer_competence', params: {
-      'p_competence_code': competenceCode,
-      'p_niveau': niveau,
-      'p_source': source,
-    }),
+    () => _sb.rpc(
+      'pro_declarer_competence',
+      params: {
+        'p_competence_code': competenceCode,
+        'p_niveau': niveau,
+        'p_source': source,
+      },
+    ),
   );
 
   Future<String> demanderTestPratique(String metierCode) => _run(() async {
@@ -494,11 +512,14 @@ class ProDocumentsService {
     String libelle,
     String description,
   ) => _run(() async {
-    final id = await _sb.rpc('pro_proposer_referentiel', params: {
-      'p_type': type,
-      'p_libelle': libelle,
-      'p_description': description,
-    });
+    final id = await _sb.rpc(
+      'pro_proposer_referentiel',
+      params: {
+        'p_type': type,
+        'p_libelle': libelle,
+        'p_description': description,
+      },
+    );
     return id as String;
   });
 
@@ -553,14 +574,18 @@ class ProDocumentsService {
 
     try {
       await envoyerFichierStockage(bytes, path, type.mime);
-      final docId = await _run(() =>
-          _sb.rpc('pro_enregistrer_document', params: {
-        'p_type_code': typeCode,
-        'p_fichier_path': path,
-        'p_mime': type.mime,
-        'p_taille': bytes.length,
-        'p_client_request_id': reference,
-      }));
+      final docId = await _run(
+        () => _sb.rpc(
+          'pro_enregistrer_document',
+          params: {
+            'p_type_code': typeCode,
+            'p_fichier_path': path,
+            'p_mime': type.mime,
+            'p_taille': bytes.length,
+            'p_client_request_id': reference,
+          },
+        ),
+      );
       // R7-C : pré-contrôle automatique (magic bytes + empreinte SHA-256 via
       // l'Edge Function `pro-document-precheck`). Meilleur effort NON
       // bloquant : un échec (fonction non déployée, réseau) laisse le
@@ -599,16 +624,17 @@ class ProDocumentsService {
     Uint8List bytes,
     String path,
     String mime,
-  ) =>
-      _run(
-        () => _sb.storage.from('pro-documents').uploadBinary(
+  ) => _run(
+    () => _sb.storage
+        .from('pro-documents')
+        .uploadBinary(
           path,
           bytes,
           fileOptions: FileOptions(contentType: mime, upsert: false),
         ),
-      );
+  );
 
-/// R7-C : pré-contrôle automatique du document (Edge Function
+  /// R7-C : pré-contrôle automatique du document (Edge Function
   /// `pro-document-precheck`) — extension ↔ MIME ↔ premiers octets, taille,
   /// empreinte SHA-256. Statut 'en_verification' UNIQUEMENT après passage ;
   /// un écart refuse automatiquement (message générique côté pro). Ne lève
@@ -667,16 +693,18 @@ class ProDocumentsService {
     }
 
     try {
-      await service._run(() => service._sb.rpc(
-        'pro_enregistrer_document',
-        params: {
-          'p_type_code': typeCode,
-          'p_fichier_path': path,
-          'p_mime': mime,
-          'p_taille': taille,
-          'p_client_request_id': reference,
-        },
-      ));
+      await service._run(
+        () => service._sb.rpc(
+          'pro_enregistrer_document',
+          params: {
+            'p_type_code': typeCode,
+            'p_fichier_path': path,
+            'p_mime': mime,
+            'p_taille': taille,
+            'p_client_request_id': reference,
+          },
+        ),
+      );
       return true;
     } on ProDocumentsReseauException {
       // Coupure en pleine conversation serveur : conservée, réessai.
@@ -684,8 +712,11 @@ class ProDocumentsService {
     } on ProDocumentsException catch (e) {
       // Refus définitif du serveur (type interdit, quota...) : la tâche est
       // retirée — jamais rejouée.
-      developer.log('Justificatif refusé au rejeu', error: e,
-          name: 'ProDocuments');
+      developer.log(
+        'Justificatif refusé au rejeu',
+        error: e,
+        name: 'ProDocuments',
+      );
       return false;
     }
   }

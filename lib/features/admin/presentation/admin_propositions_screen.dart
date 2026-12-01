@@ -230,10 +230,7 @@ class _AdminPropositionsScreenState extends State<AdminPropositionsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: SegmentedButton<bool>(
                 segments: const [
-                  ButtonSegment(
-                    value: false,
-                    label: Text('En attente'),
-                  ),
+                  ButtonSegment(value: false, label: Text('En attente')),
                   ButtonSegment(
                     value: true,
                     label: Text('Toutes (avec traitées)'),
@@ -358,9 +355,8 @@ class _CarteProposition extends StatelessWidget {
                 Expanded(
                   child: Text(
                     proposition.libelle,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 _Etiquette(proposition: proposition),
@@ -370,8 +366,8 @@ class _CarteProposition extends StatelessWidget {
             Text(
               proposition.typeLibelle,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             if (proposition.description.trim().isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -381,8 +377,8 @@ class _CarteProposition extends StatelessWidget {
             Text(
               'Proposée le ${dateFormat.format(proposition.creeLe)}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             if (proposition.fusionDans != null) ...[
               const SizedBox(height: 4),
@@ -441,11 +437,26 @@ class _Etiquette extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (Color fond, Color texte) = switch (proposition.statut) {
-      'en_attente' => (AppColors.amber.withValues(alpha: 0.16), AppColors.amberText),
-      'acceptee' => (AppColors.success.withValues(alpha: 0.16), AppColors.successText),
-      'refusee' => (AppColors.emergency.withValues(alpha: 0.14), AppColors.emergencyStrong),
-      'fusionnee' => (AppColors.navy.withValues(alpha: 0.12), AppColors.navySoft),
-      _ => (Theme.of(context).colorScheme.outline.withValues(alpha: 0.14), Theme.of(context).colorScheme.onSurface),
+      'en_attente' => (
+        AppColors.amber.withValues(alpha: 0.16),
+        AppColors.amberText,
+      ),
+      'acceptee' => (
+        AppColors.success.withValues(alpha: 0.16),
+        AppColors.successText,
+      ),
+      'refusee' => (
+        AppColors.emergency.withValues(alpha: 0.14),
+        AppColors.emergencyStrong,
+      ),
+      'fusionnee' => (
+        AppColors.navy.withValues(alpha: 0.12),
+        AppColors.navySoft,
+      ),
+      _ => (
+        Theme.of(context).colorScheme.outline.withValues(alpha: 0.14),
+        Theme.of(context).colorScheme.onSurface,
+      ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

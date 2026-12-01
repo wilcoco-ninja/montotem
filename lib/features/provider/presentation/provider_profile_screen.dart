@@ -208,7 +208,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       _Rangee(
         icone: Icons.workspace_premium_outlined,
         titre: 'Mes métiers et compétences vérifiées',
-        sousTitre: 'Déclarez vos métiers, envoyez vos justificatifs, '
+        sousTitre:
+            'Déclarez vos métiers, envoyez vos justificatifs, '
             'demandez un test pratique',
         onTap: () => _aller('/provider/metiers'),
       ),
@@ -216,7 +217,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       _Rangee(
         icone: Icons.place_outlined,
         titre: 'Mon lieu de travail',
-        sousTitre: 'Atelier, garage, boutique ou déplacement chez le client — '
+        sousTitre:
+            'Atelier, garage, boutique ou déplacement chez le client — '
             'les deux façons de travailler se valent',
         onTap: () => _aller('/provider/lieu'),
       ),
@@ -224,7 +226,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       _Rangee(
         icone: Icons.inventory_2_outlined,
         titre: 'Mon stock de pièces',
-        sousTitre: 'Votre étagère privée : neuf et occasion, '
+        sousTitre:
+            'Votre étagère privée : neuf et occasion, '
             'jamais visible des clients',
         onTap: () => _aller('/provider/stock'),
       ),
@@ -235,7 +238,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       _Rangee(
         icone: Icons.fact_check_outlined,
         titre: 'Mon dossier d\'inscription',
-        sousTitre: 'Confirmation du contact, soumission et vérification '
+        sousTitre:
+            'Confirmation du contact, soumission et vérification '
             '— chaque étape est vérifiée par notre équipe',
         onTap: () => _aller('/provider/dossier'),
       ),

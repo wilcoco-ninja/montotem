@@ -82,7 +82,8 @@ class _FakeSosService extends SosService {
         !reponses.containsKey(fonction)) {
       // La v2 n'est pas encore appliquée sur le projet distant.
       throw PostgrestException(
-        message: 'Could not find the function sos_match_providers_v2 (PGRST202)',
+        message:
+            'Could not find the function sos_match_providers_v2 (PGRST202)',
         code: '404',
       );
     }
@@ -128,8 +129,10 @@ void main() {
 
     test('code inconnu → jamais affiché brut', () {
       expect(sosQualificationLibelle('piece:PLAQUETTE_AV'), isNull);
-      expect(sosQualificationLibelle('fichier:/pro-documents/uid/doc.pdf'),
-          isNull);
+      expect(
+        sosQualificationLibelle('fichier:/pro-documents/uid/doc.pdf'),
+        isNull,
+      );
       expect(sosQualificationLibelle(''), isNull);
     });
 
@@ -221,7 +224,10 @@ void main() {
       expect(service.appels.keys, isNot(contains('sos_match_providers_v2')));
       expect(liste[0].estVerifie, isTrue);
       expect(liste[0].nbInterventionsReussies, 12);
-      expect(liste[0].qualifications, ['diplome_verifie', 'habilitation_validee']);
+      expect(liste[0].qualifications, [
+        'diplome_verifie',
+        'habilitation_validee',
+      ]);
       expect(liste[1].estDeclare, isTrue);
       expect(liste[1].nbInterventionsReussies, 3);
     });
@@ -251,8 +257,10 @@ void main() {
         badgesActives: true,
       );
       expect(service.appels.keys, ['sos_match_providers_v2']);
-      expect(service.appels['sos_match_providers_v2']!['p_verifies_seuls'],
-          isFalse);
+      expect(
+        service.appels['sos_match_providers_v2']!['p_verifies_seuls'],
+        isFalse,
+      );
       expect(service.appels['sos_match_providers_v2']!['p_pays'], 'BJ');
       expect(liste[0].estVerifie, isTrue);
       expect(liste[1].estDeclare, isTrue);
@@ -379,8 +387,9 @@ void main() {
       expect(find.textContaining('déclarée'), findsNothing);
     });
 
-    testWidgets('rangée complète : qualifications + interventions',
-        (tester) async {
+    testWidgets('rangée complète : qualifications + interventions', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         harnais(
           const SosBadgesPrestataire(

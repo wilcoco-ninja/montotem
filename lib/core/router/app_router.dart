@@ -447,14 +447,14 @@ class AppRouter {
       // ── Routes Administrateur ────────────────────────────────────────
       GoRoute(
         path: '/admin/dashboard',
-        builder: (_, _) => AdminSessionGarde(child: const AdminDashboardScreen()),
+        builder: (_, _) =>
+            AdminSessionGarde(child: const AdminDashboardScreen()),
       ),
       GoRoute(
         path: '/admin/control',
         builder: (_, s) => AdminSessionGarde(
           child: AdminControlTowerScreen(
-            initialTab:
-                int.tryParse(s.uri.queryParameters['tab'] ?? '') ?? 0,
+            initialTab: int.tryParse(s.uri.queryParameters['tab'] ?? '') ?? 0,
           ),
         ),
       ),
@@ -464,7 +464,8 @@ class AppRouter {
       ),
       GoRoute(
         path: '/admin/providers',
-        builder: (_, _) => AdminSessionGarde(child: const AdminProvidersScreen()),
+        builder: (_, _) =>
+            AdminSessionGarde(child: const AdminProvidersScreen()),
       ),
       // Poste « Responsable Partenaires » (phase R5) — pièces justificatives
       // et propositions de référentiel.
@@ -474,7 +475,8 @@ class AppRouter {
       ),
       GoRoute(
         path: '/admin/partenaires/propositions',
-        builder: (_, _) => AdminSessionGarde(child: const AdminPropositionsScreen()),
+        builder: (_, _) =>
+            AdminSessionGarde(child: const AdminPropositionsScreen()),
       ),
       // R6 (G) — lieux à vérifier + consultation LECTURE SEULE du stock
       // d'un pro (chaque ouverture auditée côté serveur).
@@ -497,19 +499,23 @@ class AppRouter {
       ),
       GoRoute(
         path: '/admin/tracking',
-        builder: (_, _) => AdminSessionGarde(child: const AdminTrackingScreen()),
+        builder: (_, _) =>
+            AdminSessionGarde(child: const AdminTrackingScreen()),
       ),
       GoRoute(
         path: '/admin/leaderboard',
-        builder: (_, _) => AdminSessionGarde(child: const AdminLeaderboardScreen()),
+        builder: (_, _) =>
+            AdminSessionGarde(child: const AdminLeaderboardScreen()),
       ),
       GoRoute(
         path: '/admin/notifications',
-        builder: (_, _) => AdminSessionGarde(child: const AdminNotificationsScreen()),
+        builder: (_, _) =>
+            AdminSessionGarde(child: const AdminNotificationsScreen()),
       ),
       GoRoute(
         path: '/admin/settings',
-        builder: (_, _) => AdminSessionGarde(child: const AdminSettingsScreen()),
+        builder: (_, _) =>
+            AdminSessionGarde(child: const AdminSettingsScreen()),
       ),
       GoRoute(
         path: '/admin/tariffs',
