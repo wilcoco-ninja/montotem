@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
@@ -86,6 +87,38 @@ class _ProviderJustificatifAjoutScreenState
       imageQuality: 90,
       maxWidth: 2000,
     ));
+  }
+
+  /// Choisir un document (PDF, Word, texte ou image) dans le stockage du
+  /// téléphone — pour les diplômes et attestations numériques.
+  Future<void> _choisirDocument() async {
+    if (_envoi) return;
+    try {
+      final f = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const [
+          'pdf', 'doc', 'docx', 'txt', 'jpg', 'jpeg', 'png', 'webp',
+        ],
+      );
+      if (f == null) return; // sélection annulée
+      final bytes = await f.readAsBytes();
+      if (!mounted) return;
+      // Refus immédiat des types interdits (le serveur revérifie).
+      if (TypeFichierPro.depuisNom(f.name) == null) {
+        _msg(
+          'Type de fichier non autorisé : joignez une image (JPEG, PNG, '
+          'WebP), un PDF, un document Word ou un fichier texte.',
+        );
+        return;
+      }
+      setState(() {
+        _bytes = bytes;
+        _nomFichier = f.name;
+        _progression = 0;
+      });
+    } catch (_) {
+      if (mounted) _msg('Impossible de lire le document choisi.');
+    }
   }
 
   Future<void> _choisir(
@@ -220,11 +253,16 @@ class _ProviderJustificatifAjoutScreenState
                     ],
                   ),
                   const SizedBox(height: 10),
+                  AppButton(
+                    label: 'Choisir un document (PDF, Word, texte)',
+                    icon: Icons.insert_drive_file_outlined,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: _envoi ? null : _choisirDocument,
+                  ),
+                  const SizedBox(height: 10),
                   Text(
                     'Formats acceptés : images (JPEG, PNG, WebP), PDF, Word, '
-                    'texte — 10 Mo maximum. La sélection de documents PDF et '
-                    'Word arrive dans une prochaine mise à jour : utilisez '
-                    'pour l\'instant une photo nette du document.',
+                    'texte — 10 Mo maximum.',
                     style: TextStyle(fontSize: 14, height: 1.4, color: muted),
                   ),
                   const SizedBox(height: 16),
