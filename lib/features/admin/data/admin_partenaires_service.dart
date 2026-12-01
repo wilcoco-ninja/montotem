@@ -185,6 +185,113 @@ class EntreeReferentiel {
 const int dureeUrlMinSecondes = 300;
 const int dureeUrlMaxSecondes = 900;
 
+/// Un lieu de travail de la file admin (R6 G) — mêmes filtres et même
+/// audit que la file des pièces.
+class LieuAVerifier {
+  const LieuAVerifier({
+    required this.id,
+    required this.providerId,
+    required this.nom,
+    required this.type,
+    required this.libelle,
+    required this.statut,
+    this.adresseTexte,
+    this.repereLocal,
+    this.latitude,
+    this.longitude,
+    this.rayonKm,
+    this.verifieLe,
+    this.joursAttente,
+  });
+
+  factory LieuAVerifier.fromJson(Map<String, dynamic> j) => LieuAVerifier(
+    id: '${j['id'] ?? ''}',
+    providerId: '${j['provider_id'] ?? ''}',
+    nom: (j['nom'] as String?) ?? '?',
+    type: (j['type'] as String?) ?? 'fixe',
+    libelle: (j['libelle'] as String?) ?? '',
+    statut: (j['statut'] as String?) ?? 'declare',
+    adresseTexte: j['adresse_texte'] as String?,
+    repereLocal: j['repere_local'] as String?,
+    latitude: (j['latitude'] as num?)?.toDouble(),
+    longitude: (j['longitude'] as num?)?.toDouble(),
+    rayonKm: (j['rayon_deplacement_km'] as num?)?.toInt(),
+    verifieLe: j['verifie_le'] == null
+        ? null
+        : DateTime.tryParse('${j['verifie_le']}'),
+    joursAttente: (j['jours_attente'] as num?)?.toInt(),
+  );
+
+  final String id;
+  final String providerId;
+  final String nom;
+
+  /// 'fixe' | 'mobile'
+  final String type;
+  final String libelle;
+  final String statut;
+  final String? adresseTexte;
+  final String? repereLocal;
+  final double? latitude;
+  final double? longitude;
+  final int? rayonKm;
+  final DateTime? verifieLe;
+  final int? joursAttente;
+
+  bool get estMobile => type == 'mobile';
+
+  String get libelleType => estMobile ? 'Mobile' : 'Lieu fixe';
+
+  String get libelleStatut => switch (statut) {
+    'verifie' => 'Vérifié',
+    'refuse' => 'Refusé',
+    _ => 'Déclaré',
+  };
+}
+
+/// Consultation LECTURE SEULE du stock d'un pro (R6 G —
+/// admin_lire_stock_pro, chaque ouverture auditée côté serveur).
+class StockProAdmin {
+  const StockProAdmin({
+    required this.providerId,
+    required this.existe,
+    required this.etagere,
+    required this.mouvements,
+    required this.factureLignes,
+  });
+
+  factory StockProAdmin.fromJson(Map<String, dynamic> j) {
+    final etagere = (j['etagere'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final mouvements = (j['mouvements'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final lignes = (j['facture_lignes'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    return StockProAdmin(
+      providerId: (j['provider_id'] as String?) ?? '',
+      existe: j['existe'] == true,
+      etagere: etagere,
+      mouvements: mouvements,
+      factureLignes: lignes,
+    );
+  }
+
+  final String providerId;
+  final bool existe;
+  final List<Map<String, dynamic>> etagere;
+  final List<Map<String, dynamic>> mouvements;
+  final List<Map<String, dynamic>> factureLignes;
+}
+
 class AdminPartenairesService {
   /// Injection pour les tests — production : client Supabase courant.
   AdminPartenairesService({SupabaseClient? client}) : _client = client;
@@ -512,9 +619,12 @@ class AdminPartenairesService {
                   ))
               .toList();
         }),
-        'outil' => _run(() async {
+        // R6 : le type 'outil' a été retiré (migration 20261108000013) —
+        // plus aucune cible à proposer ; les propositions résiduelles
+        // 'outil' ne peuvent plus exister.
+        'piece' => _run(() async {
           final rows = await _sb
-              .from('outil_type')
+              .from('piece')
               .select('code, libelle')
               .order('libelle');
           return rows
@@ -523,8 +633,73 @@ class AdminPartenairesService {
                     code: '${e['code'] ?? ''}',
                     libelle: '${e['libelle'] ?? e['code'] ?? ''}',
                   ))
+              .where((t) => t.code.isNotEmpty)
               .toList();
         }),
         _ => Future.value(const []),
       };
+
+  // ---------------------------------------------------------------------------
+  // 6. R6 (G) — File des lieux de travail à vérifier (lecture seule, chaque
+  //    ouverture auditée côté serveur par admin_file_lieux).
+  // ---------------------------------------------------------------------------
+  Future<List<LieuAVerifier>> chargerLieux({
+    String statut = 'a_verifier',
+    String? type,
+    int? ancienneteMinJours,
+  }) =>
+      _run(() async {
+        final data = await appelerRpc('admin_file_lieux', {
+          'p_statut': statut,
+          'p_type': type,
+          'p_anciennete_min_jours': ancienneteMinJours,
+        });
+        if (data is! List) return const [];
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map((e) => LieuAVerifier.fromJson(Map<String, dynamic>.from(e)))
+            .where((l) => l.id.isNotEmpty)
+            .toList();
+      });
+
+  /// Lieu visité ou confirmé par le personnel (« verifie »).
+  Future<void> validerLieu(String providerId, String lieuId) => _run(
+        () => appelerRpc('admin_valider_lieu', {
+          'p_provider_id': providerId,
+          'p_lieu_id': lieuId,
+          'p_statut': 'verifie',
+          'p_motif': null,
+        }),
+      );
+
+  /// Refus d'un lieu — motif obligatoire (vérifié aussi côté serveur).
+  Future<void> refuserLieu(
+    String providerId,
+    String lieuId,
+    String motif,
+  ) =>
+      _run(
+        () => appelerRpc('admin_valider_lieu', {
+          'p_provider_id': providerId,
+          'p_lieu_id': lieuId,
+          'p_statut': 'refuse',
+          'p_motif': motif,
+        }),
+      );
+
+  // ---------------------------------------------------------------------------
+  // 7. R6 (G) — Consultation du stock d'un pro, LECTURE SEULE, chaque
+  //    ouverture auditée côté serveur (admin_lire_stock_pro).
+  // ---------------------------------------------------------------------------
+  Future<StockProAdmin> lireStockPro(String providerId) => _run(() async {
+        final data = await appelerRpc('admin_lire_stock_pro', {
+          'p_provider_id': providerId,
+        });
+        if (data is! Map) {
+          throw const AdminPartenairesException('Stock introuvable.');
+        }
+        return StockProAdmin.fromJson(
+          Map<String, dynamic>.from(data as Map),
+        );
+      });
 }

@@ -10,6 +10,8 @@ import 'package:montotem/core/router/route_guard.dart';
 
 // ── Admin ──────────────────────────────────────────────────────────────
 import 'package:montotem/features/admin/presentation/admin_control_tower_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_lieux_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_stock_pro_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_finance_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_dashboard_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_leaderboard_screen.dart';
@@ -72,6 +74,8 @@ import 'package:montotem/features/requests/presentation/nouvelle_demande_screen.
 import 'package:montotem/features/provider/presentation/provider_catalog_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_identity_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_justificatif_ajout_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_lieu_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_stock_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_metiers_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_mission_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_registration_screen.dart';
@@ -387,6 +391,16 @@ class AppRouter {
         path: '/provider/justificatif',
         builder: (_, _) => const ProviderJustificatifAjoutScreen(),
       ),
+      // R6 (E) — « Mon lieu de travail » (fixe et/ou mobile) et
+      // « Mon stock de pièces » (étagère PRIVÉE, flag-gated).
+      GoRoute(
+        path: '/provider/lieu',
+        builder: (_, _) => const ProviderLieuScreen(),
+      ),
+      GoRoute(
+        path: '/provider/stock',
+        builder: (_, _) => const ProviderStockScreen(),
+      ),
       GoRoute(
         path: '/provider/wallet',
         builder: (_, _) => const ProviderWalletScreen(),
@@ -441,6 +455,19 @@ class AppRouter {
       GoRoute(
         path: '/admin/partenaires/propositions',
         builder: (_, _) => const AdminPropositionsScreen(),
+      ),
+      // R6 (G) — lieux à vérifier + consultation LECTURE SEULE du stock
+      // d'un pro (chaque ouverture auditée côté serveur).
+      GoRoute(
+        path: '/admin/partenaires/lieux',
+        builder: (_, _) => const AdminLieuxScreen(),
+      ),
+      GoRoute(
+        path: '/admin/partenaires/stock',
+        builder: (_, s) => AdminStockProScreen(
+          providerId: s.uri.queryParameters['provider'] ?? '',
+          nom: s.uri.queryParameters['nom'],
+        ),
       ),
       GoRoute(
         path: '/admin/revenue',

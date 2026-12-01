@@ -1,8 +1,8 @@
 -- ============================================================================
 -- MonTotem — TESTS : stock de pièces PRIVÉ du prestataire (R6 suite,
--- migrations 20261108000013 + 20261108000014 + 20261108000015).
+-- migrations 20261108000013 + 14 + 15 + 16 + 17).
 --
--- Exécution (après migrations 20261108000005..15) :
+-- Exécution (après migrations 20261108000005..17) :
 --   supabase db query --remote --file supabase/tests/stock_pieces_test.sql
 --
 -- Couverture :
@@ -33,6 +33,17 @@
 --        'correction', ligne marquée annulée (annule_le), rejeu sans effet,
 --        rien à annuler → refusé ;
 --   S.12 annulation refusée après clôture de la facture (facture_cloture_le).
+--   S.13 admin_lire_stock_pro : consultation LECTURE SEULE auditée (chaque
+--        ouverture, même prestataire inconnu) ; non-admin refusé ;
+--   S.14 admin_traiter_proposition : acceptation d'une 'piece' → pièce
+--        créée dans le référentiel + audit ; doublon refusé (fusion) ;
+--        non-admin refusé ; refus sans motif refusé ;
+--   S.15 mission_pieces_facture : le client et le prestataire de la mission
+--        lisent les lignes NON annulées (état neuf/occasion, quantité) ; un
+--        client étranger ne lit rien ; JAMAIS le stock.
+--   S.16 admin_file_lieux (migration 20261108000017) : file des lieux à
+--        vérifier, mêmes filtres/audit que les pièces ; non-admin refusé ;
+--        type invalide refusé ; chaque ouverture auditée.
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
@@ -906,6 +917,283 @@ begin
    where provider_id = '22222222-2222-2222-2222-222222222222'::uuid;
   if v_lignes <> 2 then
     raise exception 'ECHEC : deux lignes de facture attendues, obtenu %', v_lignes;
+  end if;
+end $$;
+
+-- ── S.13 : admin_lire_stock_pro — consultation LECTURE SEULE auditée ────────
+-- Non-admin refusé.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+set local "request.jwt.claim.sub" = '33333333-3333-3333-3333-333333333333';
+do $$ begin
+  begin
+    perform public.admin_lire_stock_pro(
+      '22222222-2222-2222-2222-222222222222'::uuid);
+  exception when others then
+    if sqlerrm <> 'Réservé aux administrateurs' then
+      raise exception 'ECHEC : non-admin attendu refusé sur admin_lire_stock_pro, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : un non-admin a consulté un stock';
+end $$;
+
+-- Admin A : consultation (etagere + mouvements + lignes) + audit.
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+do $$
+declare v_fiche jsonb;
+begin
+  v_fiche := public.admin_lire_stock_pro(
+    '22222222-2222-2222-2222-222222222222'::uuid);
+  if (v_fiche->>'existe')::boolean is not true then
+    raise exception 'ECHEC : prestataire attendu existant';
+  end if;
+  if jsonb_array_length(v_fiche->'etagere') <> 1 then
+    raise exception 'ECHEC : une pièce en étagère attendue, obtenu %',
+      v_fiche->'etagere';
+  end if;
+  if (v_fiche->'etagere'->0->>'quantite')::int <> 3 then
+    raise exception 'ECHEC : quantité 3 attendue dans la consultation';
+  end if;
+  if jsonb_array_length(v_fiche->'mouvements') <> 7 then
+    raise exception 'ECHEC : sept mouvements attendus dans la consultation';
+  end if;
+  if jsonb_array_length(v_fiche->'facture_lignes') <> 1 then
+    raise exception 'ECHEC : une ligne de facture NON annulée attendue';
+  end if;
+end $$;
+
+-- Prestataire inconnu : consultation vide mais AUDITÉE (tentative tracée).
+do $$
+declare v_fiche jsonb; v_audit int;
+begin
+  v_fiche := public.admin_lire_stock_pro(
+    '00000000-0000-0000-0000-000000000009'::uuid);
+  if (v_fiche->>'existe')::boolean is not false then
+    raise exception 'ECHEC : prestataire inconnu attendu (existe = false)';
+  end if;
+  select count(*) into v_audit from public.admin_audit_log
+   where action = 'admin_lire_stock_pro'
+     and cible = '00000000-0000-0000-0000-000000000009';
+  if v_audit <> 1 then
+    raise exception 'ECHEC : consultation d''un inconnu non auditée';
+  end if;
+end $$;
+
+-- ── S.14 : admin_traiter_proposition — acceptation d'une 'piece' ────────────
+-- Non-admin refusé.
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+set local "request.jwt.claim.sub" = '33333333-3333-3333-3333-333333333333';
+do $$ begin
+  begin
+    perform public.admin_traiter_proposition(
+      '00000000-0000-0000-0000-0000000000aa'::uuid, true);
+  exception when others then
+    if sqlerrm <> 'Réservé aux administrateurs' then
+      raise exception 'ECHEC : non-admin attendu refusé sur admin_traiter_proposition, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : un non-admin a traité une proposition';
+end $$;
+
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+
+-- Refus SANS motif : refusé (cohérence R2).
+do $$ begin
+  begin
+    perform public.admin_traiter_proposition(
+      '00000000-0000-0000-0000-0000000000aa'::uuid, false, null);
+  exception when others then
+    if sqlerrm <> 'Un motif est requis pour refuser une proposition' then
+      raise exception 'ECHEC : motif requis attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : refus de proposition sans motif accepté';
+end $$;
+
+-- Acceptation d'une proposition 'piece' → pièce CRÉÉE dans le référentiel.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+do $$
+declare v_prop uuid;
+begin
+  v_prop := public.pro_proposer_referentiel('piece',
+    'Amortisseur TG Éco', 'Via admin_traiter_proposition');
+  perform set_config('app.prop_traiter', v_prop::text, true);
+end $$;
+
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+select public.admin_traiter_proposition(
+  current_setting('app.prop_traiter')::uuid, true);
+
+set local role postgres;
+do $$
+declare v_audit jsonb;
+begin
+  if not exists (select 1 from public.piece
+                  where code = 'amortisseur_tg_eco'
+                    and source = 'proposition:'
+                        || '55555555-5555-5555-5555-555555555555') then
+    raise exception 'ECHEC : pièce amortisseur_tg_eco attendue (acceptation via admin_traiter_proposition)';
+  end if;
+  select details into v_audit from public.admin_audit_log
+   where action = 'admin_traiter_proposition'
+     and cible = current_setting('app.prop_traiter')
+   order by cree_le desc limit 1;
+  if v_audit->>'cree' <> 'piece:amortisseur_tg_eco' then
+    raise exception 'ECHEC : audit attendu cree = piece:amortisseur_tg_eco, obtenu %',
+      v_audit->>'cree';
+  end if;
+end $$;
+
+-- Doublon : le code existe déjà → la fusion est exigée.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+do $$
+declare v_prop uuid;
+begin
+  v_prop := public.pro_proposer_referentiel('piece',
+    'Amortisseur TG Éco', 'Doublon volontaire');
+  perform set_config('app.prop_traiter2', v_prop::text, true);
+end $$;
+
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+do $$ begin
+  begin
+    perform public.admin_traiter_proposition(
+      current_setting('app.prop_traiter2')::uuid, true);
+  exception when others then
+    if sqlerrm not like 'Une pièce avec ce code existe déjà (%). Utilisez la fusion.' then
+      raise exception 'ECHEC : doublon via admin_traiter_proposition attendu, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : doublon accepté via admin_traiter_proposition';
+end $$;
+
+-- ── S.15 : mission_pieces_facture — facture client (JAMAIS le stock) ───────
+-- Le client Q lit les lignes NON annulées de SA mission (1 ligne ici).
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+set local "request.jwt.claim.sub" = '33333333-3333-3333-3333-333333333333';
+do $$
+declare v_lignes int; v_etat text; v_qte int;
+begin
+  select count(*) into v_lignes
+    from public.mission_pieces_facture(
+      (select id from public.missions where status = 'working' limit 1));
+  if v_lignes <> 1 then
+    raise exception 'ECHEC : une seule ligne de facture (non annulée) attendue pour le client, obtenu %',
+      v_lignes;
+  end if;
+  select etat, quantite into v_etat, v_qte
+    from public.mission_pieces_facture(
+      (select id from public.missions where status = 'working' limit 1))
+   limit 1;
+  if v_etat <> 'neuf' or v_qte <> 2 then
+    raise exception 'ECHEC : ligne attendue (neuf, 2), obtenu (%, %)', v_etat, v_qte;
+  end if;
+end $$;
+
+-- Le prestataire P lit aussi les lignes de SA mission.
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+do $$
+declare v_lignes int;
+begin
+  select count(*) into v_lignes
+    from public.mission_pieces_facture(
+      (select id from public.missions where status = 'working' limit 1));
+  if v_lignes <> 1 then
+    raise exception 'ECHEC : une seule ligne de facture attendue pour le prestataire, obtenu %',
+      v_lignes;
+  end if;
+end $$;
+
+-- Un client étranger à la mission ne lit RIEN.
+set local "request.jwt.claims" = '{"sub": "44444444-4444-4444-4444-444444444444"}';
+set local "request.jwt.claim.sub" = '44444444-4444-4444-4444-444444444444';
+do $$
+declare v_lignes int;
+begin
+  select count(*) into v_lignes
+    from public.mission_pieces_facture(
+      (select id from public.missions where status = 'working' limit 1));
+  if v_lignes <> 0 then
+    raise exception 'ECHEC : un client étranger lit la facture d''une mission';
+  end if;
+end $$;
+
+-- ── S.16 : admin_file_lieux (migration 20261108000017) ──────────────────────
+-- File des lieux à vérifier : mêmes filtres et même audit que les pièces.
+-- Non-admin refusé.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+set local "request.jwt.claim.sub" = '33333333-3333-3333-3333-333333333333';
+do $$ begin
+  begin
+    perform public.admin_file_lieux();
+  exception when others then
+    if sqlerrm <> 'Réservé aux administrateurs' then
+      raise exception 'ECHEC : non-admin attendu refusé sur admin_file_lieux, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : un non-admin a ouvert la file des lieux';
+end $$;
+
+-- Fixture : un lieu fixe DÉCLARÉ pour P (aucun autre lieu dans ce fichier).
+set local role postgres;
+insert into public.pro_lieu (provider_id, type, libelle, repere_local,
+                             latitude, longitude, statut)
+values ('22222222-2222-2222-2222-222222222222'::uuid, 'fixe',
+        'Atelier test S.16', 'Face pharmacie Adjarra', 6.37, 2.39, 'declare')
+on conflict (provider_id, type) do nothing;
+
+-- Admin A : la file « a_verifier » contient le lieu, type invalide refusé,
+-- chaque ouverture audité.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+do $$
+declare v_nb int; v_audit int;
+begin
+  select count(*) into v_nb
+    from public.admin_file_lieux('a_verifier', 'fixe');
+  if v_nb <> 1 then
+    raise exception 'ECHEC : un lieu déclaré attendu dans la file, obtenu %', v_nb;
+  end if;
+
+  begin
+    perform count(*) from public.admin_file_lieux('a_verifier', 'outil');
+  exception when others then
+    if sqlerrm <> 'Type de lieu invalide (fixe, mobile)' then
+      raise exception 'ECHEC : type invalide attendu refusé, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : type de lieu invalide accepté';
+end $$;
+
+do $$
+declare v_audit int;
+begin
+  select count(*) into v_audit from public.admin_audit_log
+   where action = 'admin_file_lieux';
+  if v_audit < 1 then
+    raise exception 'ECHEC : ouverture de la file des lieux non auditée';
   end if;
 end $$;
 

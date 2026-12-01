@@ -43,6 +43,7 @@ class _PropositionFormState extends State<_PropositionForm> {
     'competence': 'Une compétence',
     'diplome': 'Un diplôme',
     'vehicule': 'Un type de véhicule',
+    'piece': 'Une pièce',
   };
 
   final _libelle = TextEditingController();
