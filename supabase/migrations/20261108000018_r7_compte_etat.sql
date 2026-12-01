@@ -561,7 +561,10 @@ $func$;
 create or replace function public.admin_reactiver_compte(
   p_provider_id uuid,
   p_etat_cible  text default null,
-  p_motif       text
+  -- défaut null requis par PostgreSQL (paramètre APRÈS un paramètre à
+  -- valeur par défaut) ; le motif reste OBLIGATOIRE — le contrôle runtime
+  -- ci-dessous refuse toute réactivation sans motif.
+  p_motif       text default null
 )
 returns text
 language plpgsql
