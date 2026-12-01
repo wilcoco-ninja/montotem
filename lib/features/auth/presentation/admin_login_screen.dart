@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
+import 'package:montotem/features/admin/data/admin_mfa_service.dart';
 import 'package:montotem/features/auth/data/auth_service.dart';
 
 /// Porte ADMIN : console d'administration, e-mail + mot de passe, compte
@@ -79,7 +80,20 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
       _echecs = 0;
       TextInput.finishAutofillContext();
-      context.go('/admin/dashboard');
+      // R7-F : enrôlement TOTP FORCÉ à la première connexion admin — aucun
+      // facteur TOTP vérifié → écran de sécurité avant la console. En cas
+      // d'échec technique de la vérification, on ouvre quand même la console :
+      // la vraie porte reste côté serveur (admin_peut_partenaires).
+      var destination = '/admin/dashboard';
+      try {
+        if (await const AdminMfaService().besoinEnrolement()) {
+          destination = '/admin/mfa';
+        }
+      } catch (_) {
+        // Ne jamais bloquer la connexion sur une erreur de vérification.
+      }
+      if (!mounted) return;
+      context.go(destination);
     } catch (e, stackTrace) {
       developer.log(
         'Erreur de connexion admin',
@@ -114,6 +128,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       );
     }
 
+    // R7-F : retour après déconnexion pour inactivité (AdminSessionGarde).
+    final inactif =
+        GoRouterState.of(context).uri.queryParameters['inactif'] == '1';
     return AuthShell(
       title: 'Connexion à la console',
       subtitle: 'Identifiants de l\'équipe MONTOTEM',
@@ -125,6 +142,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (inactif) ...[
+                AuthErrorBanner(
+                  message:
+                      'Session expirée après inactivité — reconnectez-vous.',
+                ),
+                const SizedBox(height: 16),
+              ],
               AppTextField(
                 label: 'Adresse e-mail',
                 icon: Icons.email_outlined,
