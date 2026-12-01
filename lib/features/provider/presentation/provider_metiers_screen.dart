@@ -379,13 +379,13 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
         color: verifiee ? Colors.green.shade800 : null,
       ),
       label: Text('${c.libelle}\n${c.libelleEtat}'),
-      isThreeLine: true,
     );
   }
 
   /// Carte d'un justificatif : état + motif du refus + expiration.
   Widget _carteDocument(ProDocumentEtat d) {
     final scheme = Theme.of(context).colorScheme;
+    final muted = scheme.onSurface.withValues(alpha: 0.8);
     final couleurEtat = switch (d.statut) {
       'valide' => Colors.green.shade800,
       'refuse' => AppColors.emergencyStrong,

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/quick_auth_service.dart';
@@ -542,7 +543,7 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
                   label: 'Recevoir un code par SMS',
                   icon: Icons.sms_outlined,
                   loading: _busy,
-                  onPressed: _confirmerParSms,
+                  onPressed: () => _confirmerParSms(whatsapp: false),
                 ),
                 const SizedBox(height: 8),
                 AppButton(

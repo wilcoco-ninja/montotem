@@ -372,7 +372,7 @@ class ProStockService {
   ) async {
     final uid = currentUserId;
     if (uid == null) {
-      return const ResultatEcriture.echec('Session expirée. Reconnectez-vous.');
+      return ResultatEcriture.echec('Session expirée. Reconnectez-vous.');
     }
     final reference = OutboxService.nouvelleReference('prostock');
     try {
@@ -390,7 +390,7 @@ class ProStockService {
     } on ProStockReseauException {
       final reseauAbsent = await _reseauIndisponible();
       if (!reseauAbsent) {
-        return const ResultatEcriture.echec(
+        return ResultatEcriture.echec(
           'Modification impossible pour le moment. Réessayez dans un instant.',
         );
       }
@@ -434,7 +434,7 @@ class ProStockService {
   }) async {
     final uid = currentUserId;
     if (uid == null) {
-      return const ResultatEcriture.echec('Session expirée. Reconnectez-vous.');
+      return ResultatEcriture.echec('Session expirée. Reconnectez-vous.');
     }
     final reference =
         clientRequestId ?? OutboxService.nouvelleReference('proutil');
@@ -459,7 +459,7 @@ class ProStockService {
     } on ProStockReseauException {
       final reseauAbsent = await _reseauIndisponible();
       if (!reseauAbsent) {
-        return const ResultatEcriture.echec(
+        return ResultatEcriture.echec(
           'Utilisation impossible pour le moment. Réessayez dans un instant.',
         );
       }

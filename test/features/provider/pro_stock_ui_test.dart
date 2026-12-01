@@ -94,8 +94,16 @@ void main() {
     testWidgets('DEUX compteurs séparés Neuf / Occasion + bandeau privé', (
       tester,
     ) async {
+      // Viewport large (poste pro) : la ligne de stock est accessible au tap.
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1400, 1000);
+      addTearDown(tester.view.reset);
+      // Un seul arbre : le même service instrumenté sert aux assertions
+      // d'affichage ET à la vérification des appels (deux pumpWidget successifs
+      // laissent un arbre détaché qui pollue les finders et les taps).
+      final service = _FakeProStockService();
       await tester.pumpWidget(
-        MaterialApp(home: ProviderStockScreen(service: _FakeProStockService())),
+        MaterialApp(home: ProviderStockScreen(service: service)),
       );
       await tester.pumpAndSettle();
 
@@ -109,11 +117,6 @@ void main() {
       expect(find.text('1'), findsOneWidget); // quantité Occasion
 
       // Le bouton « + » du compteur Neuf appelle definirStock(…, 4).
-      final service = _FakeProStockService();
-      await tester.pumpWidget(
-        MaterialApp(home: ProviderStockScreen(service: service)),
-      );
-      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Ajouter une unité (Neuf)'));
       await tester.pumpAndSettle();
       expect(service.appelsDefinir, hasLength(1));
@@ -222,7 +225,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Utiliser'));
+      // Deux lignes en stock (neuf + occasion) : on utilise la première.
+      await tester.tap(find.text('Utiliser').first);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), '1');
       await tester.tap(find.text('Utiliser').last);

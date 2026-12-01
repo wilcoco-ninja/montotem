@@ -110,6 +110,12 @@ void main() {
     testWidgets(
       'affiche les états : vérifié, en vérification, refusé + motif',
       (tester) async {
+        // Viewport large : toutes les cartes (métiers + justificatifs) sont
+        // construites par la vue défilante — au viewport 800×600, les cartes
+        // au-delà du premier écran n'existent pas encore (liste paresseuse).
+        tester.view.devicePixelRatio = 1.0;
+        tester.view.physicalSize = const Size(1400, 1600);
+        addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
             home: ProviderMetiersScreen(service: _FakeProDocumentsService()),
@@ -117,8 +123,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Texte d'accueil (maître artisan / CQM / CQP / DTM / CAP).
-        expect(find.textContaining('maître artisan'), findsOneWidget);
+        // Texte d'accueil (maître artisan / CQM / CQP / DTM / CAP) — on
+        // cible le début de l'intro, la carte « Attestation du maître
+        // artisan » contient aussi ce mot.
+        expect(
+          find.textContaining("Formé chez un maître artisan"),
+          findsOneWidget,
+        );
         expect(find.textContaining('CQM'), findsOneWidget);
         expect(find.textContaining('Aucun diplôme'), findsOneWidget);
 

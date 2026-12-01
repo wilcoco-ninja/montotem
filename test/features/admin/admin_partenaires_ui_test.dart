@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/features/admin/data/admin_partenaires_service.dart';
 import 'package:montotem/features/admin/presentation/admin_pieces_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_propositions_screen.dart';
@@ -78,6 +79,19 @@ class _FakePartenairesService extends AdminPartenairesService {
   late final Map<String, List<EntreeReferentiel>> _ciblesFusion;
   late final Map<String, Object> _erreursRpc;
 
+  // R7-D/E/F : l'écran des pièces appelle désormais ces trois méthodes
+  // (identifiant courant, kill switch MFA, option antivirus) — sans ces
+  // surcharges, les getters réels touchent Supabase.instance (non initialisé
+  // en test) et font échouer initState.
+  @override
+  String? get currentUserId => '11111111-1111-1111-1111-111111111111';
+
+  @override
+  Future<bool> mfaExige() async => false;
+
+  @override
+  Future<bool> antivirusActif() async => false;
+
   final appels = <String, Map<String, dynamic>>{};
   final propositionsAcceptees = <String>[];
   final propositionsRefusees = <(String, String)>[];
@@ -147,6 +161,23 @@ class _FakePartenairesService extends AdminPartenairesService {
           (params['p_note'] as num?)?.toInt(),
         ));
         return Future.value('test-1');
+      case 'admin_accepter_proposition':
+        propositionsAcceptees.add('${params['p_proposition_id']}');
+        return Future.value('metier:soudeur_aluminium');
+      case 'admin_traiter_proposition':
+        if (params['p_acceptee'] == false) {
+          propositionsRefusees.add((
+            '${params['p_proposition_id']}',
+            '${params['p_motif']}',
+          ));
+        }
+        return Future.value(null);
+      case 'admin_fusionner_proposition':
+        propositionsFusionnees.add((
+          '${params['p_proposition_id']}',
+          '${params['p_cible_code']}',
+        ));
+        return Future.value('metier:soudeur');
       default:
         return Future.value(null);
     }
@@ -201,6 +232,23 @@ Future<void> _pomper(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// Console admin de type bureau : viewport large, comme l'écran réel.
+/// Au viewport par défaut 800×600, la ListView paresseuse ne construit pas
+/// les cartes au-delà du premier écran (débordements et finds incertains
+/// qui n'existent pas sur le poste réel).
+Future<void> _pomperPieces(
+  WidgetTester tester,
+  AdminPartenairesService service,
+) async {
+  tester.view.devicePixelRatio = 1.0;
+  tester.view.physicalSize = const Size(1400, 1000);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(home: AdminPiecesScreen(service: service)),
+  );
+  await _pomper(tester);
+}
+
 void main() {
   group('File des pièces (R5.1)', () {
     testWidgets(
@@ -219,15 +267,13 @@ void main() {
           ],
         );
 
-        await tester.pumpWidget(
-          MaterialApp(home: AdminPiecesScreen(service: service)),
-        );
-        await _pomper(tester);
+        await _pomperPieces(tester, service);
 
         expect(find.text('Atelier Zinsou'), findsNWidgets(2));
-        // Badge d'ancienneté : ≥ 7 jours seulement.
-        expect(find.text('12 j d\'attente'), findsOneWidget);
-        expect(find.text('2 j d\'attente'), findsNothing);
+        // Badge d'ancienneté : ≥ 3 jours, avec suffixe « urgent » à ≥ 7 jours
+        // (priorisation R7-D : niveau 3 et dossiers les plus anciens).
+        expect(find.text("12 j d'attente — urgent"), findsOneWidget);
+        expect(find.text("2 j d'attente"), findsNothing);
         // Aucune exception de rendu (aucun chemin exposé).
         expect(tester.takeException(), isNull);
       },
@@ -246,10 +292,7 @@ void main() {
           ],
         );
 
-        await tester.pumpWidget(
-          MaterialApp(home: AdminPiecesScreen(service: service)),
-        );
-        await _pomper(tester);
+        await _pomperPieces(tester, service);
 
         await tester.tap(find.text('Refusées'));
         await _pomper(tester);
@@ -263,10 +306,7 @@ void main() {
       (tester) async {
         final service = _FakePartenairesService(pieces: [_piece()]);
 
-        await tester.pumpWidget(
-          MaterialApp(home: AdminPiecesScreen(service: service)),
-        );
-        await _pomper(tester);
+        await _pomperPieces(tester, service);
 
         // Ouvre le dialogue de refus (bouton « Refuser » de la carte).
         final boutonsRefuser = find.widgetWithText(AppButton, 'Refuser');
@@ -406,10 +446,7 @@ void main() {
           },
         );
 
-        await tester.pumpWidget(
-          MaterialApp(home: AdminPiecesScreen(service: service)),
-        );
-        await _pomper(tester);
+        await _pomperPieces(tester, service);
 
         expect(
           find.text('Action réservée aux administrateurs.'),

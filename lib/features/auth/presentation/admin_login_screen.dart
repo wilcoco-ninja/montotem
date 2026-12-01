@@ -86,7 +86,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       // la vraie porte reste côté serveur (admin_peut_partenaires).
       var destination = '/admin/dashboard';
       try {
-        if (await const AdminMfaService().besoinEnrolement()) {
+        if (await AdminMfaService().besoinEnrolement()) {
           destination = '/admin/mfa';
         }
       } catch (_) {

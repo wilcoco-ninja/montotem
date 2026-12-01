@@ -301,6 +301,9 @@ class _StockMissionPanelState extends State<StockMissionPanel> {
           AppButton(
             label: 'Utiliser',
             icon: Icons.build_circle_rounded,
+            // Bouton compact dans une Row : expand=true (défaut) donne un
+            // SizedBox(width: double.infinity) → contraintes infinies.
+            expand: false,
             onPressed: _busy ? null : () => _utiliser(piece, etat, enStock),
           ),
         ],

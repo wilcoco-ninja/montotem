@@ -10,7 +10,7 @@
 // La décision de sécurité reste côté serveur (admin_peut_partenaires +
 // admin_reauth_recente, migration 20261108000023) : cet écran ne fait que
 // guider l'administrateur.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -167,123 +167,129 @@ class _AdminMfaEnrolementScreenState extends State<AdminMfaEnrolementScreen> {
                 padding: EdgeInsets.all(32),
                 child: Center(child: CircularProgressIndicator()),
               )
-            : ListView(
+            : SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
-                children: [
-                  SoftCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _reverification
-                              ? 'Nouvelle vérification requise'
-                              : 'Activez la double protection (TOTP)',
-                          style: Theme.of(context).textTheme..titleMedium,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _reverification
-                              ? 'Pour continuer, confirmez votre identité avec '
-                                    'un code de votre application '
-                                    'd\'authentification.'
-                              : 'Le poste d\'administration exige une seconde '
-                                    'étape de connexion : un code à usage unique '
-                                    'généré par votre application '
-                                    'd\'authentification (TOTP). Le code SMS '
-                                    'n\'est pas utilisé pour le personnel.',
-                          style: Theme.of(context).textTheme..bodyMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (!_reverification && _enrolement != null) ...[
+                // Formulaire court : SingleChildScrollView (et non ListView
+                // paresseuse) pour que le QR et la saisie du code restent un
+                // bloc unique et trouvable même hors du viewport initial.
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     SoftCard(
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '1. Scannez ce code avec votre application '
-                            'd\'authentification (Google Authenticator, '
-                            'Authy…)',
-                            style: Theme.of(context).textTheme..bodyMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          // QR généré LOCALEMENT depuis l'URI otpauth : le
-                          // secret ne quitte pas l'appareil.
-                          QrImageView(
-                            data: _enrolement!.uri,
-                            size: 200,
-                            backgroundColor: Colors.white,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Impossible de scanner ? Copiez ce secret dans '
-                            'votre application :',
-                            style: Theme.of(context).textTheme..bodySmall,
+                            _reverification
+                                ? 'Nouvelle vérification requise'
+                                : 'Activez la double protection (TOTP)',
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
                           const SizedBox(height: 8),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: scheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: SelectableText(
-                              _enrolement!.secret,
-                              style: Theme.of(context).textTheme..bodyMedium,
-                            ),
+                          Text(
+                            _reverification
+                                ? 'Pour continuer, confirmez votre identité avec '
+                                      'un code de votre application '
+                                      'd\'authentification.'
+                                : 'Le poste d\'administration exige une seconde '
+                                      'étape de connexion : un code à usage unique '
+                                      'généré par votre application '
+                                      'd\'authentification (TOTP). Le code SMS '
+                                      'n\'est pas utilisé pour le personnel.',
+                            style: Theme.of(context).textTheme.bodyMedium,
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
-                  ],
-                  SoftCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _reverification
-                              ? '2. Saisissez le code actuel'
-                              : '2. Saisissez le premier code à 6 chiffres',
-                          style: Theme.of(context).textTheme..titleSmall,
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _codeController,
-                          keyboardType: TextInputType.number,
-                          maxLength: 6,
-                          autofocus: _reverification,
-                          decoration: const InputDecoration(
-                            labelText: 'Code à 6 chiffres',
-                            border: OutlineInputBorder(),
-                            counterText: '',
-                          ),
-                          onSubmitted: (_) => _confirmerCode(),
-                        ),
-                        if (_erreur != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            _erreur!,
-                            style: TextStyle(
-                              color: AppColors.emergency,
-                              fontWeight: FontWeight.w600,
+                    if (!_reverification && _enrolement != null) ...[
+                      SoftCard(
+                        child: Column(
+                          children: [
+                            Text(
+                              '1. Scannez ce code avec votre application '
+                              'd\'authentification (Google Authenticator, '
+                              'Authy…)',
+                              style: Theme.of(context).textTheme.bodyMedium,
                             ),
+                            const SizedBox(height: 12),
+                            // QR généré LOCALEMENT depuis l'URI otpauth : le
+                            // secret ne quitte pas l'appareil.
+                            QrImageView(
+                              data: _enrolement!.uri,
+                              size: 200,
+                              backgroundColor: Colors.white,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Impossible de scanner ? Copiez ce secret dans '
+                              'votre application :',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: SelectableText(
+                                _enrolement!.secret,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    SoftCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _reverification
+                                ? '2. Saisissez le code actuel'
+                                : '2. Saisissez le premier code à 6 chiffres',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _codeController,
+                            keyboardType: TextInputType.number,
+                            maxLength: 6,
+                            autofocus: _reverification,
+                            decoration: const InputDecoration(
+                              labelText: 'Code à 6 chiffres',
+                              border: OutlineInputBorder(),
+                              counterText: '',
+                            ),
+                            onSubmitted: (_) => _confirmerCode(),
+                          ),
+                          if (_erreur != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              _erreur!,
+                              style: TextStyle(
+                                color: AppColors.emergency,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          AppButton(
+                            label: _reverification
+                                ? 'Vérifier et continuer'
+                                : 'Activer la double protection',
+                            onPressed: _actionEnCours ? null : _confirmerCode,
+                            loading: _actionEnCours,
                           ),
                         ],
-                        const SizedBox(height: 12),
-                        AppButton(
-                          label: _reverification
-                              ? 'Vérifier et continuer'
-                              : 'Activer la double protection',
-                          onPressed: _actionEnCours ? null : _confirmerCode,
-                          loading: _actionEnCours,
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
       ),
     );

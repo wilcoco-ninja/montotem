@@ -146,7 +146,15 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
       });
     } on AdminPartenairesException catch (e) {
       if (!mounted) return;
+      // Le serveur peut exiger une re-vérification MFA (ré-authentification
+      // récente expirée) : décision de sécurité côté serveur, l'écran passe
+      // en mode bloqué. Toute autre erreur reste un simple message (jamais
+      // de blocage à tort côté client).
+      final exigeReverification = e.message.toLowerCase().contains(
+        'vérification de sécurité requise',
+      );
       setState(() {
+        if (exigeReverification) _mfaEtat = 2;
         _erreur = e.message;
         _chargement = false;
       });
@@ -418,6 +426,7 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
                 children: [
                   DropdownButtonFormField<String?>(
                     initialValue: _metier,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Métier',
                       border: OutlineInputBorder(),
@@ -426,12 +435,20 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
                     items: [
                       const DropdownMenuItem<String?>(
                         value: null,
-                        child: Text('Tous les métiers'),
+                        child: Text(
+                          'Tous les métiers',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                       for (final m in _metiers)
                         DropdownMenuItem<String?>(
                           value: m.code,
-                          child: Text(m.libelle),
+                          child: Text(
+                            m.libelle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                     ],
                     onChanged: (v) {
@@ -443,6 +460,7 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
                     width: 260,
                     child: DropdownButtonFormField<String?>(
                       initialValue: _type,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Type de justificatif',
                         border: OutlineInputBorder(),
@@ -451,12 +469,20 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
                       items: [
                         const DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('Tous les types'),
+                          child: Text(
+                            'Tous les types',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         for (final t in _types)
                           DropdownMenuItem<String?>(
                             value: t.code,
-                            child: Text(t.libelle),
+                            child: Text(
+                              t.libelle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                       ],
                       onChanged: (v) {

@@ -558,7 +558,7 @@ class ProDocumentsService {
 
     final uid = currentUserId;
     if (uid == null) {
-      return const ResultatEnvoi.echec('Session expirée. Reconnectez-vous.');
+      return ResultatEnvoi.echec('Session expirée. Reconnectez-vous.');
     }
 
     final reference = OutboxService.nouvelleReference('prodoc');
@@ -599,7 +599,7 @@ class ProDocumentsService {
       // l'outbox avec sa référence — jamais jouée deux fois.
       final reseauAbsent = await _reseauIndisponible();
       if (!reseauAbsent) {
-        return const ResultatEnvoi.echec(
+        return ResultatEnvoi.echec(
           'Envoi impossible pour le moment. Réessayez dans un instant.',
         );
       }
