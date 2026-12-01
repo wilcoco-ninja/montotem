@@ -87,6 +87,26 @@ class AtelierService {
     if (m.contains('Litres max invalides')) {
       return 'Litres max invalides (1 à 100 000).';
     }
+    if (m.contains('Stock insuffisant')) {
+      return 'Stock insuffisant sur votre étagère pour cette quantité.';
+    }
+    if (m.contains('pendant l\'intervention') ||
+        m.contains("pendant l'intervention")) {
+      return 'Possible uniquement pendant l\'intervention.';
+    }
+    if (m.contains('Mission inconnue')) {
+      return 'Mission inconnue ou qui ne vous est pas assignée.';
+    }
+    if (m.contains('Pièce absente de votre étagère')) {
+      return 'Cette pièce n\'est pas sur votre étagère.';
+    }
+    if (m.contains('trop grande') || m.contains('non consommée')) {
+      return 'Quantité à rendre supérieure à la quantité consommée.';
+    }
+    if (m.contains('Quantité utilisée invalide') ||
+        m.contains('Quantité à rendre invalide')) {
+      return 'Quantité invalide.';
+    }
     if (m.contains('Type de carburant invalide')) {
       return 'Type de carburant invalide.';
     }
@@ -297,4 +317,76 @@ class AtelierService {
           active: active,
         );
       });
+
+  /// Pièces consignées sur une mission (client et pro de la mission,
+  /// via la RLS de la migration 20261107000002), avec leur nom résolu.
+  Future<List<AtelierMissionPiece>> piecesMission(String missionId) => _run(
+    () async {
+      final rows = await _sb
+          .from('atelier_mission_pieces')
+          .select('mission_id, piece_id, quantite, prix_unitaire_fcfa')
+          .eq('mission_id', missionId)
+          .order('created_at');
+      final lignes = rows
+          .map<AtelierMissionPiece>(
+            (r) => AtelierMissionPiece.fromJson(Map<String, dynamic>.from(r)),
+          )
+          .toList(growable: false);
+      if (lignes.isEmpty) return lignes;
+
+      final noms = await _sb
+          .from('atelier_pieces')
+          .select('id, nom')
+          .inFilter('id', lignes.map((p) => p.pieceId).toList(growable: false));
+      final nomsParId = <String, String>{
+        for (final r in noms.whereType<Map<String, dynamic>>())
+          r['id'] as String: r['nom'] as String,
+      };
+      return lignes
+          .map(
+            (p) => AtelierMissionPiece(
+              missionId: p.missionId,
+              pieceId: p.pieceId,
+              quantite: p.quantite,
+              prixUnitaireFcfa: p.prixUnitaireFcfa,
+              nom: nomsParId[p.pieceId],
+            ),
+          )
+          .toList(growable: false);
+    },
+  );
+
+  /// Le pro déclare une pièce utilisée sur SA mission : le serveur vérifie
+  /// le stock et déduit immédiatement (l'étagère diminue automatiquement).
+  Future<void> utiliserPieceMission({
+    required String missionId,
+    required String pieceId,
+    required int quantite,
+  }) => _run(
+    () => _sb.rpc(
+      'atelier_mission_piece_ajouter',
+      params: {
+        'p_mission': missionId,
+        'p_piece_id': pieceId,
+        'p_quantite': quantite,
+      },
+    ),
+  );
+
+  /// Correction d'erreur : le pro rend une pièce à son étagère (avant la
+  /// fin du travail uniquement, côté serveur).
+  Future<void> rendrePieceMission({
+    required String missionId,
+    required String pieceId,
+    required int quantite,
+  }) => _run(
+    () => _sb.rpc(
+      'atelier_mission_piece_retirer',
+      params: {
+        'p_mission': missionId,
+        'p_piece_id': pieceId,
+        'p_quantite': quantite,
+      },
+    ),
+  );
 }
