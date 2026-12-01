@@ -1,33 +1,38 @@
 -- ============================================================================
 -- MonTotem — TESTS : stock de pièces PRIVÉ du prestataire (R6 suite,
--- migrations 20261108000013 + 20261108000014).
+-- migrations 20261108000013 + 20261108000014 + 20261108000015).
 --
--- Exécution (après migrations 20261108000005..14) :
+-- Exécution (après migrations 20261108000005..15) :
 --   supabase db query --remote --file supabase/tests/stock_pieces_test.sql
 --
 -- Couverture :
 --   S.1  flag 'pro.profil_etendu.enabled' = 0 par défaut → toute écriture
 --        refusée côté serveur (kill switch) ;
---   S.2  validations : état invalide, delta nul, motif invalide, pièce
---        inconnue ou désactivée, client_request_id trop long, mission
---        d'un autre prestataire refusée ;
---   S.3  ajustements : +5 → 5, retrait excessif refusé (stock jamais
---        négatif, atomicité), utilisation en intervention avec mission
---        du prestataire, journal immuable, audit ;
---   S.3b idempotence client_request_id : double appel → même mouvement,
---        une seule ligne, replay sans réapplication du delta ;
---   S.4  RLS : un autre pro ne lit PAS le stock de P ; écriture directe
---        impossible (grants SELECT uniquement) ; anon refusé ; le stock
---        n'apparaît nulle part en public (ni badges, ni matching — v1/v2
---        inchangées, non testées ici car elles ne lisent pas le stock) ;
---   S.5  suppression : refusée si quantité <> 0, refusée si pièce inconnue,
---        autorisée à 0 ; le journal conserve l'historique ;
+--   S.2  pro_definir_stock_piece : validations (état, quantité négative,
+--        pièce inconnue ou désactivée) ;
+--   S.3  pro_definir_stock_piece : quantité ABSOLUE, mouvement 'ajustement'
+--        portant le delta, appel sans effet = ni mouvement ni audit ;
+--   S.4  RLS : un autre pro ne lit NI le stock NI le journal NI les lignes
+--        de facture de P ; écriture directe impossible (grants SELECT
+--        uniquement) ; anon refusé ;
+--   S.5  pro_retirer_stock_piece : refusée si quantité <> 0, refusée si
+--        pièce inconnue, autorisée à 0 ; le journal conserve l'historique ;
 --   S.6  proposition de type 'piece' acceptée → pièce créée dans le
 --        référentiel public.piece + audit ; doublon refusé (fusion) ; le
 --        type 'outil' n'est plus accepté ;
 --   S.7  pro_fiche_publique (anon) : AUCUNE clé « outils » ni « stock » ;
---   S.8  prestataire suspendu : pro_stock_ajuster et pro_stock_supprimer
---        refusées ('Compte suspendu').
+--   S.8  prestataire suspendu : les 4 RPC refusées ('Compte suspendu') ;
+--   S.9  pro_utiliser_piece_intervention : validations (mission terminée →
+--        « pas en cours », mission d'autrui, quantité <= 0, état, pièce,
+--        client_request_id trop long) ;
+--   S.10 pro_utiliser_piece_intervention : décrément verrouillé FOR UPDATE,
+--        jamais de stock négatif (atomicité), mouvement
+--        'utilisation_intervention' + ligne de facture 'stock_pro' (une
+--        transaction), idempotence : un rejeu ne décrémente pas deux fois ;
+--   S.11 pro_annuler_utilisation_piece : remise en stock, mouvement
+--        'correction', ligne marquée annulée (annule_le), rejeu sans effet,
+--        rien à annuler → refusé ;
+--   S.12 annulation refusée après clôture de la facture (facture_cloture_le).
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
@@ -69,11 +74,14 @@ values ('plaquette_frein_tg', 'Plaquette frein TG',
         array['moto'], false)
 on conflict (code) do nothing;
 
--- Mission du pro P (le client est Q) : rattachement d'une utilisation.
+-- Missions du pro P (le client est Q) : M1 terminée (refus « pas en cours »),
+-- M2 en cours (utilisations nominales).
 insert into public.missions (client_id, provider_id, vehicle_type, problem,
                              client_lat, client_lng, status)
 values (:'Q', :'P', 'moto', 'Frein avant bruyant', 6.3700, 2.3900,
-        'completed');
+        'completed'),
+       (:'Q', :'P', 'moto', 'Frein arrière bloqué', 6.3690, 2.3910,
+        'working');
 
 -- ── S.1 : flag désactivé par défaut (kill switch) ───────────────────────────
 do $$ begin
@@ -89,28 +97,30 @@ set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
 do $$ begin
   begin
-    perform public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', 5);
+    perform public.pro_definir_stock_piece('plaquette_frein_tg', 'neuf', 5);
   exception when others then
     if sqlerrm <> 'La fonctionnalité profil étendu est actuellement désactivée' then
-      raise exception 'ECHEC : kill switch attendu sur pro_stock_ajuster, obtenu %',
+      raise exception 'ECHEC : kill switch attendu sur pro_definir_stock_piece, obtenu %',
         sqlerrm;
     end if;
     return;
   end;
-  raise exception 'ECHEC : ajustement accepté alors que le flag est désactivé';
+  raise exception 'ECHEC : définition acceptée alors que le flag est désactivé';
 end $$;
 
 do $$ begin
   begin
-    perform public.pro_stock_supprimer('plaquette_frein_tg', 'neuf');
+    perform public.pro_utiliser_piece_intervention(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'neuf', 1);
   exception when others then
     if sqlerrm <> 'La fonctionnalité profil étendu est actuellement désactivée' then
-      raise exception 'ECHEC : kill switch attendu sur pro_stock_supprimer, obtenu %',
+      raise exception 'ECHEC : kill switch attendu sur pro_utiliser_piece_intervention, obtenu %',
         sqlerrm;
     end if;
     return;
   end;
-  raise exception 'ECHEC : suppression acceptée alors que le flag est désactivé';
+  raise exception 'ECHEC : utilisation acceptée alors que le flag est désactivé';
 end $$;
 
 -- Activation (fixture, sous le rôle propriétaire).
@@ -118,14 +128,14 @@ set local role postgres;
 update public.app_config set value_int = 1
 where key = 'pro.profil_etendu.enabled';
 
--- ── S.2 : validations d'entrée ──────────────────────────────────────────────
+-- ── S.2 : pro_definir_stock_piece — validations ─────────────────────────────
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
 set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
 do $$ begin
   begin
-    perform public.pro_stock_ajuster('plaquette_frein_tg', 'abime', 5);
+    perform public.pro_definir_stock_piece('plaquette_frein_tg', 'abime', 5);
   exception when others then
     if sqlerrm <> 'État de pièce invalide (neuf, occasion)' then
       raise exception 'ECHEC : état invalide attendu, obtenu %', sqlerrm;
@@ -137,32 +147,20 @@ end $$;
 
 do $$ begin
   begin
-    perform public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', 0);
+    perform public.pro_definir_stock_piece('plaquette_frein_tg', 'neuf', -1);
   exception when others then
-    if sqlerrm <> 'Delta invalide (non nul)' then
-      raise exception 'ECHEC : delta nul attendu, obtenu %', sqlerrm;
+    if sqlerrm <> 'Quantité invalide (entier positif ou nul)' then
+      raise exception 'ECHEC : quantité négative attendue refusée, obtenu %',
+        sqlerrm;
     end if;
     return;
   end;
-  raise exception 'ECHEC : delta nul accepté';
+  raise exception 'ECHEC : quantité négative acceptée';
 end $$;
 
 do $$ begin
   begin
-    perform public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', 5,
-                                     'inventaire');
-  exception when others then
-    if sqlerrm <> 'Motif invalide (ajustement, utilisation_intervention, correction)' then
-      raise exception 'ECHEC : motif invalide attendu, obtenu %', sqlerrm;
-    end if;
-    return;
-  end;
-  raise exception 'ECHEC : motif invalide accepté';
-end $$;
-
-do $$ begin
-  begin
-    perform public.pro_stock_ajuster('piece_inexistante_tg', 'neuf', 5);
+    perform public.pro_definir_stock_piece('piece_inexistante_tg', 'neuf', 5);
   exception when others then
     if sqlerrm <> 'Pièce inconnue ou désactivée (proposez-la via le référentiel)' then
       raise exception 'ECHEC : pièce inconnue attendue, obtenu %', sqlerrm;
@@ -174,7 +172,7 @@ end $$;
 
 do $$ begin
   begin
-    perform public.pro_stock_ajuster('bougie_morte_tg', 'neuf', 5);
+    perform public.pro_definir_stock_piece('bougie_morte_tg', 'neuf', 5);
   exception when others then
     if sqlerrm <> 'Pièce inconnue ou désactivée (proposez-la via le référentiel)' then
       raise exception 'ECHEC : pièce désactivée attendue, obtenu %', sqlerrm;
@@ -184,173 +182,59 @@ do $$ begin
   raise exception 'ECHEC : pièce désactivée acceptée';
 end $$;
 
-do $$ begin
-  begin
-    perform public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', 5,
-      'ajustement', null,
-      'req-trop-long-0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000');
-  exception when others then
-    if sqlerrm <> 'Identifiant de requête trop long (120 caractères maximum)' then
-      raise exception 'ECHEC : client_request_id trop long attendu, obtenu %',
-        sqlerrm;
-    end if;
-    return;
-  end;
-  raise exception 'ECHEC : client_request_id trop long accepté';
-end $$;
+-- ── S.3 : pro_definir_stock_piece — quantité absolue, delta, no-op ──────────
+select public.pro_definir_stock_piece('plaquette_frein_tg', 'neuf', 5);
 
--- La mission d'un AUTRE prestataire est refusée (Q appelle avec la mission de P).
-set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
-set local "request.jwt.claim.sub" = '33333333-3333-3333-3333-333333333333';
-do $$ begin
-  begin
-    perform public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', -1,
-      'utilisation_intervention',
-      (select id from public.missions
-        where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-        limit 1));
-  exception when others then
-    if sqlerrm <> 'Mission inconnue pour ce prestataire' then
-      raise exception 'ECHEC : mission d''autrui attendue refusée, obtenu %',
-        sqlerrm;
-    end if;
-    return;
-  end;
-  raise exception 'ECHEC : mission d''un autre prestataire acceptée';
-end $$;
-
--- ── S.3 : ajustements, stock jamais négatif, journal, audit ─────────────────
-set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
-set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
-
-select public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', 5, 'ajustement');
-
-set local role postgres;
+-- Re-définition IDENTIQUE : aucun mouvement, aucun audit (idempotence
+-- naturelle), retour = quantité inchangée.
 do $$
 declare v_qte int;
 begin
-  select quantite into v_qte from public.pro_stock_piece
-   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
+  v_qte := public.pro_definir_stock_piece('plaquette_frein_tg', 'neuf', 5);
   if v_qte <> 5 then
-    raise exception 'ECHEC : quantité attendue 5, obtenu %', v_qte;
+    raise exception 'ECHEC : re-définition identique attendue 5, obtenu %', v_qte;
   end if;
 end $$;
 
--- Retrait excessif refusé ; l'upsert est annulé (atomicité de l'appel).
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
-set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
-do $$ begin
-  begin
-    perform public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', -8);
-  exception when others then
-    if sqlerrm <> 'Stock insuffisant (la quantité résultante serait négative)' then
-      raise exception 'ECHEC : stock insuffisant attendu, obtenu %', sqlerrm;
-    end if;
-    return;
-  end;
-  raise exception 'ECHEC : retrait excessif accepté';
-end $$;
+-- Définition à 3 : mouvement 'ajustement' de delta −2.
+select public.pro_definir_stock_piece('plaquette_frein_tg', 'neuf', 3);
 
 set local role postgres;
 do $$
-declare v_qte int; v_mvt int;
+declare v_qte int; v_mvt int; v_audit int; v_delta int;
 begin
-  select quantite into v_qte from public.pro_stock_piece
-   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
-  if v_qte <> 5 then
-    raise exception 'ECHEC : quantité inchangée attendue après refus (5), obtenu %',
-      v_qte;
-  end if;
-  select count(*) into v_mvt from public.pro_stock_mouvement
-   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
-  if v_mvt <> 1 then
-    raise exception 'ECHEC : un seul mouvement attendu après le refus, obtenu %',
-      v_mvt;
-  end if;
-end $$;
-
--- Utilisation en intervention (sans mission) : 5 − 2 = 3.
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
-set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
-select public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', -2,
-                                'utilisation_intervention');
-
--- Utilisation rattachée à SA mission : 3 − 1 = 2.
-select public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', -1,
-                                'utilisation_intervention',
-                                (select id from public.missions
-                                  where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-                                  limit 1));
-
-set local role postgres;
-do $$
-declare v_qte int; v_mvt int; v_audit int;
-begin
-  select quantite into v_qte from public.pro_stock_piece
-   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
-  if v_qte <> 2 then
-    raise exception 'ECHEC : quantité attendue 2, obtenu %', v_qte;
-  end if;
-  select count(*) into v_mvt from public.pro_stock_mouvement
-   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
-  if v_mvt <> 3 then
-    raise exception 'ECHEC : trois mouvements attendus, obtenu %', v_mvt;
-  end if;
-  select count(*) into v_audit from public.admin_audit_log
-   where action = 'pro_stock_ajuster'
-     and cible = 'plaquette_frein_tg';
-  if v_audit <> 3 then
-    raise exception 'ECHEC : trois audits pro_stock_ajuster attendus, obtenu %',
-      v_audit;
-  end if;
-end $$;
-
--- ── S.3b : idempotence par client_request_id ────────────────────────────────
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
-set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
-do $$
-declare v1 uuid; v2 uuid;
-begin
-  v1 := public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', 1,
-                                 'correction', null, 'req-stock-001');
-  v2 := public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', 1,
-                                 'correction', null, 'req-stock-001');
-  if v1 is null or v2 is null or v1 <> v2 then
-    raise exception 'ECHEC : idempotence stock attendue (même uuid), obtenu % | %',
-      v1, v2;
-  end if;
-end $$;
-
-set local role postgres;
-do $$
-declare v_lignes int; v_qte int;
-begin
-  select count(*) into v_lignes from public.pro_stock_mouvement
-   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-     and client_request_id = 'req-stock-001';
-  if v_lignes <> 1 then
-    raise exception 'ECHEC : une seule ligne de mouvement attendue pour req-stock-001, obtenu %',
-      v_lignes;
-  end if;
   select quantite into v_qte from public.pro_stock_piece
    where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
      and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
   if v_qte <> 3 then
-    raise exception 'ECHEC : le replay ne doit pas réappliquer le delta (quantité attendue 3), obtenu %',
-      v_qte;
+    raise exception 'ECHEC : quantité attendue 3, obtenu %', v_qte;
+  end if;
+  select count(*) into v_mvt from public.pro_stock_mouvement
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
+  if v_mvt <> 2 then
+    raise exception 'ECHEC : deux mouvements attendus (le no-op n''en crée pas), obtenu %',
+      v_mvt;
+  end if;
+  select delta into v_delta from public.pro_stock_mouvement
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and piece_code = 'plaquette_frein_tg' and etat = 'neuf'
+     and motif = 'ajustement'
+   order by cree_le desc limit 1;
+  if v_delta <> -2 then
+    raise exception 'ECHEC : delta attendu -2, obtenu %', v_delta;
+  end if;
+  select count(*) into v_audit from public.admin_audit_log
+   where action = 'pro_definir_stock_piece'
+     and cible = 'plaquette_frein_tg';
+  if v_audit <> 2 then
+    raise exception 'ECHEC : deux audits pro_definir_stock_piece attendus, obtenu %',
+      v_audit;
   end if;
 end $$;
 
--- ── S.4 : RLS — stock PRIVÉ ─────────────────────────────────────────────────
--- Un autre pro ne lit NI le stock NI le journal de P.
+-- ── S.4 : RLS — stock PRIVÉ (stock, journal, lignes de facture) ─────────────
+-- Un autre pro ne lit NI le stock NI le journal NI les factures de P.
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
 set local "request.jwt.claim.sub" = '33333333-3333-3333-3333-333333333333';
@@ -362,6 +246,10 @@ do $$ begin
   if exists (select 1 from public.pro_stock_mouvement
              where provider_id = '22222222-2222-2222-2222-222222222222'::uuid) then
     raise exception 'ECHEC : un autre pro lit le journal de P (RLS)';
+  end if;
+  if exists (select 1 from public.pro_facture_piece_ligne
+             where provider_id = '22222222-2222-2222-2222-222222222222'::uuid) then
+    raise exception 'ECHEC : un autre pro lit les lignes de facture de P (RLS)';
   end if;
 end $$;
 
@@ -421,15 +309,15 @@ do $$ begin
   raise exception 'ECHEC : l''anon lit pro_stock_piece';
 end $$;
 
--- ── S.5 : suppression d'une ligne d'étagère ─────────────────────────────────
+-- ── S.5 : pro_retirer_stock_piece — étagère vide uniquement ─────────────────
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
 set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
--- Refusée tant que la quantité n'est pas à 0 (quantité 3 après S.3b).
+-- Refusée tant que la quantité n'est pas à 0 (quantité 3 après S.3).
 do $$ begin
   begin
-    perform public.pro_stock_supprimer('plaquette_frein_tg', 'neuf');
+    perform public.pro_retirer_stock_piece('plaquette_frein_tg', 'neuf');
   exception when others then
     if sqlerrm <> 'Retirez d''abord le stock (quantité à 0) — le journal doit rester cohérent' then
       raise exception 'ECHEC : suppression refusée attendue (quantité <> 0), obtenu %',
@@ -443,7 +331,7 @@ end $$;
 -- Pièce inconnue dans le stock.
 do $$ begin
   begin
-    perform public.pro_stock_supprimer('piece_inexistante_tg', 'neuf');
+    perform public.pro_retirer_stock_piece('piece_inexistante_tg', 'neuf');
   exception when others then
     if sqlerrm <> 'Pièce inconnue dans votre stock' then
       raise exception 'ECHEC : pièce inconnue attendue, obtenu %', sqlerrm;
@@ -454,8 +342,8 @@ do $$ begin
 end $$;
 
 -- Vidage puis suppression : le journal conserve l'historique.
-select public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', -3, 'correction');
-select public.pro_stock_supprimer('plaquette_frein_tg', 'neuf');
+select public.pro_definir_stock_piece('plaquette_frein_tg', 'neuf', 0);
+select public.pro_retirer_stock_piece('plaquette_frein_tg', 'neuf');
 
 set local role postgres;
 do $$
@@ -470,15 +358,42 @@ begin
   select count(*) into v_mvt from public.pro_stock_mouvement
    where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
      and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
-  if v_mvt <> 5 then
-    raise exception 'ECHEC : journal immuable attendu (5 mouvements), obtenu %',
+  if v_mvt <> 3 then
+    raise exception 'ECHEC : journal immuable attendu (3 mouvements), obtenu %',
       v_mvt;
   end if;
   select count(*) into v_audit from public.admin_audit_log
-   where action = 'pro_stock_supprimer'
+   where action = 'pro_retirer_stock_piece'
      and cible = 'plaquette_frein_tg';
   if v_audit <> 1 then
-    raise exception 'ECHEC : suppression non auditée (audits obtenus : %)', v_audit;
+    raise exception 'ECHEC : retrait non auditée (audits obtenus : %)', v_audit;
+  end if;
+end $$;
+
+-- Définir 0 sur une ligne ABSENTE : no-op, aucun mouvement, aucun audit.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+do $$
+declare v_qte int; v_mvt int;
+begin
+  v_qte := public.pro_definir_stock_piece('plaquette_frein_tg', 'neuf', 0);
+  if v_qte <> 0 then
+    raise exception 'ECHEC : définition 0 sur ligne absente attendue 0, obtenu %',
+      v_qte;
+  end if;
+end $$;
+
+set local role postgres;
+do $$
+declare v_mvt int;
+begin
+  select count(*) into v_mvt from public.pro_stock_mouvement
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
+  if v_mvt <> 3 then
+    raise exception 'ECHEC : aucun mouvement pour un no-op (3 attendus), obtenu %',
+      v_mvt;
   end if;
 end $$;
 
@@ -608,33 +523,392 @@ set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
 do $$ begin
   begin
-    perform public.pro_stock_ajuster('plaquette_frein_tg', 'neuf', 1);
+    perform public.pro_definir_stock_piece('plaquette_frein_tg', 'neuf', 1);
   exception when others then
     if sqlerrm <> 'Compte suspendu' then
-      raise exception 'ECHEC : suspension attendue sur pro_stock_ajuster, obtenu %',
+      raise exception 'ECHEC : suspension attendue sur pro_definir_stock_piece, obtenu %',
         sqlerrm;
     end if;
     return;
   end;
-  raise exception 'ECHEC : pro_stock_ajuster accepté pour un suspendu';
+  raise exception 'ECHEC : pro_definir_stock_piece accepté pour un suspendu';
 end $$;
 
 do $$ begin
   begin
-    perform public.pro_stock_supprimer('plaquette_frein_tg', 'neuf');
+    perform public.pro_utiliser_piece_intervention(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'neuf', 1);
   exception when others then
     if sqlerrm <> 'Compte suspendu' then
-      raise exception 'ECHEC : suspension attendue sur pro_stock_supprimer, obtenu %',
+      raise exception 'ECHEC : suspension attendue sur pro_utiliser_piece_intervention, obtenu %',
         sqlerrm;
     end if;
     return;
   end;
-  raise exception 'ECHEC : pro_stock_supprimer accepté pour un suspendu';
+  raise exception 'ECHEC : pro_utiliser_piece_intervention accepté pour un suspendu';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_annuler_utilisation_piece(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'neuf');
+  exception when others then
+    if sqlerrm <> 'Compte suspendu' then
+      raise exception 'ECHEC : suspension attendue sur pro_annuler_utilisation_piece, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : pro_annuler_utilisation_piece accepté pour un suspendu';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_retirer_stock_piece('plaquette_frein_tg', 'neuf');
+  exception when others then
+    if sqlerrm <> 'Compte suspendu' then
+      raise exception 'ECHEC : suspension attendue sur pro_retirer_stock_piece, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : pro_retirer_stock_piece accepté pour un suspendu';
 end $$;
 
 set local role postgres;
 update public.profiles set is_suspended = false where id = :'P';
 
+-- ── S.9 : pro_utiliser_piece_intervention — validations ─────────────────────
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+-- Mission TERMINÉE : refusée (pas une mission en cours).
+do $$ begin
+  begin
+    perform public.pro_utiliser_piece_intervention(
+      (select id from public.missions where status = 'completed' limit 1),
+      'plaquette_frein_tg', 'neuf', 1);
+  exception when others then
+    if sqlerrm <> 'La mission n''est pas en cours' then
+      raise exception 'ECHEC : mission terminée attendue refusée, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : utilisation acceptée sur une mission terminée';
+end $$;
+
+-- Mission d'un AUTRE prestataire : refusée.
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+set local "request.jwt.claim.sub" = '33333333-3333-3333-3333-333333333333';
+do $$ begin
+  begin
+    perform public.pro_utiliser_piece_intervention(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'neuf', 1);
+  exception when others then
+    if sqlerrm <> 'Mission inconnue pour ce prestataire' then
+      raise exception 'ECHEC : mission d''autrui attendue refusée, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : mission d''un autre prestataire acceptée';
+end $$;
+
+-- Retour au pro P : quantité <= 0, état invalide, pièce inconnue, requête
+-- trop longue.
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$ begin
+  begin
+    perform public.pro_utiliser_piece_intervention(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'neuf', 0);
+  exception when others then
+    if sqlerrm <> 'Quantité invalide (supérieure à 0)' then
+      raise exception 'ECHEC : quantité nulle attendue refusée, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : quantité nulle acceptée';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_utiliser_piece_intervention(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'abime', 1);
+  exception when others then
+    if sqlerrm <> 'État de pièce invalide (neuf, occasion)' then
+      raise exception 'ECHEC : état invalide attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : état invalide accepté sur utilisation';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_utiliser_piece_intervention(
+      (select id from public.missions where status = 'working' limit 1),
+      'piece_inexistante_tg', 'neuf', 1);
+  exception when others then
+    if sqlerrm <> 'Pièce inconnue ou désactivée (proposez-la via le référentiel)' then
+      raise exception 'ECHEC : pièce inconnue attendue sur utilisation, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : pièce inconnue acceptée sur utilisation';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_utiliser_piece_intervention(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'neuf', 1,
+      'req-trop-long-0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000');
+  exception when others then
+    if sqlerrm <> 'Identifiant de requête trop long (120 caractères maximum)' then
+      raise exception 'ECHEC : client_request_id trop long attendu, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : client_request_id trop long accepté';
+end $$;
+
+-- ── S.10 : pro_utiliser_piece_intervention — nominal + idempotence ──────────
+-- Reconstruction du stock (la ligne avait été retirée en S.5).
+select public.pro_definir_stock_piece('plaquette_frein_tg', 'neuf', 5);
+
+do $$
+declare v_mvt uuid; v_replay uuid;
+begin
+  v_mvt := public.pro_utiliser_piece_intervention(
+    (select id from public.missions where status = 'working' limit 1),
+    'plaquette_frein_tg', 'neuf', 2, 'req-util-001');
+  if v_mvt is null then
+    raise exception 'ECHEC : utilisation non créée';
+  end if;
+  -- Rejeu : même client_request_id → même mouvement, PAS de deuxième
+  -- décrément.
+  v_replay := public.pro_utiliser_piece_intervention(
+    (select id from public.missions where status = 'working' limit 1),
+    'plaquette_frein_tg', 'neuf', 2, 'req-util-001');
+  if v_replay is null or v_replay <> v_mvt then
+    raise exception 'ECHEC : idempotence utilisation attendue (même uuid), obtenu % | %',
+      v_mvt, v_replay;
+  end if;
+end $$;
+
+-- Stock insuffisant : refusé (jamais de stock négatif, atomicité).
+do $$ begin
+  begin
+    perform public.pro_utiliser_piece_intervention(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'neuf', 99);
+  exception when others then
+    if sqlerrm <> 'Stock insuffisant (la quantité résultante serait négative)' then
+      raise exception 'ECHEC : stock insuffisant attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : retrait excessif accepté sur utilisation';
+end $$;
+
+set local role postgres;
+do $$
+declare v_qte int; v_mvt int; v_lignes int; v_audit int;
+        v_delta int; v_src text; v_prix int; v_annule timestamptz;
+        v_ligne_mvt uuid; v_mvt_ligne uuid;
+begin
+  select quantite into v_qte from public.pro_stock_piece
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
+  if v_qte <> 3 then
+    raise exception 'ECHEC : quantité attendue 3 après une seule utilisation (rejeu sans effet), obtenu %',
+      v_qte;
+  end if;
+  select count(*) into v_mvt from public.pro_stock_mouvement
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
+  if v_mvt <> 5 then
+    raise exception 'ECHEC : cinq mouvements attendus (4 + utilisation), obtenu %',
+      v_mvt;
+  end if;
+  -- Ligne de facture : quantité, source, prix NULL, non annulée, reliée au
+  -- mouvement (dans les deux sens).
+  select count(*) into v_lignes from public.pro_facture_piece_ligne
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid;
+  if v_lignes <> 1 then
+    raise exception 'ECHEC : une seule ligne de facture attendue, obtenu %', v_lignes;
+  end if;
+  select l.quantite, l.source, l.prix_unitaire, l.annule_le, l.mouvement_id
+    into v_qte, v_src, v_prix, v_annule, v_ligne_mvt
+    from public.pro_facture_piece_ligne l
+   where l.provider_id = '22222222-2222-2222-2222-222222222222'::uuid;
+  if v_qte <> 2 or v_src <> 'stock_pro' or v_prix is not null
+     or v_annule is not null then
+    raise exception 'ECHEC : ligne de facture inattendue (qte %, source %, prix %, annule %)',
+      v_qte, v_src, v_prix, v_annule;
+  end if;
+  select delta, facture_ligne_id into v_delta, v_mvt_ligne
+    from public.pro_stock_mouvement where id = v_ligne_mvt;
+  if v_delta <> -2 or v_mvt_ligne is null then
+    raise exception 'ECHEC : mouvement d''utilisation incohérent (delta %, facture_ligne_id %)',
+      v_delta, v_mvt_ligne;
+  end if;
+  select count(*) into v_audit from public.admin_audit_log
+   where action = 'pro_utiliser_piece_intervention'
+     and cible = 'plaquette_frein_tg';
+  if v_audit <> 1 then
+    raise exception 'ECHEC : un audit d''utilisation attendu (le rejeu n''audite pas), obtenu %',
+      v_audit;
+  end if;
+end $$;
+
+-- ── S.11 : pro_annuler_utilisation_piece — remise en stock + correction ─────
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$
+declare v_mvt uuid; v_replay uuid;
+begin
+  v_mvt := public.pro_annuler_utilisation_piece(
+    (select id from public.missions where status = 'working' limit 1),
+    'plaquette_frein_tg', 'neuf', 'req-ann-001');
+  if v_mvt is null then
+    raise exception 'ECHEC : annulation non créée';
+  end if;
+  -- Rejeu : même client_request_id → même mouvement de correction, sans
+  -- remettre la pièce deux fois en stock.
+  v_replay := public.pro_annuler_utilisation_piece(
+    (select id from public.missions where status = 'working' limit 1),
+    'plaquette_frein_tg', 'neuf', 'req-ann-001');
+  if v_replay is null or v_replay <> v_mvt then
+    raise exception 'ECHEC : idempotence annulation attendue (même uuid), obtenu % | %',
+      v_mvt, v_replay;
+  end if;
+end $$;
+
+-- Plus rien à annuler (la ligne est marquée annulée).
+do $$ begin
+  begin
+    perform public.pro_annuler_utilisation_piece(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'neuf', 'req-ann-002');
+  exception when others then
+    if sqlerrm <> 'Aucune utilisation à annuler pour cette pièce' then
+      raise exception 'ECHEC : « rien à annuler » attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : double annulation acceptée';
+end $$;
+
+set local role postgres;
+do $$
+declare v_qte int; v_mvt int; v_delta int; v_annule timestamptz; v_audit int;
+begin
+  select quantite into v_qte from public.pro_stock_piece
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
+  if v_qte <> 5 then
+    raise exception 'ECHEC : pièce remise en stock attendue (5), obtenu %', v_qte;
+  end if;
+  select count(*) into v_mvt from public.pro_stock_mouvement
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
+  if v_mvt <> 6 then
+    raise exception 'ECHEC : six mouvements attendus (correction incluse), obtenu %',
+      v_mvt;
+  end if;
+  select delta into v_delta from public.pro_stock_mouvement
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and motif = 'correction'
+     and client_request_id = 'req-ann-001';
+  if v_delta <> 2 then
+    raise exception 'ECHEC : mouvement de correction attendu (+2), obtenu %', v_delta;
+  end if;
+  select annule_le into v_annule from public.pro_facture_piece_ligne
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid;
+  if v_annule is null then
+    raise exception 'ECHEC : ligne de facture attendue marquée annulée';
+  end if;
+  select count(*) into v_audit from public.admin_audit_log
+   where action = 'pro_annuler_utilisation_piece'
+     and cible = 'plaquette_frein_tg';
+  if v_audit <> 1 then
+    raise exception 'ECHEC : un audit d''annulation attendu (le rejeu n''audite pas), obtenu %',
+      v_audit;
+  end if;
+end $$;
+
+-- ── S.12 : annulation refusée après clôture de la facture ───────────────────
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+-- Nouvelle utilisation (la précédente est annulée) puis clôture simulée par
+-- le futur système de facturation (fixture).
+select public.pro_utiliser_piece_intervention(
+  (select id from public.missions where status = 'working' limit 1),
+  'plaquette_frein_tg', 'neuf', 2, 'req-util-002');
+
+set local role postgres;
+update public.pro_facture_piece_ligne
+   set facture_cloture_le = now()
+ where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+   and annule_le is null;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$ begin
+  begin
+    perform public.pro_annuler_utilisation_piece(
+      (select id from public.missions where status = 'working' limit 1),
+      'plaquette_frein_tg', 'neuf', 'req-ann-003');
+  exception when others then
+    if sqlerrm <> 'La facture est clôturée — annulation impossible' then
+      raise exception 'ECHEC : facture clôturée attendue, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : annulation acceptée après clôture de la facture';
+end $$;
+
+set local role postgres;
+do $$
+declare v_qte int; v_mvt int; v_lignes int;
+begin
+  select quantite into v_qte from public.pro_stock_piece
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
+  if v_qte <> 3 then
+    raise exception 'ECHEC : stock inchangé attendu après refus (3), obtenu %', v_qte;
+  end if;
+  select count(*) into v_mvt from public.pro_stock_mouvement
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and piece_code = 'plaquette_frein_tg' and etat = 'neuf';
+  if v_mvt <> 7 then
+    raise exception 'ECHEC : sept mouvements attendus, obtenu %', v_mvt;
+  end if;
+  select count(*) into v_lignes from public.pro_facture_piece_ligne
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid;
+  if v_lignes <> 2 then
+    raise exception 'ECHEC : deux lignes de facture attendues, obtenu %', v_lignes;
+  end if;
+end $$;
+
 rollback;
 
-\echo 'OK — stock de pièces privé : flag 0 par défaut (profil étendu), validations (état/delta/motif/pièce inconnue ou désactivée/client_request_id trop long/mission d''autrui), ajustements (+5, retrait excessif refusé avec atomicité, utilisation_intervention avec mission propre), journal immuable + audit, idempotence client_request_id (replay sans réapplication), RLS (autre pro refusé, INSERT/UPDATE directs refusés — RPC obligatoires, anon sans accès), suppression (refusée si quantité <> 0 ou pièce inconnue, autorisée à 0, historique conservé), proposition de type piece acceptée (référentiel + audit, doublon refusé, outil retiré), fiche publique SANS outils ni stock, prestataire suspendu refusé'
+\echo 'OK — stock de pièces privé (R6 C) : flag 0 par défaut, pro_definir_stock_piece (quantité absolue, delta en mouvement ajustement, no-op sans mouvement ni audit), pro_retirer_stock_piece (vide uniquement, journal conservé), RLS (stock/journal/lignes de facture privés, écriture directe refusée, anon sans accès), pro_utiliser_piece_intervention (mission en cours uniquement, verrou FOR UPDATE, jamais de stock négatif, mouvement + ligne de facture stock_pro en une transaction, idempotence sans double décrément), pro_annuler_utilisation_piece (remise en stock, correction, ligne annulée sans suppression, rejeu sans effet, refus après clôture facture_cloture_le), suspension refusée, propositions piece OK, fiche publique sans outils ni stock'
