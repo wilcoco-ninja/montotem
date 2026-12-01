@@ -48,12 +48,6 @@
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
-\set A  '11111111-1111-1111-1111-111111111111'
-\set A2 '12121212-1212-1212-1212-121212121212'
-\set P  '22222222-2222-2222-2222-222222222222'
-\set Q  '33333333-3333-3333-3333-333333333333'
-\set E  '44444444-4444-4444-4444-444444444444'
-
 begin;
 
 -- ── Fixtures (sous le rôle propriétaire, SANS claims) ────────────────────────
@@ -62,27 +56,27 @@ set local search_path = public, extensions;
 
 insert into auth.users (id, email, encrypted_password, phone,
                         phone_confirmed_at, email_confirmed_at)
-values (:'A',  'admin-r7cde@test.local',  'x', '+22990000101', now(),  now()),
-       (:'A2', 'admin2-r7cde@test.local', 'x', '+22990000102', now(),  now()),
-       (:'P',  'pro-p-r7cde@test.local',  'x', '+22990000103', now(),  null),
-       (:'Q',  'pro-q-r7cde@test.local',  'x', '+22990000104', null,   null),
-       (:'E',  'pro-e-r7cde@test.local',  'x', '+22990000105', null,   null);
+values ('11111111-1111-1111-1111-111111111111',  'admin-r7cde@test.local',  'x', '+22990000101', now(),  now()),
+       ('12121212-1212-1212-1212-121212121212', 'admin2-r7cde@test.local', 'x', '+22990000102', now(),  now()),
+       ('22222222-2222-2222-2222-222222222222',  'pro-p-r7cde@test.local',  'x', '+22990000103', now(),  null),
+       ('33333333-3333-3333-3333-333333333333',  'pro-q-r7cde@test.local',  'x', '+22990000104', null,   null),
+       ('44444444-4444-4444-4444-444444444444',  'pro-e-r7cde@test.local',  'x', '+22990000105', null,   null);
 
 insert into public.profiles (id, role, phone) values
-  (:'A',  'admin',    '+22990000101'),
-  (:'A2', 'admin',    '+22990000102'),
-  (:'P',  'provider', '+22990000103'),
-  (:'Q',  'provider', '+22990000104'),
-  (:'E',  'provider', '+22990000105');
+  ('11111111-1111-1111-1111-111111111111',  'admin',    '+22990000101'),
+  ('12121212-1212-1212-1212-121212121212', 'admin',    '+22990000102'),
+  ('22222222-2222-2222-2222-222222222222',  'provider', '+22990000103'),
+  ('33333333-3333-3333-3333-333333333333',  'provider', '+22990000104'),
+  ('44444444-4444-4444-4444-444444444444',  'provider', '+22990000105');
 
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude, statut_validation,
                               disponible)
-values (:'P', 'Atelier P R7CDE', 'mecanicien', 'mecanicien',
+values ('22222222-2222-2222-2222-222222222222', 'Atelier P R7CDE', 'mecanicien', 'mecanicien',
         6.3703, 2.3912, 'pending', true),
-       (:'Q', 'Atelier Q R7CDE', 'mecanicien', 'mecanicien',
+       ('33333333-3333-3333-3333-333333333333', 'Atelier Q R7CDE', 'mecanicien', 'mecanicien',
         6.3600, 2.4200, 'pending', true),
-       (:'E', 'Atelier E R7CDE', 'mecanicien', 'mecanicien',
+       ('44444444-4444-4444-4444-444444444444', 'Atelier E R7CDE', 'mecanicien', 'mecanicien',
         6.3500, 2.4000, 'pending', true);
 
 -- Type de justificatif de TEST (le référentiel n'est PAS seedé en prod —
@@ -93,18 +87,18 @@ values ('cni', 'Carte nationale d''identité (test)', true);
 -- Documents de test (statut 'soumis' — jamais 'en_verification' d'office).
 insert into public.pro_document (id, provider_id, type_code, fichier_path,
                                  mime, taille, client_request_id)
-values ('aaaaaaa1-0000-0000-0000-000000000001', :'P', 'cni',
+values ('aaaaaaa1-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'cni',
         '22222222-2222-2222-2222-222222222222/cni-p.jpg',
         'image/jpeg', 120000, 'req-c-1'),
-       ('aaaaaaa1-0000-0000-0000-000000000002', :'Q', 'cni',
+       ('aaaaaaa1-0000-0000-0000-000000000002', '33333333-3333-3333-3333-333333333333', 'cni',
         '33333333-3333-3333-3333-333333333333/cni-q.jpg',
         'image/jpeg', 130000, 'req-c-2');
 
 -- Compétences de test.
 insert into public.pro_competence (provider_id, competence_code,
                                    niveau_declare, niveau_valide, source)
-values (:'P', 'PNEU_MOTO', 1, 1, 'diplome'),
-       (:'Q', 'MECANIQUE_MOTO', 2, null, 'attestation');
+values ('22222222-2222-2222-2222-222222222222', 'PNEU_MOTO', 1, 1, 'diplome'),
+       ('33333333-3333-3333-3333-333333333333', 'MECANIQUE_MOTO', 2, null, 'attestation');
 
 -- ── C.1 : clés app_config par défaut ────────────────────────────────────────
 do $$ begin

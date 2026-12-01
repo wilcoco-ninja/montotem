@@ -47,11 +47,6 @@
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
-\set A '11111111-1111-1111-1111-111111111111'
-\set P '22222222-2222-2222-2222-222222222222'
-\set Q '33333333-3333-3333-3333-333333333333'
-\set PROP '55555555-5555-5555-5555-555555555555'
-
 begin;
 
 -- ── Fixtures (sous le rôle propriétaire : contourne RLS et grants) ──────────
@@ -59,21 +54,21 @@ set local role postgres;
 set local search_path = public, extensions;
 
 insert into auth.users (id, email, encrypted_password) values
-  (:'A', 'admin-stock@test.local', 'x'),
-  (:'P', 'pro-stock@test.local', 'x'),
-  (:'Q', 'autre-pro-stock@test.local', 'x');
+  ('11111111-1111-1111-1111-111111111111', 'admin-stock@test.local', 'x'),
+  ('22222222-2222-2222-2222-222222222222', 'pro-stock@test.local', 'x'),
+  ('33333333-3333-3333-3333-333333333333', 'autre-pro-stock@test.local', 'x');
 
 insert into public.profiles (id, role, phone) values
-  (:'A', 'admin', '+22990000081'),
-  (:'P', 'provider', '+22990000082'),
-  (:'Q', 'provider', '+22990000083');
+  ('11111111-1111-1111-1111-111111111111', 'admin', '+22990000081'),
+  ('22222222-2222-2222-2222-222222222222', 'provider', '+22990000082'),
+  ('33333333-3333-3333-3333-333333333333', 'provider', '+22990000083');
 
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude, statut_validation,
                               disponible)
-values (:'P', 'Atelier Stock Test', 'mecanicien', 'mecanicien',
+values ('22222222-2222-2222-2222-222222222222', 'Atelier Stock Test', 'mecanicien', 'mecanicien',
         6.3703, 2.3912, 'approved', true),
-       (:'Q', 'Atelier Voisin Test', 'mecanicien', 'mecanicien',
+       ('33333333-3333-3333-3333-333333333333', 'Atelier Voisin Test', 'mecanicien', 'mecanicien',
         6.3600, 2.4200, 'approved', true);
 
 -- Référentiel pièces EXISTANT (migration 20261108000002) : une pièce active,
@@ -89,9 +84,9 @@ on conflict (code) do nothing;
 -- M2 en cours (utilisations nominales).
 insert into public.missions (client_id, provider_id, vehicle_type, problem,
                              client_lat, client_lng, status)
-values (:'Q', :'P', 'moto', 'Frein avant bruyant', 6.3700, 2.3900,
+values ('33333333-3333-3333-3333-333333333333', '22222222-2222-2222-2222-222222222222', 'moto', 'Frein avant bruyant', 6.3700, 2.3900,
         'completed'),
-       (:'Q', :'P', 'moto', 'Frein arrière bloqué', 6.3690, 2.3910,
+       ('33333333-3333-3333-3333-333333333333', '22222222-2222-2222-2222-222222222222', 'moto', 'Frein arrière bloqué', 6.3690, 2.3910,
         'working');
 
 -- ── S.1 : flag désactivé par défaut (kill switch) ───────────────────────────
@@ -526,7 +521,7 @@ end $$;
 
 -- ── S.8 : prestataire suspendu → refus 'Compte suspendu' ────────────────────
 set local role postgres;
-update public.profiles set is_suspended = true where id = :'P';
+update public.profiles set is_suspended = true where id = '22222222-2222-2222-2222-222222222222';
 
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
@@ -589,7 +584,7 @@ do $$ begin
 end $$;
 
 set local role postgres;
-update public.profiles set is_suspended = false where id = :'P';
+update public.profiles set is_suspended = false where id = '22222222-2222-2222-2222-222222222222';
 
 -- ── S.9 : pro_utiliser_piece_intervention — validations ─────────────────────
 set local role authenticated;
@@ -1199,4 +1194,4 @@ end $$;
 
 rollback;
 
-\echo 'OK — stock de pièces privé (R6 C) : flag 0 par défaut, pro_definir_stock_piece (quantité absolue, delta en mouvement ajustement, no-op sans mouvement ni audit), pro_retirer_stock_piece (vide uniquement, journal conservé), RLS (stock/journal/lignes de facture privés, écriture directe refusée, anon sans accès), pro_utiliser_piece_intervention (mission en cours uniquement, verrou FOR UPDATE, jamais de stock négatif, mouvement + ligne de facture stock_pro en une transaction, idempotence sans double décrément), pro_annuler_utilisation_piece (remise en stock, correction, ligne annulée sans suppression, rejeu sans effet, refus après clôture facture_cloture_le), suspension refusée, propositions piece OK, fiche publique sans outils ni stock'
+select 'OK — stock de pièces privé (R6 C) : flag 0 par défaut, pro_definir_stock_piece (quantité absolue, delta en mouvement ajustement, no-op sans mouvement ni audit), pro_retirer_stock_piece (vide uniquement, journal conservé), RLS (stock/journal/lignes de facture privés, écriture directe refusée, anon sans accès), pro_utiliser_piece_intervention (mission en cours uniquement, verrou FOR UPDATE, jamais de stock négatif, mouvement + ligne de facture stock_pro en une transaction, idempotence sans double décrément), pro_annuler_utilisation_piece (remise en stock, correction, ligne annulée sans suppression, rejeu sans effet, refus après clôture facture_cloture_le), suspension refusée, propositions piece OK, fiche publique sans outils ni stock' as controle;

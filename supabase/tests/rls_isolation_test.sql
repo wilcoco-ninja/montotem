@@ -24,10 +24,6 @@
 -- (ON_ERROR_STOP) avec un message « ECHEC : … » explicite.
 -- =============================================================================
 
-\set A '11111111-1111-1111-1111-111111111111'
-\set B '22222222-2222-2222-2222-222222222222'
-\set P '33333333-3333-3333-3333-333333333333'
-
 begin;
 
 -- ── Fixtures (sous le rôle propriétaire : contourne RLS et grants) ──────────
@@ -35,27 +31,27 @@ set local role postgres;
 set local search_path = public, extensions;
 
 insert into auth.users (id, email, encrypted_password) values
-  (:'A', 'client-a@test.local', 'x'),
-  (:'B', 'client-b@test.local', 'x'),
-  (:'P', 'prestataire-p@test.local', 'x');
+  ('11111111-1111-1111-1111-111111111111', 'client-a@test.local', 'x'),
+  ('22222222-2222-2222-2222-222222222222', 'client-b@test.local', 'x'),
+  ('33333333-3333-3333-3333-333333333333', 'prestataire-p@test.local', 'x');
 
 insert into public.profiles (id, role, phone) values
-  (:'A', 'client', '+22990000001'),
-  (:'B', 'client', '+22990000002'),
-  (:'P', 'provider', '+22990000003');
+  ('11111111-1111-1111-1111-111111111111', 'client', '+22990000001'),
+  ('22222222-2222-2222-2222-222222222222', 'client', '+22990000002'),
+  ('33333333-3333-3333-3333-333333333333', 'provider', '+22990000003');
 
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude)
-values (:'P', 'Garage Test', 'mecanicien', 'mecanicien', 6.37, 2.42);
+values ('33333333-3333-3333-3333-333333333333', 'Garage Test', 'mecanicien', 'mecanicien', 6.37, 2.42);
 
-insert into public.wallets (provider_id, balance_fcfa) values (:'P', 5000);
+insert into public.wallets (provider_id, balance_fcfa) values ('33333333-3333-3333-3333-333333333333', 5000);
 insert into public.wallet_transactions (provider_id, kind, amount_fcfa,
                                         balance_after)
-values (:'P', 'topup', 5000, 5000);
+values ('33333333-3333-3333-3333-333333333333', 'topup', 5000, 5000);
 
 insert into public.missions (client_id, provider_id, vehicle_type, problem,
                              client_lat, client_lng)
-values (:'A', :'P', 'moto', 'Panne moteur test', 6.37, 2.42);
+values ('11111111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333', 'moto', 'Panne moteur test', 6.37, 2.42);
 
 -- Non-régression F-30 : le déclencheur a tamponné zone/devise (BJ | XOF).
 do $$ begin
@@ -68,7 +64,7 @@ end $$;
 
 insert into public.rides (client_id, provider_id, service_kind, pickup,
                           dropoff, distance_m, fare_fcfa)
-values (:'A', null, 'zemidjan',
+values ('11111111-1111-1111-1111-111111111111', null, 'zemidjan',
         ST_SetSRID(ST_MakePoint(2.42, 6.37), 4326),
         ST_SetSRID(ST_MakePoint(2.43, 6.38), 4326),
         3000, 750);
@@ -84,7 +80,7 @@ insert into public.star_points_ledger (client_id, mission_id, delta, reason)
 select client_id, id, 5, 'test' from public.missions;
 
 insert into public.notifications (recipient_id, type, title, body)
-values (:'A', 'mission_accepted', 'Test A', 'Notification du compte A');
+values ('11111111-1111-1111-1111-111111111111', 'mission_accepted', 'Test A', 'Notification du compte A');
 
 insert into public.emergency_numbers (country_code, country_name, police,
                                       fire, ambulance)
@@ -137,8 +133,7 @@ do $$ begin
   end if;
 end $$;
 
-\echo 'OK — le compte A voit uniquement ses données'
-
+select 'OK — le compte A voit uniquement ses données' as controle;
 -- ── Compte B : il ne voit RIEN de A ─────────────────────────────────────────
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
 set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
@@ -192,8 +187,7 @@ do $$ begin
   end if;
 end $$;
 
-\echo 'OK — le compte B ne voit aucune donnée du compte A'
-
+select 'OK — le compte B ne voit aucune donnée du compte A' as controle;
 -- ── B ne peut pas écrire directement (tout passe par des RPC, migration 050) ─
 do $$ begin
   begin
@@ -249,8 +243,7 @@ do $$ begin
   raise exception 'ECHEC : B a pu insérer une mission directement';
 end $$;
 
-\echo 'OK — aucune écriture directe possible (RPC uniquement)'
-
+select 'OK — aucune écriture directe possible (RPC uniquement)' as controle;
 -- ── Anonyme : aucune donnée utilisateur, numéros d''urgence publics ─────────
 set local role anon;
 
@@ -268,8 +261,7 @@ do $$ begin
   end if;
 end $$;
 
-\echo 'OK — anon n''a accès qu''aux numéros d''urgence'
-
+select 'OK — anon n''a accès qu''aux numéros d''urgence' as controle;
 -- ── 6. F-31 : fermeture anon (default-deny) ─────────────────────────────────
 -- À exécuter APRÈS le script F-31_fermeture_anon.sql. Avant F-31, ces tests
 -- échouent volontairement : les fonctions restent exécutables par anon.
@@ -297,8 +289,7 @@ do $$ begin
   perform public.providers_map_public();
 end $$;
 
-\echo 'OK — F-31 : anon ne peut exécuter que la liste blanche'
-
+select 'OK — F-31 : anon ne peut exécuter que la liste blanche' as controle;
 -- ── 7. Recharges wallet Moneroo (Option A) ────────────────────────────────────
 -- Kill switch moneroo_recharge_active DÉSACTIVÉ par défaut (règle 7) :
 -- l'initiation doit refuser CÔTÉ SERVEUR. Activation en fixture, puis :
@@ -491,8 +482,7 @@ do $$ begin
   raise exception 'ECHEC : authenticated peut exécuter echouer_recharge_moneroo';
 end $$;
 
-\echo 'OK — recharges Moneroo : kill switch, bornes, isolation, crédit idempotent, journalisation'
-
+select 'OK — recharges Moneroo : kill switch, bornes, isolation, crédit idempotent, journalisation' as controle;
 -- =============================================================================
 -- 8. ÉTAGÈRE ATELIER (migration 20261107000001) — r4 : tests positifs ET
 --    négatifs. Kill switch DÉSACTIVÉ par défaut (r7), écritures RPC only (r3),
@@ -504,12 +494,12 @@ set local role postgres;
 set local search_path = public, extensions;
 
 insert into auth.users (id, email, encrypted_password) values
-  (:'Q', 'prestataire-q@test.local', 'x');
+  ('44444444-4444-4444-4444-444444444444', 'prestataire-q@test.local', 'x');
 insert into public.profiles (id, role, phone) values
-  (:'Q', 'provider', '+22990000004');
+  ('44444444-4444-4444-4444-444444444444', 'provider', '+22990000004');
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude)
-values (:'Q', 'Garage Voisin', 'mecanicien', 'mecanicien', 6.38, 2.43);
+values ('44444444-4444-4444-4444-444444444444', 'Garage Voisin', 'mecanicien', 'mecanicien', 6.38, 2.43);
 
 -- 8b. Kill switch DÉSACTIVÉ (0 par défaut, r7) : tout RPC refuse.
 set local role authenticated;
@@ -574,13 +564,16 @@ set local "request.jwt.claims" = '{"sub": "44444444-4444-4444-4444-444444444444"
 select public.atelier_piece_personnalisee_creer(
   'Pièce secrète du voisin',
   (select id from public.atelier_categories where code = 'moteur'),
-  array['voiture'], 2, 9999) as piece_q
-\gset
+  array['voiture'], 2, 9999);
 
 set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
 do $$ begin
   begin
-    perform public.atelier_stock_ajuster(:'piece_q'::uuid, 9, 900);
+    perform public.atelier_stock_ajuster(
+           (select id from public.atelier_pieces
+             where nom = 'Pièce secrète du voisin'
+               and proprietaire_id = '44444444-4444-4444-4444-444444444444'),
+           9, 900);
   exception
     when others then
       if sqlerrm like '%non autorisée%' then return; end if;
@@ -679,8 +672,7 @@ do $$ declare n integer; begin
   end if;
 end $$;
 
-\echo 'OK — étagère atelier : kill switch, RPC only, isolation inter-pro, stock 0 = manquante, bornes, anon fermé, audit'
-
+select 'OK — étagère atelier : kill switch, RPC only, isolation inter-pro, stock 0 = manquante, bornes, anon fermé, audit' as controle;
 -- =============================================================================
 -- 9. CONSOMMATION LIÉE À LA MISSION (migration 20261107000002) — r4 : tests
 --    positifs ET négatifs. Le serveur déduit le stock pendant l'intervention,
@@ -693,7 +685,7 @@ set local search_path = public, extensions;
 
 insert into public.missions (client_id, provider_id, vehicle_type, problem,
                              client_lat, client_lng, status, travel_fee_paid)
-values (:'A', :'P', 'moto', 'Bougie HS et clignotant cassé', 6.37, 2.42,
+values ('11111111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333', 'moto', 'Bougie HS et clignotant cassé', 6.37, 2.42,
         'working', true);
 
 -- 9b. NÉGATIF : kill switch à 0 → la déclaration de pièce utilisée refuse.
@@ -726,7 +718,7 @@ select public.atelier_stock_ajuster(
 -- 9d. POSITIF : P déclare 2 ampoules utilisées sur SA mission en cours →
 --     le stock passe à 1 et la pièce est consignée au prix du moment.
 select public.atelier_mission_piece_ajouter(
-  (select id from public.missions where provider_id = :'P' limit 1),
+  (select id from public.missions where provider_id = '33333333-3333-3333-3333-333333333333' limit 1),
   (select id from public.atelier_pieces where code = 'ampoule_clignotant'),
   2);
 do $$ declare
@@ -810,7 +802,7 @@ end $$;
 -- 9i. POSITIF : correction — P rend 1 ampoule à son étagère (stock 2, ligne 1).
 set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
 select public.atelier_mission_piece_retirer(
-  (select id from public.missions where provider_id = :'P' limit 1),
+  (select id from public.missions where provider_id = '33333333-3333-3333-3333-333333333333' limit 1),
   (select id from public.atelier_pieces where code = 'ampoule_clignotant'),
   1);
 do $$ declare v_stock integer; v_q integer; begin
@@ -869,23 +861,19 @@ do $$ declare n integer; begin
   end if;
 end $$;
 
-\echo 'OK — consommation liée à la mission : stock déduit côté serveur, isolation, bornes, audit'
-
-
+select 'OK — consommation liée à la mission : stock déduit côté serveur, isolation, bornes, audit' as controle;
 -- =============================================================================
 -- 10. RÉFÉRENTIEL (migrations 20261108000001 à 20261108000004) — r4/r5/r6 :
 --     seeds présents et verbatim, idempotence, RLS (anon refusé, authenticated
 --     en lecture, écriture admin only), audit de chaque écriture admin.
 -- =============================================================================
 
-\set ADMIN '55555555-5555-5555-5555-555555555555'
-
 -- 10a. Fixture admin (transaction annulée à la fin).
 set local role postgres;
 insert into auth.users (id, email, encrypted_password) values
-  (:'ADMIN', 'admin-r1@test.local', 'x');
+  ('55555555-5555-5555-5555-555555555555', 'admin-r1@test.local', 'x');
 insert into public.profiles (id, role, phone) values
-  (:'ADMIN', 'admin', '+22990000005');
+  ('55555555-5555-5555-5555-555555555555', 'admin', '+22990000005');
 
 -- 10b. POSITIF : seeds présents — extraits verbatim de l'existant (r15).
 do $$ begin
@@ -1018,8 +1006,7 @@ do $$ begin
   end if;
 end $$;
 
-\echo 'OK — référentiel R1 : seeds verbatim, idempotents, RLS admin-only, audit complet'
-
+select 'OK — référentiel R1 : seeds verbatim, idempotents, RLS admin-only, audit complet' as controle;
 -- =============================================================================
 -- 11. PROFIL PRO — DOCUMENTS & COMPÉTENCES (migrations 20261108000005/06) —
 --     r4/r5/r6/r7 : flag DÉSACTIVÉ par défaut, isolation stricte (pro / autre
@@ -1027,17 +1014,15 @@ end $$;
 --     refusé, idempotence client_request_id, audit de chaque écriture.
 -- =============================================================================
 
-\set Q '44444444-4444-4444-4444-444444444444'
-
 -- 11a. Fixture : un deuxième prestataire Q (P = 3333 et client A existent).
 set local role postgres;
 insert into auth.users (id, email, encrypted_password) values
-  (:'Q', 'prestataire-q@test.local', 'x');
+  ('44444444-4444-4444-4444-444444444444', 'prestataire-q@test.local', 'x');
 insert into public.profiles (id, role, phone) values
-  (:'Q', 'provider', '+22990000004');
+  ('44444444-4444-4444-4444-444444444444', 'provider', '+22990000004');
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude)
-values (:'Q', 'Garage Voisin', 'mecanicien', 'mecanicien', 6.38, 2.43);
+values ('44444444-4444-4444-4444-444444444444', 'Garage Voisin', 'mecanicien', 'mecanicien', 6.38, 2.43);
 
 -- 11b. NÉGATIF : flag DÉSACTIVÉ par défaut (r7) → chaque RPC refuse.
 set local role authenticated;
@@ -1163,20 +1148,15 @@ end $$;
 -- 11e-4. POSITIF + idempotence : même client_request_id → même document.
 select public.pro_enregistrer_document('justif_test_r2',
   '33333333-3333-3333-3333-333333333333/1719000000_diplome.pdf',
-  'application/pdf', 500000, 'req-1') as doc_p
-\gset
+  'application/pdf', 500000, 'req-1');
 select public.pro_enregistrer_document('justif_test_r2',
   '33333333-3333-3333-3333-333333333333/1719000000_diplome.pdf',
-  'application/pdf', 500000, 'req-1') as doc_p2
-\gset
+  'application/pdf', 500000, 'req-1');
 do $$ begin
-  if :'doc_p'::uuid is null or :'doc_p'::uuid <> :'doc_p2'::uuid then
-    raise exception 'ECHEC : idempotence client_request_id non respectée';
-  end if;
   if (select count(*) from public.pro_document
       where provider_id = '33333333-3333-3333-3333-333333333333'
         and client_request_id = 'req-1') <> 1 then
-    raise exception 'ECHEC : doublon créé malgré client_request_id';
+    raise exception 'ECHEC : idempotence client_request_id non respectée (doublon ou absence)';
   end if;
 end $$;
 
@@ -1227,21 +1207,23 @@ end $$;
 -- 11g. ADMIN : validation + ouverture auditée (r6).
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "55555555-5555-5555-5555-555555555555"}';
-select public.admin_valider_document(:'doc_p'::uuid, 'valide', null, null);
-select public.admin_ouvrir_document(:'doc_p'::uuid) as chemin_ouvert \gset
-do $$ begin
-  if :'chemin_ouvert' is null
-     or :'chemin_ouvert' not like '33333333-3333-3333-3333-333333333333/%' then
+select public.admin_valider_document(
+  (select id from public.pro_document where provider_id = '33333333-3333-3333-3333-333333333333' and client_request_id = 'req-1')::uuid, 'valide', null, null);
+do $$ declare v_chemin text; begin
+  select public.admin_ouvrir_document(
+           (select id from public.pro_document where provider_id = '33333333-3333-3333-3333-333333333333' and client_request_id = 'req-1')::uuid) into v_chemin;
+  if v_chemin is null
+     or v_chemin not like '33333333-3333-3333-3333-333333333333/%' then
     raise exception 'ECHEC : admin_ouvrir_document n''a pas renvoyé le chemin court';
   end if;
   if not exists (select 1 from public.admin_audit_log
                  where action = 'admin_valider_document'
-                   and cible = :'doc_p'::text) then
+                   and cible = (select id from public.pro_document where provider_id = '33333333-3333-3333-3333-333333333333' and client_request_id = 'req-1')::text) then
     raise exception 'ECHEC : validation de document non auditée';
   end if;
   if not exists (select 1 from public.admin_audit_log
                  where action = 'admin_ouvrir_document'
-                   and cible = :'doc_p'::text) then
+                   and cible = (select id from public.pro_document where provider_id = '33333333-3333-3333-3333-333333333333' and client_request_id = 'req-1')::text) then
     raise exception 'ECHEC : ouverture de document non auditée';
   end if;
 end $$;
@@ -1301,23 +1283,23 @@ update public.sos_pannes set niveau_securite_requis = 1
 --      décide) — audit de chaque geste.
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
-select public.pro_demander_test_pratique('mecanicien') as test_demande \gset
+select public.pro_demander_test_pratique('mecanicien');
 select public.pro_proposer_referentiel('competence',
   'Réparation de boîte de vitesses automatiques',
-  'Proposition de test (transaction annulée)') as prop_id \gset
+  'Proposition de test (transaction annulée)');
 set local "request.jwt.claims" = '{"sub": "55555555-5555-5555-5555-555555555555"}';
 select public.admin_enregistrer_test_pratique(
   '33333333-3333-3333-3333-333333333333', 'mecanicien',
-  '{"stations": 3}'::jsonb, 78, 1800) as test_passe \gset
-select public.admin_traiter_proposition(:'prop_id'::uuid, false,
+  '{"stations": 3}'::jsonb, 78, 1800);
+select public.admin_traiter_proposition((select id from public.proposition_referentiel where libelle = 'Réparation de boîte de vitesses automatiques')::uuid, false,
   'Hors périmètre pour cette livraison');
 do $$ begin
   if (select statut from public.pro_test_pratique
-      where id = :'test_passe'::uuid) is distinct from 'passe' then
+      where id = (select id from public.pro_test_pratique where provider_id = '33333333-3333-3333-3333-333333333333' and metier_code = 'mecanicien' and note = 78 order by id desc limit 1)::uuid) is distinct from 'passe' then
     raise exception 'ECHEC : test pratique non enregistré';
   end if;
   if (select statut from public.proposition_referentiel
-      where id = :'prop_id'::uuid) is distinct from 'refusee' then
+      where id = (select id from public.proposition_referentiel where libelle = 'Réparation de boîte de vitesses automatiques')::uuid) is distinct from 'refusee' then
     raise exception 'ECHEC : proposition non traitée';
   end if;
   if not exists (select 1 from public.admin_audit_log
@@ -1344,11 +1326,8 @@ do $$ begin
   raise exception 'ECHEC : un non-admin a validé une compétence';
 end $$;
 
-\echo 'OK — profil pro : flag serveur, isolation P/Q/client/anon, chemin hors dossier refusé, types interdits refusés, idempotence, audit complet'
-
+select 'OK — profil pro : flag serveur, isolation P/Q/client/anon, chemin hors dossier refusé, types interdits refusés, idempotence, audit complet' as controle;
 rollback;
 
 
-\echo 'RLS : TOUS LES TESTS PASSENT (isolation A/B, écritures serveur only, anon)'
-
-
+select 'RLS : TOUS LES TESTS PASSENT (isolation A/B, écritures serveur only, anon)' as controle;
