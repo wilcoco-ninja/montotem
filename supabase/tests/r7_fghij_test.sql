@@ -180,7 +180,7 @@ end $$;
 -- P ne pourra plus être faite par A dans ce test (c'est voulu).
 do $$ begin
   perform public.admin_valider_competence(
-    '22222222-2222-2222-2222-222222222222'::uuid, 'PNEU_MOTO', 2);
+    '22222222-2222-2222-2222-222222222222'::uuid,  'PNEU_MOTO', 2::smallint);
 end $$;
 
 -- Prise et libération de bail (l'audit de bail ne porte pas le provider_id).
@@ -255,7 +255,7 @@ end $$;
 do $$ begin
   begin
     perform public.admin_valider_competence(
-      '33333333-3333-3333-3333-333333333333'::uuid, 'MECANIQUE_MOTO', 3);
+      '33333333-3333-3333-3333-333333333333'::uuid,  'MECANIQUE_MOTO', 3::smallint);
   exception when others then
     if sqlerrm <> 'Réservé aux administrateurs' then
       raise exception 'ECHEC : refus aal1 attendu sur admin_valider_competence, obtenu %', sqlerrm;
@@ -498,7 +498,7 @@ end $$;
 --     conflit (aucune trace de A2 sur P) → validée. Crée le conflit A2 ↔ P.
 do $$ begin
   perform public.admin_valider_competence(
-    '22222222-2222-2222-2222-222222222222'::uuid, 'PNEU_MOTO', 1);
+    '22222222-2222-2222-2222-222222222222'::uuid,  'PNEU_MOTO', 1::smallint);
 end $$;
 
 -- 4.4 Compétence NIVEAU 3 par A2, défi VIEUX → refus de ré-auth AVANT tout
@@ -506,7 +506,7 @@ end $$;
 do $$ begin
   begin
     perform public.admin_valider_competence(
-      '33333333-3333-3333-3333-333333333333'::uuid, 'MECANIQUE_MOTO', 3);
+      '33333333-3333-3333-3333-333333333333'::uuid,  'MECANIQUE_MOTO', 3::smallint);
   exception when others then
     if sqlerrm not like 'Nouvelle vérification de sécurité requise%' then
       raise exception 'ECHEC : ré-auth attendue pour une validation de niveau 3, obtenu %', sqlerrm;
@@ -538,7 +538,7 @@ select set_config('request.jwt.claim.sub',
 do $$ begin
   begin
     perform public.admin_valider_competence(
-      '33333333-3333-3333-3333-333333333333'::uuid, 'MECANIQUE_MOTO', 3);
+      '33333333-3333-3333-3333-333333333333'::uuid,  'MECANIQUE_MOTO', 3::smallint);
   exception when others then
     if sqlerrm not like 'DOUBLE_VALIDATION_ATTENTE%' then
       raise exception 'ECHEC : double validation attendue pour le niveau 3 (défi frais), obtenu %', sqlerrm;
@@ -556,7 +556,7 @@ select set_config('request.jwt.claims',
                          (extract(epoch from now())::bigint - 60)::text), true);
 do $$ begin
   perform public.admin_valider_competence(
-    '33333333-3333-3333-3333-333333333333'::uuid, 'MECANIQUE_MOTO', 3);
+    '33333333-3333-3333-3333-333333333333'::uuid,  'MECANIQUE_MOTO', 3::smallint);
 end $$;
 
 do $$ begin
