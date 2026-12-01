@@ -26,4 +26,9 @@ abstract final class ProviderRoutes {
   /// Mon stock de pièces : étagère PRIVÉE (phase R6 E — flag
   /// `pro.profil_etendu.enabled`, jamais visible des clients).
   static const String stock = '/provider/stock';
+
+  /// Mon dossier d'inscription : états, confirmation du contact, soumission
+  /// (phase R7 A+B — flag `pro.onboarding_v2.enabled`, machine à états
+  /// SERVEUR).
+  static const String dossier = '/provider/dossier';
 }
