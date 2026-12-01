@@ -232,5 +232,27 @@ void main() {
         expect(rouges, isNot(contains(s.tertiary)), reason: 'tertiary $space');
       }
     });
+
+    test('variantes TEXTE AAA de la latérite et de l’orange signal', () {
+      expect(AppColors.lateriteText, const Color(0xFF8C2F13));
+      expect(
+        ratio(AppColors.lateriteText, Colors.white),
+        greaterThanOrEqualTo(7),
+      );
+      expect(AppColors.orangeText, const Color(0xFF8A4500));
+      expect(
+        ratio(AppColors.orangeText, Colors.white),
+        greaterThanOrEqualTo(7),
+      );
+    });
+
+    test('sources uniques : SpaceColors pointe vers Totem / AppColors', () {
+      // Consolidation additive : mêmes valeurs hex, sources de marque.
+      expect(SpaceColors.clientSecondary, Totem.palmeFonce);
+      expect(SpaceColors.clientSecondary, const Color(0xFF1B7A54));
+      expect(SpaceColors.driverAccent, AppColors.brandYellow);
+      expect(SpaceColors.proAccent, Totem.signalOrange);
+      expect(SpaceColors.proAccent, const Color(0xFFFF8A1F));
+    });
   });
 }

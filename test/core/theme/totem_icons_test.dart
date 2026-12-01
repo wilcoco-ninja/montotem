@@ -35,4 +35,12 @@ void main() {
     // L'ancien glyphe kloboto reste présent (alias historique, non cassé).
     expect(TotemGlyph.values, contains(TotemGlyph.kloboto));
   });
+
+  test('alias klobotoPassager / klobotoFret présents (spécification)', () {
+    expect(TotemGlyph.values, contains(TotemGlyph.klobotoPassager));
+    expect(TotemGlyph.values, contains(TotemGlyph.klobotoFret));
+    expect(TotemGlyph.klobotoPassager, isNot(TotemGlyph.klobotoFret));
+    // TotemGlyph.zemidjan conservé à l'identique.
+    expect(TotemGlyph.values.first, TotemGlyph.zemidjan);
+  });
 }

@@ -57,6 +57,14 @@ class AppColors {
   // ── Fonctionnelles : TEXTE (AAA) ─────────────────────────────────────────
   static const Color successText = Color(0xFF1B5E20); // 7,3:1 sur bgLight
   static const Color amberText = Color(0xFF6B4400); // 7,9:1 sur bgLight
+
+  /// Variante TEXTE AAA (8,3:1 sur blanc) de Totem.laterite — la latérite
+  /// elle-même reste décor uniquement (4,0:1).
+  static const Color lateriteText = Color(0xFF8C2F13);
+
+  /// Variante TEXTE AAA (7,2:1 sur blanc) de l'orange signal de l'atelier
+  /// (Totem.signalOrange, 2,2:1 en aplat clair).
+  static const Color orangeText = Color(0xFF8A4500);
   static const Color emergencyTextDark = Color(0xFFFF9C94); // 8,6:1 sur bgDark
   static const Color successTextDark = Color(0xFF8FD99A); // 10,3:1 sur bgDark
   static const Color amberTextDark = Color(0xFFFFD36B); // 12,2:1 sur bgDark
