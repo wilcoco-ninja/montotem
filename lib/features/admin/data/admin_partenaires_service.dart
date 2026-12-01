@@ -453,6 +453,22 @@ class AdminPartenairesService {
             1;
       });
 
+  /// R7-F : kill switch MFA du poste admin (app_config 'admin.mfa.exige').
+  /// À 0 : aucun blocage côté client (comportement actuel) — la vraie porte
+  /// reste côté serveur. À 1 : l'écran des pièces exige une session aal2.
+  Future<bool> mfaExige() => _run(() async {
+        final rows = await _sb
+            .from('app_config')
+            .select('value_int')
+            .eq('key', 'admin.mfa.exige')
+            .limit(1);
+        return ((rows as List)
+                    .whereType<Map<String, dynamic>>()
+                    .firstOrNull?['value_int'] as num?)
+                ?.toInt() ==
+            1;
+      });
+
   // ---------------------------------------------------------------------------
   // 2. Ouverture d'une pièce — CHAQUE ouverture est auditée côté serveur
   //    (admin_ouvrir_document), l'URL signée vit 5 à 15 minutes maximum.

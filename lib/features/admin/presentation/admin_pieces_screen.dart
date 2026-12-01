@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -6,6 +7,7 @@ import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/admin/data/admin_partenaires_service.dart';
+import 'package:montotem/features/admin/data/admin_mfa_service.dart';
 
 /// Poste « Responsable Partenaires » — file des pièces à vérifier (R5).
 ///
@@ -18,10 +20,13 @@ import 'package:montotem/features/admin/data/admin_partenaires_service.dart';
 /// - JAMAIS de document affiché au-delà de cette console admin : l'image est
 ///   aperçue ici, les autres formats ouverts à l'extérieur par lien signé.
 class AdminPiecesScreen extends StatefulWidget {
-  const AdminPiecesScreen({super.key, this.service});
+  const AdminPiecesScreen({super.key, this.service, this.mfaService});
 
   /// Injection pour les tests — production : [AdminPartenairesService()].
   final AdminPartenairesService? service;
+
+  /// Injection pour les tests — production : [AdminMfaService()] (R7-F).
+  final AdminMfaService? mfaService;
 
   @override
   State<AdminPiecesScreen> createState() => _AdminPiecesScreenState();
@@ -49,6 +54,13 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
   String? _monUid;
   bool _antivirusActif = false;
 
+  // R7-F : porte MFA côté client — 0 = vérification en cours, 1 = OK,
+  // 2 = bloqué (kill switch à 1 et session sans aal2). Le contrôle FINAL
+  // reste côté serveur (admin_peut_partenaires) : ce blocage ne fait que
+  // refléter le refus serveur avant l'appel.
+  late final AdminMfaService _mfa = widget.mfaService ?? AdminMfaService();
+  int _mfaEtat = 0;
+
   static const List<(String, String)> _statuts = [
     ('a_verifier', 'À vérifier'),
     ('valide', 'Vérifiées'),
@@ -67,7 +79,29 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
     super.initState();
     _monUid = _service.currentUserId;
     _chargerAntivirus();
+    _verifierMfa();
     _charger();
+  }
+
+  /// Porte MFA (R7-F) : kill switch à 0 → jamais de blocage (comportement
+  /// actuel). Kill switch à 1 → l'écran exige une session aal2.
+  Future<void> _verifierMfa() async {
+    try {
+      final exige = await _service.mfaExige();
+      if (!exige) {
+        if (!mounted) return;
+        setState(() => _mfaEtat = 1);
+        return;
+      }
+      final ok = await _mfa.aal2Actif();
+      if (!mounted) return;
+      setState(() => _mfaEtat = ok ? 1 : 2);
+    } catch (_) {
+      // En cas d'échec technique, ne pas bloquer à tort côté client :
+      // le refus éventuel viendra du serveur (message FR affiché).
+      if (!mounted) return;
+      setState(() => _mfaEtat = 1);
+    }
   }
 
   /// Lit l'option antivirus dans app_config. En cas d'échec, l'option est
@@ -179,6 +213,7 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
         }
       }
     } on AdminPartenairesException catch (e) {
+      _signalerReauthRequise(e.message);
       _message(e.message, erreur: true);
     }
   }
@@ -291,8 +326,61 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
     );
   }
 
+  /// Un refus serveur « nouvelle vérification de sécurité requise » (ré-auth
+  /// expirée, R7-F) bascule l'écran en mode bloqué jusqu'à re-vérification.
+  void _signalerReauthRequise(String message) {
+    if (message.contains('vérification de sécurité requise')) {
+      setState(() => _mfaEtat = 2);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_mfaEtat == 0) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Pièces à vérifier')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_mfaEtat == 2) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Pièces à vérifier')),
+        body: ContentWidth(
+          maxWidth: 520,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SoftCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.verified_user_outlined, size: 40),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Vérification de sécurité requise',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Ce poste exige une seconde étape d\'authentification '
+                    '(TOTP). Sans elle, l\'ouverture des pièces est refusée '
+                    'côté serveur.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  AppButton(
+                    label: 'Sécuriser mon compte',
+                    icon: Icons.security_rounded,
+                    onPressed: () => context.go('/admin/mfa'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: const Text('Pièces à vérifier')),
       body: ContentWidth(
