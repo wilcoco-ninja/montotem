@@ -491,6 +491,195 @@ end $$;
 
 \echo 'OK — recharges Moneroo : kill switch, bornes, isolation, crédit idempotent, journalisation'
 
+-- =============================================================================
+-- 8. ÉTAGÈRE ATELIER (migration 20261107000001) — r4 : tests positifs ET
+--    négatifs. Kill switch DÉSACTIVÉ par défaut (r7), écritures RPC only (r3),
+--    audit (r6), stock non négatif, pièce standard insupprimable.
+-- =============================================================================
+
+-- 8a. Fixtures : un second prestataire Q pour l'isolation inter-pro.
+set local role postgres;
+set local search_path = public, extensions;
+
+insert into auth.users (id, email, encrypted_password) values
+  (:'Q', 'prestataire-q@test.local', 'x');
+insert into public.profiles (id, role, phone) values
+  (:'Q', 'provider', '+22990000004');
+insert into public.providers (id, business_name, metier, provider_kind,
+                              latitude, longitude)
+values (:'Q', 'Garage Voisin', 'mecanicien', 'mecanicien', 6.38, 2.43);
+
+-- 8b. Kill switch DÉSACTIVÉ (0 par défaut, r7) : tout RPC refuse.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$ begin
+  begin
+    perform public.atelier_stock_ajuster(
+      (select id from public.atelier_pieces where code = 'bougie'), 5, 1500);
+  exception
+    when others then
+      if sqlerrm like '%désactivée%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : atelier_stock_ajuster exécuté alors que le kill switch est à 0';
+end $$;
+
+-- 8c. Activation locale (dans la transaction de test uniquement).
+set local role postgres;
+update public.app_config set value_int = 1 where key = 'atelier_etagere_active';
+
+-- 8d. POSITIF : le prestataire P note son stock (pièce standard du référentiel).
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+select public.atelier_stock_ajuster(
+  (select id from public.atelier_pieces where code = 'bougie'), 5, 1500);
+do $$ begin
+  if (select quantite from public.atelier_stock s
+       join public.atelier_pieces p on p.id = s.piece_id
+       where s.provider_id = '33333333-3333-3333-3333-333333333333'
+         and p.code = 'bougie') <> 5 then
+    raise exception 'ECHEC : le stock noté (bougie × 5) n''apparaît pas sur l''étagère';
+  end if;
+end $$;
+
+-- 8e. NÉGATIF : écriture directe sur atelier_stock interdite (RPC only, r3/r4).
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$ begin
+  begin
+    insert into public.atelier_stock (provider_id, piece_id, quantite, prix_fcfa)
+    values ('33333333-3333-3333-3333-333333333333',
+            (select id from public.atelier_pieces where code = 'pneu'), 1, 100);
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : authenticated insère directement dans atelier_stock';
+end $$;
+
+-- 8f. POSITIF : pièce personnalisée (catalogue hybride) créée + stockée.
+do $$ declare v_id uuid; begin
+  v_id := public.atelier_piece_personnalisee_creer(
+    'Durite carburant spéciale',
+    (select id from public.atelier_categories where code = 'moteur'),
+    array['moto','tricycle'], 3, 2500);
+  if v_id is null then raise exception 'ECHEC : création pièce personnalisée sans id'; end if;
+  if (select proprietaire_id from public.atelier_pieces where id = v_id)
+       <> '33333333-3333-3333-3333-333333333333' then
+    raise exception 'ECHEC : pièce personnalisée sans propriétaire';
+  end if;
+end $$;
+
+-- 8g. NÉGATIF : P ne peut pas gérer une pièce personnalisée de Q (isolation).
+set local "request.jwt.claims" = '{"sub": "44444444-4444-4444-4444-444444444444"}';
+select public.atelier_piece_personnalisee_creer(
+  'Pièce secrète du voisin',
+  (select id from public.atelier_categories where code = 'moteur'),
+  array['voiture'], 2, 9999) as piece_q
+\gset
+
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$ begin
+  begin
+    perform public.atelier_stock_ajuster(:'piece_q'::uuid, 9, 900);
+  exception
+    when others then
+      if sqlerrm like '%non autorisée%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : P a modifié une pièce personnalisée de Q';
+end $$;
+
+-- 8h. POSITIF : consommation → la quantité de l'étagère diminue, et à zéro
+--     la pièce est automatiquement marquée manquante (étagère vide).
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+select public.atelier_stock_consommer(
+  (select id from public.atelier_pieces where code = 'bougie'), 5);
+do $$ begin
+  if not exists (
+    select 1 from public.atelier_stock s
+      join public.atelier_pieces p on p.id = s.piece_id
+     where s.provider_id = '33333333-3333-3333-3333-333333333333'
+       and p.code = 'bougie' and s.quantite = 0 and s.manquante
+  ) then
+    raise exception 'ECHEC : l''étagère n''est pas vide / pièce non marquée manquante après consommation';
+  end if;
+end $$;
+
+-- 8i. NÉGATIF : supprimer une pièce STANDARD est interdit.
+do $$ begin
+  begin
+    perform public.atelier_piece_personnalisee_supprimer(
+      (select id from public.atelier_pieces where code = 'bougie'));
+  exception
+    when others then
+      if sqlerrm like '%inconnue%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : une pièce standard du référentiel a été supprimée';
+end $$;
+
+-- 8j. NÉGATIF : bornes d'entrée (quantité négative, prix négatif).
+do $$ begin
+  begin
+    perform public.atelier_stock_ajuster(
+      (select id from public.atelier_pieces where code = 'bougie'), -1, 1500);
+  exception when others then
+    if sqlerrm like '%Quantité invalide%' then return; end if;
+    raise;
+  end;
+  raise exception 'ECHEC : quantité négative acceptée';
+end $$;
+do $$ begin
+  begin
+    perform public.atelier_stock_ajuster(
+      (select id from public.atelier_pieces where code = 'bougie'), 1, -50);
+  exception when others then
+    if sqlerrm like '%Prix invalide%' then return; end if;
+    raise;
+  end;
+  raise exception 'ECHEC : prix négatif accepté';
+end $$;
+
+-- 8k. POSITIF : station essence — litres max par type + prix du litre.
+select public.station_carburant_definir('essence', 5000, 825);
+do $$ begin
+  if (select litres_max from public.station_carburants
+       where provider_id = '33333333-3333-3333-3333-333333333333'
+         and type_carburant = 'essence') <> 5000 then
+    raise exception 'ECHEC : capacité de la station essence non enregistrée';
+  end if;
+end $$;
+
+-- 8l. NÉGATIF : le rôle anon ne lit RIEN (étagère, pièces, stations)
+--     et n'exécute aucune RPC étagère.
+set local role anon;
+do $$ declare n integer; begin
+  select count(*) into n from public.atelier_stock;
+  if n <> 0 then
+    raise exception 'ECHEC : anon lit l''étagère de prestataires (% lignes)', n;
+  end if;
+end $$;
+do $$ begin
+  begin
+    perform public.atelier_stock_ajuster(
+      (select id from public.atelier_pieces where code = 'bougie'), 1, 100);
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : anon exécute atelier_stock_ajuster';
+end $$;
+
+-- 8m. Audit (règle 6) : chaque action RPC a laissé une trace.
+set local role postgres;
+do $$ declare n integer; begin
+  select count(*) into n from public.admin_audit_log
+   where action in ('atelier_stock_ajuster', 'atelier_stock_consommer',
+                    'atelier_piece_personnalisee_creer', 'station_carburant_definir');
+  if n < 4 then
+    raise exception 'ECHEC : audit étagère incomplet (% traces, attendu ≥ 4)', n;
+  end if;
+end $$;
+
+\echo 'OK — étagère atelier : kill switch, RPC only, isolation inter-pro, stock 0 = manquante, bornes, anon fermé, audit'
+
 rollback;
+
 
 \echo 'RLS : TOUS LES TESTS PASSENT (isolation A/B, écritures serveur only, anon)'
