@@ -1,7 +1,8 @@
 -- ============================================================================
--- MonTotem — TESTS : lieux et outillage des prestataires (20261108000009).
+-- MonTotem — TESTS : lieux des prestataires (20261108000009 ; outillage
+-- supprimé par la correction R6 20261108000013).
 --
--- Exécution (après migrations 20261108000005/06/08/09/10/11/12) :
+-- Exécution (après migrations 20261108000005..12 puis 13/14 — R6) :
 --   supabase db query --remote --file supabase/tests/lieux_outillage_test.sql
 --
 -- Couverture :
@@ -11,27 +12,20 @@
 --   L.4  'mobile' sans rayon → refusé ; rayon > max (app_config) → refusé ;
 --   L.5  déclarations valides (fixe + mobile), re-déclaration annule la
 --        vérification, isolation : un autre pro ne lit pas les lieux (RLS) ;
---   L.6  outillage : outil inconnu refusé, quantité invalide refusée,
---        déclaration valide, re-déclaration annule l'état vérifié ;
 --   L.7  admin : valider lieu (refus sans motif refusé, statut 'declare'
 --        refusé — seuls verifie/refuse) + audit ;
---        admin_valider_outil + audit ; non-admin refusé ;
---   L.8  sos_pannes.outillage_requis existe, défaut '{}' (AFFICHAGE,
---        jamais de classement) ;
---   L.9  proposition type 'outil' : acceptée → outil_type créé + audit ;
---        doublon refusé ; fusion → 'fusionnee' + fusion_dans ;
 --   L.10 pro_modifier_lieu : modification de son propre lieu (statut
 --        repasse à 'declare', type immuable), lieu d'autrui refusé ;
 --   L.11 idempotence client_request_id : double appel → même résultat,
 --        une seule ligne, replay sans effet de bord ;
---   L.12 prestataire suspendu (profiles.is_suspended) : les 5 RPC
+--   L.12 prestataire suspendu (profiles.is_suspended) : les RPC de lieu
 --        prestataire refusées ('Compte suspendu') ; après levée de la
---        suspension, pro_retirer_outil et pro_supprimer_lieu fonctionnent ;
+--        suspension, pro_supprimer_lieu fonctionne ;
 --   L.13 pro_fiche_publique (anon) : métiers validés (niveau 1-2-3,
 --        déclaré/vérifié, refusés exclus), interventions réussies, lieu
 --        fixe (repère + position arrondie, JAMAIS l'adresse exacte),
---        mobile (rayon, JAMAIS de coordonnées), outils ; aucune donnée
---        interdite (adresse, téléphone, fichier, vérificateur) ; flag 0,
+--        mobile (rayon, JAMAIS de coordonnées), SANS clé « outils »
+--        (outillage supprimé en R6 correction) ; aucune donnée
 --        prestataire inconnu et suspendu fermés.
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
@@ -201,15 +195,6 @@ set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"
 set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
 -- L'admin valide le lieu fixe (rôle admin, jwt A).
-set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
-set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
-
-set local role postgres;
-insert into public.outil_type (code, libelle, metier_code, famille, actif)
-values ('cle_dynamometrique_tg', 'Clé dynamométrique (test TG)', 'soudeur_tg',
-        'outillage', true)
-on conflict (code) do nothing;
-
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
 set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
@@ -273,75 +258,6 @@ do $$ begin
   end if;
 end $$;
 
--- ── L.6 : outillage ─────────────────────────────────────────────────────────
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
-set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
-
-do $$ begin
-  begin
-    perform public.pro_declarer_outil('outil_fantome', 1, null);
-  exception when others then
-    if sqlerrm <> 'Outil inconnu ou désactivé (proposez-le via le référentiel)' then
-      raise exception 'ECHEC : outil inconnu attendu, obtenu %', sqlerrm;
-    end if;
-    return;
-  end;
-  raise exception 'ECHEC : outil inconnu accepté dans l''outillage';
-end $$;
-
-do $$ begin
-  begin
-    perform public.pro_declarer_outil('cle_dynamometrique_tg', 0, null);
-  exception when others then
-    if sqlerrm <> 'Quantité invalide (1 à 999)' then
-      raise exception 'ECHEC : quantité invalide attendue, obtenu %', sqlerrm;
-    end if;
-    return;
-  end;
-  raise exception 'ECHEC : quantité 0 acceptée';
-end $$;
-
-select public.pro_declarer_outil('cle_dynamometrique_tg', 2,
-  'Clé 1/2 pouce', 'req-outil-001');
-
-set local role postgres;
--- Claims admin pour l'audit (auth.uid() = A dans la ligne d'audit).
-set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
-set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
-select public.admin_valider_outil(
-  '22222222-2222-2222-2222-222222222222'::uuid, 'cle_dynamometrique_tg',
-  'verifie');
-
-do $$ begin
-  if not exists (select 1 from public.admin_audit_log
-                 where action = 'admin_valider_outil'
-                   and admin_id = '11111111-1111-1111-1111-111111111111'::uuid
-                   and cible = 'cle_dynamometrique_tg') then
-    raise exception 'ECHEC : validation d''outillage non auditée';
-  end if;
-end $$;
-
--- Re-déclaration → l'état vérifié est annulé.
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
-set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
-select public.pro_declarer_outil('cle_dynamometrique_tg', 3, null,
-  'req-outil-002');
-
-set local role postgres;
-do $$
-declare v_etat text; v_quantite int;
-begin
-  select etat, quantite into v_etat, v_quantite from public.pro_outillage
-   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-     and outil_code = 'cle_dynamometrique_tg';
-  if v_etat <> 'declare' or v_quantite <> 3 then
-    raise exception 'ECHEC : re-déclaration attendue (declare, 3), obtenu % | %',
-      v_etat, v_quantite;
-  end if;
-end $$;
-
 -- admin_valider_lieu : le statut 'declare' n'est PAS posable par un admin —
 -- seuls 'verifie' (visité ou confirmé par le personnel) et 'refuse' (motif
 -- obligatoire) aboutissent ; un lieu non traité reste 'declare' et n'est
@@ -374,139 +290,16 @@ set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
 do $$ begin
   begin
-    perform public.admin_valider_outil(
-      '22222222-2222-2222-2222-222222222222'::uuid, 'cle_dynamometrique_tg',
-      'verifie');
-  exception when others then
-    if sqlerrm <> 'Réservé aux administrateurs' then
-      raise exception 'ECHEC : refus admin attendu, obtenu %', sqlerrm;
+    perform public.admin_valider_lieu(
+      '22222222-2222-2222-2222-222222222222'::uuid,
+      (select id from public.pro_lieu
+        where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+          and type = 'fixe'),
+      'verifie', null);
     end if;
     return;
   end;
-  raise exception 'ECHEC : un non-admin a validé un outillage';
-end $$;
-
--- ── L.8 : sos_pannes.outillage_requis — AFFICHAGE uniquement ────────────────
-set local role postgres;
-do $$
-declare v_col text;
-begin
-  select 'ok' into v_col
-  from information_schema.columns
-  where table_schema = 'public' and table_name = 'sos_pannes'
-    and column_name = 'outillage_requis'
-    and data_type = 'ARRAY'
-    and coalesce(column_default, '') = '''{}''::text[]';
-  if v_col is null then
-    raise exception 'ECHEC : sos_pannes.outillage_requis (text[] défaut {}) absent';
-  end if;
-end $$;
-
--- ── L.9 : proposition type 'outil' ──────────────────────────────────────────
-set local role postgres;
-
--- Fixture : une proposition d'outil en attente + un doublon (même slug).
-insert into public.proposition_referentiel (id, type, libelle, description,
-                                            propose_par)
-values (:'PROP', 'outil', 'Manomètre de gonflage',
-        'Contrôle de la pression des pneus', :'P'::uuid),
-       (:'PROP2', 'outil', 'Manometre de gonflage',
-        'Doublon volontaire (même slug)', :'P'::uuid);
-
--- Acceptation par l'admin → outil_type créé, tracé + audit.
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
-set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
-
-do $$
-declare v_cree text;
-begin
-  v_cree := public.admin_accepter_proposition(
-    '55555555-5555-5555-5555-555555555555'::uuid);
-  if v_cree <> 'outil:manometre_de_gonflage' then
-    raise exception
-      'ECHEC : création attendue outil:manometre_de_gonflage, obtenu %', v_cree;
-  end if;
-end $$;
-
-set local role postgres;
-do $$
-declare v_source text; v_statut text;
-begin
-  select source into v_source from public.outil_type
-   where code = 'manometre_de_gonflage';
-  if v_source is distinct from
-       'proposition:55555555-5555-5555-5555-555555555555' then
-    raise exception 'ECHEC : outil créé sans traçabilité source (%)', v_source;
-  end if;
-  select statut into v_statut from public.proposition_referentiel
-   where id = '55555555-5555-5555-5555-555555555555'::uuid;
-  if v_statut <> 'acceptee' then
-    raise exception 'ECHEC : proposition outil attendue acceptee, obtenu %',
-      v_statut;
-  end if;
-  if not exists (select 1 from public.admin_audit_log
-                 where action = 'admin_accepter_proposition'
-                   and admin_id = '11111111-1111-1111-1111-111111111111'::uuid
-                   and cible = '55555555-5555-5555-5555-555555555555') then
-    raise exception 'ECHEC : acceptation d''outil non auditée';
-  end if;
-end $$;
-
--- Doublon de code refusé (même slug) : la proposition reste en_attente.
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
-set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
-
-do $$ begin
-  begin
-    perform public.admin_accepter_proposition(
-      '66666666-6666-6666-6666-666666666666'::uuid);
-  exception when others then
-    if sqlerrm not like 'Un outil avec ce code existe déjà%' then
-      raise exception 'ECHEC : doublon d''outil attendu, obtenu %', sqlerrm;
-    end if;
-    return;
-  end;
-  raise exception 'ECHEC : un doublon d''outil a été créé';
-end $$;
-
--- Fusion → 'fusionnee' + fusion_dans, aucun doublon créé, audit.
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
-set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
-
-do $$
-declare v_cible text;
-begin
-  -- La casse de la cible est normalisée côté serveur.
-  v_cible := public.admin_fusionner_proposition(
-    '66666666-6666-6666-6666-666666666666'::uuid, 'Manomètre_de_Gonflage');
-  if v_cible <> 'outil:manometre_de_gonflage' then
-    raise exception
-      'ECHEC : fusion attendue outil:manometre_de_gonflage, obtenu %', v_cible;
-  end if;
-end $$;
-
-set local role postgres;
-do $$
-declare v_statut text; v_fusion text;
-begin
-  select statut, fusion_dans into v_statut, v_fusion
-    from public.proposition_referentiel
-   where id = '66666666-6666-6666-6666-666666666666'::uuid;
-  if v_statut <> 'fusionnee'
-     or v_fusion <> 'outil:manometre_de_gonflage' then
-    raise exception
-      'ECHEC : fusion attendue (fusionnee | outil:manometre_de_gonflage), obtenu % | %',
-      v_statut, v_fusion;
-  end if;
-  if not exists (select 1 from public.admin_audit_log
-                 where action = 'admin_fusionner_proposition'
-                   and admin_id = '11111111-1111-1111-1111-111111111111'::uuid
-                   and cible = '66666666-6666-6666-6666-666666666666') then
-    raise exception 'ECHEC : fusion d''outil non auditée';
-  end if;
+  raise exception 'ECHEC : un non-admin a validé un lieu';
 end $$;
 
 -- ── L.10 : pro_modifier_lieu — modification de son PROPRE lieu ──────────────
@@ -623,33 +416,7 @@ begin
   end if;
 end $$;
 
--- Idempotence outillage : même client_request_id, quantités différentes →
--- la seconde requête est ignorée.
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
-set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
-
-select public.pro_declarer_outil('cle_dynamometrique_tg', 7, null,
-  'req-outil-idem-001');
-select public.pro_declarer_outil('cle_dynamometrique_tg', 9, null,
-  'req-outil-idem-001');
-
-set local role postgres;
-do $$
-declare v_lignes int; v_quantite int;
-begin
-  select count(*), min(quantite) into v_lignes, v_quantite
-    from public.pro_outillage
-   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-     and client_request_id = 'req-outil-idem-001';
-  if v_lignes <> 1 or v_quantite <> 7 then
-    raise exception
-      'ECHEC : idempotence outillage attendue (1 ligne, quantité 7), obtenu % | %',
-      v_lignes, v_quantite;
-  end if;
-end $$;
-
--- ── L.12 : prestataire suspendu — les 5 RPC prestataire refusées ────────────
+-- ── L.12 : prestataire suspendu — les RPC de lieu refusées ────────────
 set local role postgres;
 update public.profiles set is_suspended = true where id = :'P';
 
@@ -702,34 +469,7 @@ do $$ begin
   raise exception 'ECHEC : pro_supprimer_lieu accepté pour un suspendu';
 end $$;
 
-do $$ begin
-  begin
-    perform public.pro_declarer_outil('cle_dynamometrique_tg', 1, null,
-      'req-suspendu-2');
-  exception when others then
-    if sqlerrm <> 'Compte suspendu' then
-      raise exception 'ECHEC : suspension attendue sur pro_declarer_outil, obtenu %',
-        sqlerrm;
-    end if;
-    return;
-  end;
-  raise exception 'ECHEC : pro_declarer_outil accepté pour un suspendu';
-end $$;
-
-do $$ begin
-  begin
-    perform public.pro_retirer_outil('cle_dynamometrique_tg');
-  exception when others then
-    if sqlerrm <> 'Compte suspendu' then
-      raise exception 'ECHEC : suspension attendue sur pro_retirer_outil, obtenu %',
-        sqlerrm;
-    end if;
-    return;
-  end;
-  raise exception 'ECHEC : pro_retirer_outil accepté pour un suspendu';
-end $$;
-
--- Levée de suspension (fixture) : les RPC de retrait fonctionnent alors.
+-- Levée de suspension (fixture) : la suppression de lieu fonctionne alors.
 set local role postgres;
 update public.profiles set is_suspended = false where id = :'P';
 
@@ -737,7 +477,6 @@ set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
 set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
-select public.pro_retirer_outil('cle_dynamometrique_tg');
 select public.pro_supprimer_lieu(
   (select id from public.pro_lieu
     where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
@@ -746,20 +485,10 @@ select public.pro_supprimer_lieu(
 set local role postgres;
 do $$
 begin
-  if exists (select 1 from public.pro_outillage
-             where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
-               and outil_code = 'cle_dynamometrique_tg') then
-    raise exception 'ECHEC : outil non retiré';
-  end if;
   if exists (select 1 from public.pro_lieu
              where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
                and type = 'mobile') then
     raise exception 'ECHEC : lieu mobile non supprimé';
-  end if;
-  if not exists (select 1 from public.admin_audit_log
-                 where action = 'pro_retirer_outil'
-                   and admin_id = '22222222-2222-2222-2222-222222222222'::uuid) then
-    raise exception 'ECHEC : retrait d''outil non audité';
   end if;
   if not exists (select 1 from public.admin_audit_log
                  where action = 'pro_supprimer_lieu'
@@ -769,7 +498,7 @@ begin
 end $$;
 
 -- ── L.13 : pro_fiche_publique — lecture publique dérivée (anon) ─────────────
--- Fixtures : le pro re-déclare un lieu mobile et un outil (retirés en L.12),
+-- Fixtures : le pro re-déclare un lieu mobile (retiré en L.12),
 -- puis référentiel métiers/compétences (rôle propriétaire).
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
@@ -777,8 +506,6 @@ set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
 select public.pro_declarer_lieu('mobile', 'Déplacement à domicile',
   null, null, null, null, 12, null, 'req-fiche-mobile');
-select public.pro_declarer_outil('cle_dynamometrique_tg', 4, null,
-  'req-fiche-outil');
 
 set local role postgres;
 insert into public.metier (code, libelle, actif)
@@ -884,12 +611,9 @@ begin
       v_mobile->>'rayon_deplacement_km';
   end if;
 
-  -- Outillage : liste des outils avec état déclaré/vérifié.
-  if (select count(*) from jsonb_array_elements(v_fiche->'outils') o
-       where o->>'code' = 'cle_dynamometrique_tg'
-         and not (o->>'verifie')::boolean
-         and (o->>'quantite')::int = 4) <> 1 then
-    raise exception 'ECHEC : outil déclaré (quantité 4) attendu sur la fiche';
+  -- Aucune clé « outils » (outillage supprimé en R6 correction).
+  if v_fiche ? 'outils' then
+    raise exception 'ECHEC : la fiche publique expose encore des outils';
   end if;
 end $$;
 
@@ -961,4 +685,4 @@ update public.profiles set is_suspended = false where id = :'P';
 
 rollback;
 
-\echo 'OK — lieux/outillage : flag 0 par défaut, fixe (adresse/repère + coordonnées), mobile (rayon borné app_config), coordonnées hors Bénin refusées, RLS propriétaire, re-déclaration annule la vérification, outillage contrôlé (pro_declarer_outil/pro_retirer_outil), admin validé + audité, outillage_requis en affichage, proposition outil acceptée/fusionnée, modification de lieu (propre, type immuable), idempotence client_request_id, prestataire suspendu refusé sur les 5 RPC, fiche publique (pro_fiche_publique, anon : métiers validés/niveau/déclaré-vérifié, interventions réussies, lieu fixe repère + position arrondie sans adresse exacte, mobile rayon sans coordonnées, outils, prestataire inconnu/suspendu/flag 0 fermés)'
+\echo 'OK — lieux : flag 0 par défaut, fixe (adresse/repère + coordonnées), mobile (rayon borné app_config), coordonnées hors Bénin refusées, RLS propriétaire, re-déclaration annule la vérification, admin validé + audité (verifie/refuse uniquement), modification de lieu (propre, type immuable), idempotence client_request_id, prestataire suspendu refusé, fiche publique (anon : métiers validés/niveau/déclaré-vérifié, interventions réussies, lieu fixe repère + position arrondie sans adresse exacte, mobile rayon sans coordonnées, SANS clé « outils », inconnu/suspendu/flag 0 fermés)'
