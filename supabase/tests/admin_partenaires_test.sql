@@ -17,13 +17,6 @@
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
-\set A '11111111-1111-1111-1111-111111111111'
-\set P '22222222-2222-2222-2222-222222222222'
-\set Q '33333333-3333-3333-3333-333333333333'
-\set DOC '44444444-4444-4444-4444-444444444444'
-\set PROP '55555555-5555-5555-5555-555555555555'
-\set PROP2 '66666666-6666-6666-6666-666666666666'
-
 begin;
 
 -- ── Fixtures (sous le rôle propriétaire : contourne RLS et grants) ──────────
@@ -31,19 +24,19 @@ set local role postgres;
 set local search_path = public, extensions;
 
 insert into auth.users (id, email, encrypted_password) values
-  (:'A', 'admin-partenaires@test.local', 'x'),
-  (:'P', 'pro-soudeur@test.local', 'x'),
-  (:'Q', 'autre-pro@test.local', 'x');
+  ('11111111-1111-1111-1111-111111111111', 'admin-partenaires@test.local', 'x'),
+  ('22222222-2222-2222-2222-222222222222', 'pro-soudeur@test.local', 'x'),
+  ('33333333-3333-3333-3333-333333333333', 'autre-pro@test.local', 'x');
 
 insert into public.profiles (id, role, phone) values
-  (:'A', 'admin', '+22990000061'),
-  (:'P', 'provider', '+22990000062'),
-  (:'Q', 'provider', '+22990000063');
+  ('11111111-1111-1111-1111-111111111111', 'admin', '+22990000061'),
+  ('22222222-2222-2222-2222-222222222222', 'provider', '+22990000062'),
+  ('33333333-3333-3333-3333-333333333333', 'provider', '+22990000063');
 
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude, statut_validation,
                               disponible)
-values (:'P', 'Atelier Soudeur Test', 'mecanicien', 'mecanicien',
+values ('22222222-2222-2222-2222-222222222222', 'Atelier Soudeur Test', 'mecanicien', 'mecanicien',
         6.3703, 2.3912, 'approved', true);
 
 -- Entrées de référentiel dédiées au test (cibles existantes).
@@ -57,27 +50,27 @@ on conflict (code) do nothing;
 
 -- Le pro a déclaré un métier, une compétence, et soumis une pièce.
 insert into public.pro_metier (provider_id, metier_code, statut)
-values (:'P', 'soudeur_tg', 'declare');
+values ('22222222-2222-2222-2222-222222222222', 'soudeur_tg', 'declare');
 
 insert into public.pro_competence (provider_id, competence_code,
                                    niveau_declare, source)
-values (:'P', 'ELEC_AUTO', 2, 'attestation');
+values ('22222222-2222-2222-2222-222222222222', 'ELEC_AUTO', 2, 'attestation');
 
 insert into public.pro_document (id, provider_id, type_code, fichier_path,
                                  mime, taille, statut, client_request_id)
-values (:'DOC', :'P', 'cqm_tg',
+values ('44444444-4444-4444-4444-444444444444', '22222222-2222-2222-2222-222222222222', 'cqm_tg',
         '22222222-2222-2222-2222-222222222222/cqm_tg.pdf',
         'image/jpeg', 120000, 'soumis', 'req-tg-1');
 
 insert into public.proposition_referentiel (id, type, libelle, description,
                                             propose_par)
-values (:'PROP', 'metier', 'Soudeur aluminium',
-        'Réparation de carrosserie aluminium', :'P');
+values ('55555555-5555-5555-5555-555555555555', 'metier', 'Soudeur aluminium',
+        'Réparation de carrosserie aluminium', '22222222-2222-2222-2222-222222222222');
 
 insert into public.proposition_referentiel (id, type, libelle, description,
                                             propose_par)
-values (:'PROP2', 'metier', 'Soudeur TG',
-        'Doublon volontaire pour la fusion', :'P');
+values ('66666666-6666-6666-6666-666666666666', 'metier', 'Soudeur TG',
+        'Doublon volontaire pour la fusion', '22222222-2222-2222-2222-222222222222');
 
 -- ── R5.1 : un NON-ADMIN est refusé sur TOUT, et rien n'est audité ───────────
 set local role authenticated;
@@ -406,4 +399,4 @@ end $$;
 
 rollback;
 
-\echo 'OK — R5 : non-admin refusé sur tout le poste (sans audit), file + filtres sans fichier_path, document/niveau/métier validés et audités, proposition acceptée tracée dans le référentiel, doublon refusé, fusionnee avec fusion_dans'
+select 'OK — R5 : non-admin refusé sur tout le poste (sans audit), file + filtres sans fichier_path, document/niveau/métier validés et audités, proposition acceptée tracée dans le référentiel, doublon refusé, fusionnee avec fusion_dans' as controle;
