@@ -42,11 +42,6 @@
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
-\set A '11111111-1111-1111-1111-111111111111'
-\set P '22222222-2222-2222-2222-222222222222'
-\set Q '33333333-3333-3333-3333-333333333333'
-\set E '44444444-4444-4444-4444-444444444444'
-
 begin;
 
 -- ── Fixtures (sous le rôle propriétaire, SANS claims : auth.uid() = null,
@@ -56,25 +51,25 @@ set local search_path = public, extensions;
 
 insert into auth.users (id, email, encrypted_password, phone,
                         phone_confirmed_at, email_confirmed_at)
-values (:'A', 'admin-r7@test.local',  'x', '+22990000091', now(),  now()),
-       (:'P', 'pro-r7@test.local',    'x', '+22990000092', now(),  null),
-       (:'Q', 'pro-q-r7@test.local',  'x', '+22990000093', null,   null),
-       (:'E', 'pro-e-r7@test.local',  'x', '+22990000095', null,   null);
+values ('11111111-1111-1111-1111-111111111111', 'admin-r7@test.local',  'x', '+22990000091', now(),  now()),
+       ('22222222-2222-2222-2222-222222222222', 'pro-r7@test.local',    'x', '+22990000092', now(),  null),
+       ('33333333-3333-3333-3333-333333333333', 'pro-q-r7@test.local',  'x', '+22990000093', null,   null),
+       ('44444444-4444-4444-4444-444444444444', 'pro-e-r7@test.local',  'x', '+22990000095', null,   null);
 
 insert into public.profiles (id, role, phone) values
-  (:'A', 'admin',    '+22990000091'),
-  (:'P', 'provider', '+22990000092'),
-  (:'Q', 'provider', '+22990000093'),
-  (:'E', 'provider', '+22990000095');
+  ('11111111-1111-1111-1111-111111111111', 'admin',    '+22990000091'),
+  ('22222222-2222-2222-2222-222222222222', 'provider', '+22990000092'),
+  ('33333333-3333-3333-3333-333333333333', 'provider', '+22990000093'),
+  ('44444444-4444-4444-4444-444444444444', 'provider', '+22990000095');
 
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude, statut_validation,
                               disponible)
-values (:'P', 'Atelier R7 P', 'mecanicien', 'mecanicien',
+values ('22222222-2222-2222-2222-222222222222', 'Atelier R7 P', 'mecanicien', 'mecanicien',
         6.3703, 2.3912, 'pending', true),
-       (:'Q', 'Atelier R7 Q', 'mecanicien', 'mecanicien',
+       ('33333333-3333-3333-3333-333333333333', 'Atelier R7 Q', 'mecanicien', 'mecanicien',
         6.3600, 2.4200, 'pending', true),
-       (:'E', 'Atelier R7 E', 'mecanicien', 'mecanicien',
+       ('44444444-4444-4444-4444-444444444444', 'Atelier R7 E', 'mecanicien', 'mecanicien',
         6.3500, 2.4000, 'pending', true);
 
 -- ── T.1 : flags et clés R7 par défaut ───────────────────────────────────────

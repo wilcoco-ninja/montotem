@@ -17,9 +17,6 @@
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- =============================================================================
 
-\set V '55555555-5555-5555-5555-555555555555'
-\set D '66666666-6666-6666-6666-666666666666'
-
 begin;
 
 -- ── Fixtures (sous le rôle propriétaire : contourne RLS et grants) ───────────
@@ -53,35 +50,35 @@ do $$ begin
 end $$;
 
 insert into auth.users (id, email, encrypted_password) values
-  (:'V', 'sos-verifie@test.local', 'x'),
-  (:'D', 'sos-declare@test.local', 'x');
+  ('55555555-5555-5555-5555-555555555555', 'sos-verifie@test.local', 'x'),
+  ('66666666-6666-6666-6666-666666666666', 'sos-declare@test.local', 'x');
 
 insert into public.profiles (id, role, phone) values
-  (:'V', 'provider', '+22990000051'),
-  (:'D', 'provider', '+22990000052');
+  ('55555555-5555-5555-5555-555555555555', 'provider', '+22990000051'),
+  ('66666666-6666-6666-6666-666666666666', 'provider', '+22990000052');
 
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude, statut_validation,
                               disponible)
-values (:'V', 'Dépanneur vérifié', 'mecanicien', 'mecanicien', 6.3703, 2.3912,
+values ('55555555-5555-5555-5555-555555555555', 'Dépanneur vérifié', 'mecanicien', 'mecanicien', 6.3703, 2.3912,
         'approved', true),
-       (:'D', 'Dépanneur déclaré', 'mecanicien', 'mecanicien', 6.3710, 2.3920,
+       ('66666666-6666-6666-6666-666666666666', 'Dépanneur déclaré', 'mecanicien', 'mecanicien', 6.3710, 2.3920,
         'approved', true);
 
 update public.providers p set
   vehicle_categories = (select array[fx.vehicule_code] from fx),
   sos_services = coalesce((select fx.services from fx), '{}'::text[]),
   habilitations = coalesce((select fx.hab_requises from fx), '{}'::text[])
-where p.id in (:'V', :'D');
+where p.id in ('55555555-5555-5555-5555-555555555555', '66666666-6666-6666-6666-666666666666');
 
 -- V : compétence requise VALIDÉE au niveau requis, justifiée par un diplôme.
 -- D : la MÊME compétence seulement déclarée (jamais validée).
 insert into public.pro_competence (provider_id, competence_code,
                                    niveau_declare, niveau_valide, source)
-select :'V', fx.skills[1], fx.niveau, fx.niveau, 'diplome' from fx;
+select '55555555-5555-5555-5555-555555555555', fx.skills[1], fx.niveau, fx.niveau, 'diplome' from fx;
 insert into public.pro_competence (provider_id, competence_code,
                                    niveau_declare, source)
-select :'D', fx.skills[1], fx.niveau, 'attestation' from fx;
+select '66666666-6666-6666-6666-666666666666', fx.skills[1], fx.niveau, 'attestation' from fx;
 
 -- ── R4.1 : flag désactivé par défaut → tout est vide, mode shadow ────────────
 do $$ begin
@@ -246,4 +243,4 @@ end $$;
 
 rollback;
 
-\echo 'OK — R4 : flag désactivé par défaut, shadow = vérifiés seuls (classement v1), actif = vérifiés puis déclarés, filtre vérifiés seuls, badges sans pièce ni fichier, v1 inchangée, kill switch'
+select 'OK — R4 : flag désactivé par défaut, shadow = vérifiés seuls (classement v1), actif = vérifiés puis déclarés, filtre vérifiés seuls, badges sans pièce ni fichier, v1 inchangée, kill switch' as controle;

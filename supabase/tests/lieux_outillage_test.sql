@@ -30,12 +30,6 @@
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
-\set A '11111111-1111-1111-1111-111111111111'
-\set P '22222222-2222-2222-2222-222222222222'
-\set Q '33333333-3333-3333-3333-333333333333'
-\set PROP '55555555-5555-5555-5555-555555555555'
-\set PROP2 '66666666-6666-6666-6666-666666666666'
-
 begin;
 
 -- ── Fixtures (sous le rôle propriétaire : contourne RLS et grants) ──────────
@@ -43,19 +37,19 @@ set local role postgres;
 set local search_path = public, extensions;
 
 insert into auth.users (id, email, encrypted_password) values
-  (:'A', 'admin-lieux@test.local', 'x'),
-  (:'P', 'pro-lieux@test.local', 'x'),
-  (:'Q', 'autre-pro-lieux@test.local', 'x');
+  ('11111111-1111-1111-1111-111111111111', 'admin-lieux@test.local', 'x'),
+  ('22222222-2222-2222-2222-222222222222', 'pro-lieux@test.local', 'x'),
+  ('33333333-3333-3333-3333-333333333333', 'autre-pro-lieux@test.local', 'x');
 
 insert into public.profiles (id, role, phone) values
-  (:'A', 'admin', '+22990000071'),
-  (:'P', 'provider', '+22990000072'),
-  (:'Q', 'provider', '+22990000073');
+  ('11111111-1111-1111-1111-111111111111', 'admin', '+22990000071'),
+  ('22222222-2222-2222-2222-222222222222', 'provider', '+22990000072'),
+  ('33333333-3333-3333-3333-333333333333', 'provider', '+22990000073');
 
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude, statut_validation,
                               disponible)
-values (:'P', 'Atelier Lieux Test', 'mecanicien', 'mecanicien',
+values ('22222222-2222-2222-2222-222222222222', 'Atelier Lieux Test', 'mecanicien', 'mecanicien',
         6.3703, 2.3912, 'approved', true);
 
 insert into public.metier (code, libelle, actif)
@@ -418,7 +412,7 @@ end $$;
 
 -- ── L.12 : prestataire suspendu — les RPC de lieu refusées ────────────
 set local role postgres;
-update public.profiles set is_suspended = true where id = :'P';
+update public.profiles set is_suspended = true where id = '22222222-2222-2222-2222-222222222222';
 
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
@@ -471,7 +465,7 @@ end $$;
 
 -- Levée de suspension (fixture) : la suppression de lieu fonctionne alors.
 set local role postgres;
-update public.profiles set is_suspended = false where id = :'P';
+update public.profiles set is_suspended = false where id = '22222222-2222-2222-2222-222222222222';
 
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
@@ -522,13 +516,13 @@ values ('soudeur_tg', 'SOUDURE_TG')
 on conflict (metier_code, competence_code) do nothing;
 
 insert into public.pro_metier (provider_id, metier_code, statut)
-values (:'P', 'soudeur_tg', 'valide'),
-       (:'P', 'cordonnier_tg', 'declare'),
-       (:'P', 'forgeron_tg', 'refuse');
+values ('22222222-2222-2222-2222-222222222222', 'soudeur_tg', 'valide'),
+       ('22222222-2222-2222-2222-222222222222', 'cordonnier_tg', 'declare'),
+       ('22222222-2222-2222-2222-222222222222', 'forgeron_tg', 'refuse');
 
 insert into public.pro_competence (provider_id, competence_code,
                                    niveau_declare, niveau_valide)
-values (:'P', 'SOUDURE_TG', 2, 3);
+values ('22222222-2222-2222-2222-222222222222', 'SOUDURE_TG', 2, 3);
 
 -- Lecture publique SANS connexion (role anon, claims vidés).
 set local role anon;
@@ -661,7 +655,7 @@ do $$ begin
 end $$;
 
 set local role postgres;
-update public.profiles set is_suspended = true where id = :'P';
+update public.profiles set is_suspended = true where id = '22222222-2222-2222-2222-222222222222';
 
 set local role anon;
 set local "request.jwt.claims" = '{}';
@@ -681,8 +675,8 @@ do $$ begin
 end $$;
 
 set local role postgres;
-update public.profiles set is_suspended = false where id = :'P';
+update public.profiles set is_suspended = false where id = '22222222-2222-2222-2222-222222222222';
 
 rollback;
 
-\echo 'OK — lieux : flag 0 par défaut, fixe (adresse/repère + coordonnées), mobile (rayon borné app_config), coordonnées hors Bénin refusées, RLS propriétaire, re-déclaration annule la vérification, admin validé + audité (verifie/refuse uniquement), modification de lieu (propre, type immuable), idempotence client_request_id, prestataire suspendu refusé, fiche publique (anon : métiers validés/niveau/déclaré-vérifié, interventions réussies, lieu fixe repère + position arrondie sans adresse exacte, mobile rayon sans coordonnées, SANS clé « outils », inconnu/suspendu/flag 0 fermés)'
+select 'OK — lieux : flag 0 par défaut, fixe (adresse/repère + coordonnées), mobile (rayon borné app_config), coordonnées hors Bénin refusées, RLS propriétaire, re-déclaration annule la vérification, admin validé + audité (verifie/refuse uniquement), modification de lieu (propre, type immuable), idempotence client_request_id, prestataire suspendu refusé, fiche publique (anon : métiers validés/niveau/déclaré-vérifié, interventions réussies, lieu fixe repère + position arrondie sans adresse exacte, mobile rayon sans coordonnées, SANS clé « outils », inconnu/suspendu/flag 0 fermés)' as controle;
