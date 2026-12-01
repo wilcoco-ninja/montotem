@@ -24,6 +24,8 @@ import 'package:montotem/features/admin/presentation/admin_reports_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_rides_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_roles_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_topups_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_pieces_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_propositions_screen.dart';
 
 // ── Auth & Onboarding ──────────────────────────────────────────────────
 import 'package:montotem/features/auth/presentation/admin_login_screen.dart';
@@ -429,6 +431,16 @@ class AppRouter {
       GoRoute(
         path: '/admin/providers',
         builder: (_, _) => const AdminProvidersScreen(),
+      ),
+      // Poste « Responsable Partenaires » (phase R5) — pièces justificatives
+      // et propositions de référentiel.
+      GoRoute(
+        path: '/admin/partenaires/pieces',
+        builder: (_, _) => const AdminPiecesScreen(),
+      ),
+      GoRoute(
+        path: '/admin/partenaires/propositions',
+        builder: (_, _) => const AdminPropositionsScreen(),
       ),
       GoRoute(
         path: '/admin/revenue',
