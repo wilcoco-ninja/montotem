@@ -81,7 +81,11 @@ do $$ begin
   begin
     perform public.admin_file_documents();
   exception when others then
-    if sqlerrm <> 'Réservé aux administrateurs' then
+    -- R7 (m23) : admin_file_documents est un wrapper derrière
+    -- admin_peut_partenaires(), message « Réservé aux vérificateurs
+    -- partenaires » (cohérent avec m21 ; les autres RPC du poste restent
+    -- « Réservé aux administrateurs »).
+    if sqlerrm <> 'Réservé aux vérificateurs partenaires' then
       raise exception 'ECHEC : refus attendu pour non-admin (file), obtenu %',
         sqlerrm;
     end if;
