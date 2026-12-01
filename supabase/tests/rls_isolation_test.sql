@@ -1044,7 +1044,7 @@ update public.app_config set value_int = 1 where key = 'pro.documents.enabled';
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
 select public.pro_declarer_metier('mecanicien');
-select public.pro_declarer_competence('MECANIQUE_MOTO', 2, 'references');
+select public.pro_declarer_competence('MECANIQUE_MOTO', 2::smallint,  'references');
 do $$ begin
   if not exists (select 1 from public.pro_metier
                  where provider_id = '33333333-3333-3333-3333-333333333333'
@@ -1062,7 +1062,7 @@ end $$;
 -- 11d. NÉGATIF : niveau hors bornes et source invalide refusés.
 do $$ begin
   begin
-    perform public.pro_declarer_competence('MECANIQUE_MOTO', 4, 'references');
+    perform public.pro_declarer_competence('MECANIQUE_MOTO', 4::smallint,  'references');
   exception
     when others then
       if sqlerrm like '%Niveau invalide%' then return; end if;
@@ -1072,7 +1072,7 @@ do $$ begin
 end $$;
 do $$ begin
   begin
-    perform public.pro_declarer_competence('MECANIQUE_MOTO', 2, 'twitter');
+    perform public.pro_declarer_competence('MECANIQUE_MOTO', 2::smallint,  'twitter');
   exception
     when others then
       if sqlerrm like '%Source invalide%' then return; end if;
@@ -1246,7 +1246,7 @@ do $$ begin
 end $$;
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
-select public.pro_declarer_competence('PNEU_MOTO', 1, 'references');
+select public.pro_declarer_competence('PNEU_MOTO', 1::smallint,  'references');
 do $$ begin
   if public.pro_compatible_panne('33333333-3333-3333-3333-333333333333',
        'CREVAISON_PNEU') is distinct from 'declare' then
@@ -1255,8 +1255,8 @@ do $$ begin
 end $$;
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "55555555-5555-5555-5555-555555555555"}';
-select public.admin_valider_competence('33333333-3333-3333-3333-333333333333',
-  'PNEU_MOTO', 1);
+select public.admin_valider_competence('33333333-3333-3333-3333-333333333333', 
+  'PNEU_MOTO', 1::smallint);
 do $$ begin
   if public.pro_compatible_panne('33333333-3333-3333-3333-333333333333',
        'CREVAISON_PNEU') is distinct from 'verifie' then
@@ -1317,7 +1317,7 @@ set local "request.jwt.claims" = '{"sub": "44444444-4444-4444-4444-444444444444"
 do $$ begin
   begin
     perform public.admin_valider_competence(
-      '33333333-3333-3333-3333-333333333333', 'PNEU_MOTO', 2);
+      '33333333-3333-3333-3333-333333333333',  'PNEU_MOTO', 2::smallint);
   exception
     when others then
       if sqlerrm like '%Réservé aux administrateurs%' then return; end if;
