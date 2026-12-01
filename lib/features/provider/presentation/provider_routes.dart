@@ -7,4 +7,8 @@ abstract final class ProviderRoutes {
   static const String profile = '/provider/profile';
   static const String wallet = '/provider/wallet';
   static const String earnings = '/provider/earnings';
+
+  /// Étagère atelier : stock de pièces visible du client
+  /// (feature `atelier`, migration 20261107000001).
+  static const String atelier = '/provider/atelier';
 }
