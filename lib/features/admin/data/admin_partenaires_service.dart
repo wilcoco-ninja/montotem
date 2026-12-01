@@ -42,6 +42,14 @@ class PieceAVerifier {
     required this.soumisLe,
     required this.joursAttente,
     this.expireLe,
+    this.niveauMax,
+    this.complet = false,
+    this.prisePar,
+    this.priseParNom,
+    this.priseExpireLe,
+    this.alerte,
+    this.doublon = false,
+    this.scanStatut,
   });
 
   final String id;
@@ -57,6 +65,25 @@ class PieceAVerifier {
   final DateTime soumisLe;
   final int joursAttente;
   final DateTime? expireLe;
+
+  // R7-D/E : priorisation, prise exclusive, alertes, doublon, antivirus.
+  final int? niveauMax;
+  final bool complet;
+  final String? prisePar;
+  final String? priseParNom;
+  final DateTime? priseExpireLe;
+
+  /// 'j3' | 'j7' | null (alertes de délai, clés app_config).
+  final String? alerte;
+  final bool doublon;
+
+  /// 'scan_non_requis' | 'scan_en_attente' | 'scan_ok' | 'scan_refuse'.
+  final String? scanStatut;
+
+  static String? _s(dynamic v) => v == null ? null : '$v';
+
+  static DateTime? _d(dynamic v) =>
+      v == null ? null : DateTime.tryParse('$v');
 
   factory PieceAVerifier.fromJson(Map<String, dynamic> j) =>
       PieceAVerifier(
@@ -77,6 +104,14 @@ class PieceAVerifier {
         expireLe: j['expire_le'] == null
             ? null
             : DateTime.tryParse('${j['expire_le']}'),
+        niveauMax: (j['niveau_max'] as num?)?.toInt(),
+        complet: j['complet'] == true,
+        prisePar: _s(j['prise_par']),
+        priseParNom: _s(j['prise_par_nom']),
+        priseExpireLe: _d(j['prise_expire_le']),
+        alerte: _s(j['alerte']),
+        doublon: j['doublon'] == true,
+        scanStatut: _s(j['scan_statut']),
       );
 
   String get statutLibelle => switch (statut) {
@@ -362,6 +397,60 @@ class AdminPartenairesService {
             .map((e) => PieceAVerifier.fromJson(Map<String, dynamic>.from(e)))
             .where((p) => p.id.isNotEmpty)
             .toList();
+      });
+
+// ---------------------------------------------------------------------------
+  // 1bis. Prise EXCLUSIVE (R7-D) : bail lu côté serveur (app_config,
+  // défaut 15 min, renouvelable, libéré à l'expiration). Deux
+  // administrateurs ne peuvent pas traiter le même document.
+  // ---------------------------------------------------------------------------
+  String? get currentUserId => _sb.auth.currentUser?.id;
+
+  /// Prend (ou renouvelle) le bail sur un document. Lève
+  /// [AdminPartenairesException] si un autre vérificateur le détient.
+  Future<DateTime> prendreVerif(String documentId) => _run(() async {
+        final exp = await appelerRpc('admin_prendre_verif', {
+          'p_document_id': documentId,
+        });
+        final parsed = DateTime.tryParse('$exp');
+        if (parsed == null) {
+          throw const AdminPartenairesException('Prise impossible.');
+        }
+        return parsed;
+      });
+
+  /// Prolonge le bail (uniquement à son nom).
+  Future<DateTime> prolongerVerif(String documentId) => _run(() async {
+        final exp = await appelerRpc('admin_prolonger_verif', {
+          'p_document_id': documentId,
+        });
+        final parsed = DateTime.tryParse('$exp');
+        if (parsed == null) {
+          throw const AdminPartenairesException('Prolongement impossible.');
+        }
+        return parsed;
+      });
+
+  /// Libère SA prise (une prise d'autrui reste — elle expire seule).
+  Future<void> libererVerif(String documentId) => _run(
+        () => appelerRpc('admin_liberer_verif', {
+          'p_document_id': documentId,
+        }),
+      );
+
+  /// Interface antivirus (R7-C) : option activée dans app_config ?
+  /// Aucun fournisseur n'est branché sans accord du propriétaire.
+  Future<bool> antivirusActif() => _run(() async {
+        final rows = await _sb
+            .from('app_config')
+            .select('value_int')
+            .eq('key', 'pro.documents.antivirus.active')
+            .limit(1);
+        return ((rows as List)
+                    .whereType<Map<String, dynamic>>()
+                    .firstOrNull?['value_int'] as num?)
+                ?.toInt() ==
+            1;
       });
 
   // ---------------------------------------------------------------------------

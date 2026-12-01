@@ -44,6 +44,11 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
   bool _actionEnCours = false;
   String? _erreur;
 
+  // R7-D/E : identifiant de l'administrateur connecté (prise exclusive) et
+  // état de l'option antivirus (app_config — aucun fournisseur branché).
+  String? _monUid;
+  bool _antivirusActif = false;
+
   static const List<(String, String)> _statuts = [
     ('a_verifier', 'À vérifier'),
     ('valide', 'Vérifiées'),
@@ -60,7 +65,22 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
   @override
   void initState() {
     super.initState();
+    _monUid = _service.currentUserId;
+    _chargerAntivirus();
     _charger();
+  }
+
+  /// Lit l'option antivirus dans app_config. En cas d'échec, l'option est
+  /// considérée inactive (l'écran ne bloque jamais à tort) — le contrôle
+  /// final reste côté serveur (admin_valider_document).
+  Future<void> _chargerAntivirus() async {
+    try {
+      final actif = await _service.antivirusActif();
+      if (!mounted) return;
+      setState(() => _antivirusActif = actif);
+    } catch (_) {
+      // Option inactive par prudence — jamais de blocage côté client seul.
+    }
   }
 
   Future<void> _charger({bool silencieux = false}) async {
@@ -229,6 +249,48 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // Prise EXCLUSIVE (R7-D) : bail serveur de 15 min (app_config),
+  // renouvelable, libéré à l'expiration. Deux administrateurs ne peuvent
+  // pas traiter le même document.
+  // ---------------------------------------------------------------------------
+  Future<void> _prendre(PieceAVerifier p) async {
+    setState(() => _actionEnCours = true);
+    try {
+      final expire = await _service.prendreVerif(p.id);
+      if (!mounted) return;
+      final hh = DateFormat('HH:mm').format(expire.toLocal());
+      _message("Dossier pris en charge — bail jusqu'à $hh.");
+      await _charger(silencieux: true);
+    } on AdminPartenairesException catch (e) {
+      _message(e.message, erreur: true);
+    } finally {
+      if (mounted) setState(() => _actionEnCours = false);
+    }
+  }
+
+  Future<void> _prolonger(PieceAVerifier p) async {
+    setState(() => _actionEnCours = true);
+    try {
+      final expire = await _service.prolongerVerif(p.id);
+      if (!mounted) return;
+      final hh = DateFormat('HH:mm').format(expire.toLocal());
+      _message("Bail prolongé jusqu'à $hh.");
+      await _charger(silencieux: true);
+    } on AdminPartenairesException catch (e) {
+      _message(e.message, erreur: true);
+    } finally {
+      if (mounted) setState(() => _actionEnCours = false);
+    }
+  }
+
+  Future<void> _liberer(PieceAVerifier p) async {
+    await _action(
+      () => _service.libererVerif(p.id),
+      'Dossier libéré — il redevient disponible pour un autre vérificateur.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -349,10 +411,15 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
                                 _CartePiece(
                                   piece: p,
                                   actionEnCours: _actionEnCours,
+                                  monUid: _monUid,
+                                  antivirusActif: _antivirusActif,
                                   onOuvrir: () => _ouvrir(p),
                                   onDetail: () => _ouvrirDetail(p),
                                   onValider: () => _valider(p),
                                   onRefuser: () => _refuser(p),
+                                  onPrendre: () => _prendre(p),
+                                  onProlonger: () => _prolonger(p),
+                                  onLiberer: () => _liberer(p),
                                 ),
                             ],
                           ),
@@ -369,18 +436,36 @@ class _CartePiece extends StatelessWidget {
   const _CartePiece({
     required this.piece,
     required this.actionEnCours,
+    required this.monUid,
+    required this.antivirusActif,
     required this.onOuvrir,
     required this.onDetail,
     required this.onValider,
     required this.onRefuser,
+    required this.onPrendre,
+    required this.onProlonger,
+    required this.onLiberer,
   });
 
   final PieceAVerifier piece;
   final bool actionEnCours;
+
+  /// R7-D : identifiant de l'administrateur connecté — une prise d'autrui
+  /// désactive les actions (une seule personne traite un document à la fois).
+  final String? monUid;
+
+  /// R7-C : option antivirus activée dans app_config (aucun fournisseur
+  /// branché sans accord) — le bouton Valider reste désactivé tant que le
+  /// document n'est pas au statut « scan_ok ».
+  final bool antivirusActif;
+
   final VoidCallback onOuvrir;
   final VoidCallback onDetail;
   final VoidCallback onValider;
   final VoidCallback onRefuser;
+  final VoidCallback onPrendre;
+  final VoidCallback onProlonger;
+  final VoidCallback onLiberer;
 
   String get _tailleLisible {
     final mo = piece.taille / (1024 * 1024);
@@ -388,9 +473,32 @@ class _CartePiece extends StatelessWidget {
     return '${(piece.taille / 1024).toStringAsFixed(0)} Ko';
   }
 
+  Widget _badge(BuildContext context, String texte, Color fond, Color texte2) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: fond,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        texte,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: texte2,
+            ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final format = DateFormat('dd/MM/yyyy à HH:mm');
+    final formatHeure = DateFormat('HH:mm');
+    final estMaPrise = piece.prisePar != null && piece.prisePar == monUid;
+    final estPrisParAutre = piece.prisePar != null && piece.prisePar != monUid;
+    final scanBloque = antivirusActif && piece.scanStatut != 'scan_ok';
+    final peutValider = !estPrisParAutre && !actionEnCours && !scanBloque;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -406,22 +514,21 @@ class _CartePiece extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                if (piece.joursAttente >= 7)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.amber.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '${piece.joursAttente} j d\'attente',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                    ),
+                // Alerte de délai (R7-D : J+3 puis J+7 — clés app_config) ;
+                // le badge historique « >= 7 j » reste en repli.
+                if (piece.alerte == 'j7' || piece.joursAttente >= 7)
+                  _badge(
+                    context,
+                    "${piece.joursAttente} j d'attente — urgent",
+                    AppColors.amber.withValues(alpha: 0.16),
+                    AppColors.amberText,
+                  )
+                else if (piece.alerte == 'j3' || piece.joursAttente >= 3)
+                  _badge(
+                    context,
+                    "${piece.joursAttente} j d'attente",
+                    AppColors.amber.withValues(alpha: 0.16),
+                    AppColors.amberText,
                   ),
               ],
             ),
@@ -440,33 +547,144 @@ class _CartePiece extends StatelessWidget {
                     color: Theme.of(context).colorScheme.outline,
                   ),
             ),
+            // R7-C : signalements automatiques du pré-contrôle (doublon,
+            // antivirus) — jamais de blocage automatique du doublon.
+            if (piece.doublon ||
+                piece.scanStatut == 'scan_en_attente' ||
+                piece.scanStatut == 'scan_ok' ||
+                piece.scanStatut == 'scan_refuse') ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (piece.doublon)
+                    _badge(
+                      context,
+                      'Même fichier soumis par un autre compte',
+                      AppColors.amber.withValues(alpha: 0.16),
+                      AppColors.amberText,
+                    ),
+                  if (piece.scanStatut == 'scan_en_attente')
+                    _badge(
+                      context,
+                      'Scan antivirus : en attente',
+                      Theme.of(context).colorScheme.outline.withValues(alpha: 0.14),
+                      Theme.of(context).colorScheme.onSurface,
+                    )
+                  else if (piece.scanStatut == 'scan_ok')
+                    _badge(
+                      context,
+                      'Scan antivirus : OK',
+                      AppColors.success.withValues(alpha: 0.16),
+                      AppColors.successText,
+                    )
+                  else if (piece.scanStatut == 'scan_refuse')
+                    _badge(
+                      context,
+                      'Scan antivirus : refusé',
+                      AppColors.emergency.withValues(alpha: 0.16),
+                      AppColors.emergencyStrong,
+                    ),
+                ],
+              ),
+            ],
+            // R7-D : état de la prise exclusive.
+            if (piece.prisePar != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: estMaPrise
+                      ? AppColors.success.withValues(alpha: 0.10)
+                      : Theme.of(context)
+                          .colorScheme
+                          .outline
+                          .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  estMaPrise
+                      ? 'Vous traitez ce dossier — bail jusqu\'à '
+                          '${piece.priseExpireLe == null ? '—' : formatHeure.format(piece.priseExpireLe!.toLocal())}'
+                      : 'Pris par ${piece.priseParNom ?? 'un autre vérificateur'}'
+                          '${piece.priseExpireLe == null ? '' : ' jusqu\'à ${formatHeure.format(piece.priseExpireLe!.toLocal())}'}'
+                          ' — actions désactivées.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
+                if (piece.prisePar == null)
+                  AppButton(
+                    label: 'Prendre le dossier',
+                    icon: Icons.back_hand_rounded,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: actionEnCours ? null : onPrendre,
+                  ),
+                if (estMaPrise) ...[
+                  AppButton(
+                    label: 'Prolonger le bail',
+                    icon: Icons.update_rounded,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: actionEnCours ? null : onProlonger,
+                  ),
+                  AppButton(
+                    label: 'Libérer',
+                    icon: Icons.lock_open_rounded,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: actionEnCours ? null : onLiberer,
+                  ),
+                ],
                 AppButton(
                   label: 'Ouvrir (lien court)',
                   icon: Icons.open_in_new_rounded,
                   variant: AppButtonVariant.secondary,
-                  onPressed: actionEnCours ? null : onOuvrir,
+                  onPressed:
+                      estPrisParAutre || actionEnCours ? null : onOuvrir,
                 ),
                 AppButton(
                   label: 'Détail du pro',
                   icon: Icons.person_search_rounded,
                   variant: AppButtonVariant.secondary,
-                  onPressed: actionEnCours ? null : onDetail,
+                  onPressed:
+                      estPrisParAutre || actionEnCours ? null : onDetail,
                 ),
-                AppButton(
-                  label: 'Valider',
-                  icon: Icons.check_rounded,
-                  onPressed: actionEnCours ? null : onValider,
+                Tooltip(
+                  message: scanBloque
+                      ? 'Scan antivirus requis avant validation '
+                          "(statut actuel : ${piece.scanStatut ?? '—'})"
+                      : estPrisParAutre
+                          ? 'Dossier pris par un autre vérificateur.'
+                          : '',
+                  child: AppButton(
+                    label: 'Valider',
+                    icon: Icons.check_rounded,
+                    onPressed: peutValider ? onValider : null,
+                  ),
                 ),
-                AppButton(
-                  label: 'Refuser',
-                  icon: Icons.close_rounded,
-                  variant: AppButtonVariant.danger,
-                  onPressed: actionEnCours ? null : onRefuser,
+                Tooltip(
+                  message: estPrisParAutre
+                      ? 'Dossier pris par un autre vérificateur.'
+                      : '',
+                  child: AppButton(
+                    label: 'Refuser',
+                    icon: Icons.close_rounded,
+                    variant: AppButtonVariant.danger,
+                    onPressed:
+                        !estPrisParAutre && !actionEnCours ? onRefuser : null,
+                  ),
                 ),
               ],
             ),

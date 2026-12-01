@@ -553,13 +553,21 @@ class ProDocumentsService {
 
     try {
       await envoyerFichierStockage(bytes, path, type.mime);
-      await _run(() => _sb.rpc('pro_enregistrer_document', params: {
+      final docId = await _run(() =>
+          _sb.rpc('pro_enregistrer_document', params: {
         'p_type_code': typeCode,
         'p_fichier_path': path,
         'p_mime': type.mime,
         'p_taille': bytes.length,
         'p_client_request_id': reference,
       }));
+      // R7-C : pré-contrôle automatique (magic bytes + empreinte SHA-256 via
+      // l'Edge Function `pro-document-precheck`). Meilleur effort NON
+      // bloquant : un échec (fonction non déployée, réseau) laisse le
+      // document en 'soumis' — la file admin reste la source de vérité.
+      if (docId is String && docId.isNotEmpty) {
+        preControle(docId);
+      }
       return ResultatEnvoi.ok;
     } on ProDocumentsReseauException {
       // Réseau absent avant ou pendant l'appel : la demande est rangée dans
@@ -599,6 +607,28 @@ class ProDocumentsService {
           fileOptions: FileOptions(contentType: mime, upsert: false),
         ),
       );
+
+/// R7-C : pré-contrôle automatique du document (Edge Function
+  /// `pro-document-precheck`) — extension ↔ MIME ↔ premiers octets, taille,
+  /// empreinte SHA-256. Statut 'en_verification' UNIQUEMENT après passage ;
+  /// un écart refuse automatiquement (message générique côté pro). Ne lève
+  /// JAMAIS : le résultat est tracé côté serveur, l'écran n'attend pas.
+  Future<String?> preControle(String documentId) async {
+    try {
+      final res = await _sb.functions.invoke(
+        'pro-document-precheck',
+        body: {'document_id': documentId},
+      );
+      final data = res.data;
+      if (data is Map) {
+        return '${(data as Map)['statut'] ?? ''}';
+      }
+      return null;
+    } catch (e) {
+      developer.log('preControle indisponible', error: e, name: 'ProDocuments');
+      return null;
+    }
+  }
 
   /// Kind outbox de cette fonctionnalité (enregistré au démarrage, cf.
   /// [rejouerDocument] branché dans main.dart comme les autres handlers).

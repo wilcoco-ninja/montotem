@@ -49,6 +49,12 @@ class _ProviderDossierEtatScreenState
   bool _busy = false;
   String? _erreur;
 
+  // R7-E : état de visibilité SOS (niveau de panne choisi 1/2/3).
+  // La carte n'apparaît que si le serveur répond (flag R7 ouvert) —
+  // en cas d'échec elle est simplement masquée, sans blocage.
+  ProVisibiliteEtat? _visibilite;
+  int _niveauVisibilite = 1;
+
   @override
   void initState() {
     super.initState();
@@ -66,15 +72,38 @@ class _ProviderDossierEtatScreenState
     try {
       final etat = await _service.chargerEtat();
       final delai = await _service.delaiTraitementHeures();
+      ProVisibiliteEtat? visibilite;
+      try {
+        visibilite =
+            await _service.visibiliteEtat(niveauPanne: _niveauVisibilite);
+      } on ProCompteException catch (_) {
+        // Flag R7 fermé ou RPC indisponible : carte masquée, l'écran
+        // de dossier reste pleinement utilisable.
+        visibilite = null;
+      }
       if (!mounted) return;
       setState(() {
         _etat = etat;
         _delaiHeures = delai;
+        _visibilite = visibilite;
       });
     } on ProCompteException catch (e) {
       if (mounted) setState(() => _erreur = e.message);
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Change le niveau de panne simulé (1/2/3) et relit la visibilité côté
+  /// serveur (pro_visibilite_etat) — aucune décision prise côté client.
+  Future<void> _changerNiveau(int niveau) async {
+    setState(() => _niveauVisibilite = niveau);
+    try {
+      final v = await _service.visibiliteEtat(niveauPanne: niveau);
+      if (!mounted) return;
+      setState(() => _visibilite = v);
+    } on ProCompteException catch (e) {
+      if (mounted) _msg(e.message);
     }
   }
 
@@ -252,6 +281,10 @@ class _ProviderDossierEtatScreenState
                       const SizedBox(height: 16),
                       _carteEtapes(scheme),
                       const SizedBox(height: 16),
+                      if (_visibilite != null) ...[
+                        _carteVisibilite(scheme),
+                        const SizedBox(height: 16),
+                      ],
                       _carteAction(scheme),
                     ],
                     const SizedBox(height: 28),
@@ -384,6 +417,103 @@ class _ProviderDossierEtatScreenState
             'Chaque étape est vérifiée par notre équipe : votre inscription '
             'et vos informations restent protégées.',
             style: TextStyle(fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Carte « Ma visibilité SOS » (R7-E) : montre, pour un niveau de panne
+  /// choisi (1/2/3), pourquoi le prestataire est ou n'est pas visible.
+  /// - chaque étape est lue côté serveur (pro_visibilite_etat) : contact
+  ///   confirmé, recharge suffisante (seulement si un seuil est posé dans
+  ///   app_config), compétence compatible, dossier vérifié ;
+  /// - le message affiché vient du serveur : première étape manquante, en
+  ///   français, JAMAIS de motif interne de l'équipe ;
+  /// - la recharge aide la visibilité mais ne donne JAMAIS le statut
+  ///   « vérifié » (décision humaine de l'équipe partenaires).
+  Widget _carteVisibilite(ColorScheme scheme) {
+    final v = _visibilite!;
+    final etapes = <(bool, String)>[
+      (v.contactOk, 'Contact confirmé'),
+      if (v.seuilFcfa > 0)
+        (
+          v.rechargeOk,
+          'Recharge suffisante '
+              '(${v.soldeFcfa} FCFA disponibles, seuil ${v.seuilFcfa} FCFA)',
+        ),
+      (v.competenceOk, 'Compétence compatible avec ce niveau de panne'),
+      (v.verifieOk, 'Dossier vérifié par notre équipe'),
+    ];
+    return SoftCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('Ma visibilité SOS'),
+          const Text(
+            'Selon la gravité de la panne (niveau 1 = simple, niveau 3 = '
+            'critique), chaque étape ci-dessous doit être cochée pour que '
+            'les clients vous trouvent.',
+            style: TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final n in const [1, 2, 3])
+                ChoiceChip(
+                  label: Text('Panne niveau $n'),
+                  selected: _niveauVisibilite == n,
+                  onSelected: (_) => _changerNiveau(n),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final (ok, libelle) in etapes)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Icon(
+                    ok
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_off_rounded,
+                    color: ok ? scheme.secondary : scheme.outline,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      libelle,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          StatusPill(
+            label: v.visible
+                ? 'Visible pour ce niveau de panne'
+                : 'Pas encore visible pour ce niveau',
+            color: v.visible ? scheme.secondary : scheme.primary,
+            icon: v.visible
+                ? Icons.visibility_rounded
+                : Icons.visibility_off_rounded,
+          ),
+          if (v.message.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              v.message,
+              style: const TextStyle(fontSize: 13),
+            ),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            'La recharge peut aider votre visibilité : elle ne donne jamais '
+            'le statut « vérifié », qui est décidé par notre équipe.',
+            style: TextStyle(fontSize: 12),
           ),
         ],
       ),

@@ -132,6 +132,51 @@ class ResultatDossier {
       ResultatDossier._(true, false, message);
 }
 
+/// État de visibilité SOS du prestataire (R7-E, RPC `pro_visibilite_etat`).
+/// Le message serveur nomme la PREMIÈRE étape manquante, en français,
+/// SANS jamais révéler de motif interne de l'équipe.
+class ProVisibiliteEtat {
+  const ProVisibiliteEtat({
+    required this.niveau,
+    required this.visible,
+    required this.contactOk,
+    required this.rechargeOk,
+    required this.soldeFcfa,
+    required this.seuilFcfa,
+    required this.competenceOk,
+    required this.verifieOk,
+    required this.etat,
+    required this.message,
+  });
+
+  factory ProVisibiliteEtat.fromJson(Map<String, dynamic> j) =>
+      ProVisibiliteEtat(
+        niveau: (j['niveau'] as num?)?.toInt() ?? 1,
+        visible: j['visible'] == true,
+        contactOk: j['contact_ok'] == true,
+        rechargeOk: j['recharge_ok'] == true,
+        soldeFcfa: (j['solde_fcfa'] as num?)?.toInt() ?? 0,
+        seuilFcfa: (j['seuil_fcfa'] as num?)?.toInt() ?? 0,
+        competenceOk: j['competence_ok'] == true,
+        verifieOk: j['verifie_ok'] == true,
+        etat: '${j['etat'] ?? 'inscrit'}',
+        message: '${j['message'] ?? ''}',
+      );
+
+  final int niveau;
+  final bool visible;
+  final bool contactOk;
+  final bool rechargeOk;
+  final int soldeFcfa;
+  final int seuilFcfa;
+  final bool competenceOk;
+  final bool verifieOk;
+
+  /// Code d'état R7 (affichage brut interne — utiliser ProCompteEtat).
+  final String etat;
+  final String message;
+}
+
 class ProCompteService {
   ProCompteService({
     String? Function()? uidProvider,
@@ -231,6 +276,19 @@ class ProCompteService {
       majLe: majLe == null ? null : DateTime.tryParse(majLe),
     );
   });
+
+/// État de visibilité SOS pour un niveau de panne (1, 2 ou 3) — R7-E.
+  /// Lecture seule : aucune écriture, aucun changement d'état de
+  /// vérification (la recharge ne donne JAMAIS le badge « vérifié »).
+  Future<ProVisibiliteEtat> visibiliteEtat({int niveauPanne = 1}) =>
+      _run(() async {
+        final res = await _sb.rpc('pro_visibilite_etat', params: {
+          'p_niveau_panne': niveauPanne,
+        });
+        return ProVisibiliteEtat.fromJson(
+          Map<String, dynamic>.from(res as Map),
+        );
+      });
 
   /// Délai de traitement annoncé (heures) lu dans app_config — valeur
   /// serveur, jamais codée en dur (défaut 72 h si absente).
