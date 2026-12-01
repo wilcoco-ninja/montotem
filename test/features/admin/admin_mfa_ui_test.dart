@@ -34,14 +34,12 @@ import 'package:montotem/features/admin/presentation/admin_pieces_screen.dart';
 
 /// Faux service MFA : aucune méthode réelle n'est appelée.
 class _FakeMfaService extends AdminMfaService {
-  _FakeMfaService({
-    this.facteurVerifie = false,
-    this.aal2 = false,
-  }) : super(
-          // Client factice hors réseau : le constructeur parent l'exige, mais
-          // chaque méthode ci-dessous est surchargée — il ne sert jamais.
-          client: SupabaseClient('http://localhost:54321', 'test-anon-key'),
-        );
+  _FakeMfaService({this.facteurVerifie = false, this.aal2 = false})
+    : super(
+        // Client factice hors réseau : le constructeur parent l'exige, mais
+        // chaque méthode ci-dessous est surchargée — il ne sert jamais.
+        client: SupabaseClient('http://localhost:54321', 'test-anon-key'),
+      );
 
   final bool facteurVerifie;
   final bool aal2;
@@ -56,7 +54,8 @@ class _FakeMfaService extends AdminMfaService {
   Future<bool> besoinEnrolement() async => !facteurVerifie;
 
   @override
-  Future<String?> facteurVerifieId() async => facteurVerifie ? 'facteur-1' : null;
+  Future<String?> facteurVerifieId() async =>
+      facteurVerifie ? 'facteur-1' : null;
 
   @override
   Future<EnrolementTotp> enroller({String? friendlyName}) async {
@@ -64,7 +63,8 @@ class _FakeMfaService extends AdminMfaService {
     // Secret de TEST (factice) — URI otpauth standard.
     return const EnrolementTotp(
       factorId: 'facteur-test',
-      uri: 'otpauth://totp/MonTotem:admin%40test.local?secret=ABC234DEF234'
+      uri:
+          'otpauth://totp/MonTotem:admin%40test.local?secret=ABC234DEF234'
           '&issuer=MonTotem',
       secret: 'ABC234DEF234',
     );
@@ -74,8 +74,7 @@ class _FakeMfaService extends AdminMfaService {
   Future<void> verifierEnrolement({
     required String factorId,
     required String code,
-  }) =>
-      _verifier(code);
+  }) => _verifier(code);
 
   @override
   Future<void> reverifier(String code) => _verifier(code);
@@ -96,8 +95,7 @@ class _FakeMfaService extends AdminMfaService {
 
 /// Faux service partenaires pour l'écran des pièces.
 class _FakePiecesService extends AdminPartenairesService {
-  _FakePiecesService({this.exigeMfa = false, this.erreurFile})
-      : super();
+  _FakePiecesService({this.exigeMfa = false, this.erreurFile}) : super();
 
   final bool exigeMfa;
   final AdminPartenairesException? erreurFile;
@@ -137,7 +135,8 @@ Future<void> _pumpMfa(
 }) async {
   await tester.pumpWidget(
     MaterialApp.router(
-      routerConfig: router ??
+      routerConfig:
+          router ??
           GoRouter(
             initialLocation: '/',
             routes: [
@@ -156,8 +155,11 @@ Future<void> _pumpMfa(
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpPieces(WidgetTester tester, _FakePiecesService service,
-    _FakeMfaService mfa) async {
+Future<void> _pumpPieces(
+  WidgetTester tester,
+  _FakePiecesService service,
+  _FakeMfaService mfa,
+) async {
   await tester.pumpWidget(
     MaterialApp(
       home: AdminPiecesScreen(service: service, mfaService: mfa),
@@ -180,7 +182,10 @@ void main() {
       // Secret copiable en repli (accord utilisateur : affichage en texte).
       expect(find.textContaining('ABC234DEF234'), findsOneWidget);
       // Champ de saisie du premier code + bouton d'activation.
-      expect(find.text('Saisissez le premier code à 6 chiffres'), findsOneWidget);
+      expect(
+        find.text('Saisissez le premier code à 6 chiffres'),
+        findsOneWidget,
+      );
       expect(find.text('Activer la double protection'), findsOneWidget);
     },
   );
@@ -198,58 +203,49 @@ void main() {
     },
   );
 
-  testWidgets(
-    'code trop court → message FR, aucune vérification envoyée',
-    (tester) async {
-      final mfa = _FakeMfaService(facteurVerifie: false);
-      await _pumpMfa(tester, mfa);
+  testWidgets('code trop court → message FR, aucune vérification envoyée', (
+    tester,
+  ) async {
+    final mfa = _FakeMfaService(facteurVerifie: false);
+    await _pumpMfa(tester, mfa);
 
-      await tester.enterText(find.byType(TextField), '123');
-      await tester.tap(find.text('Activer la double protection'));
-      await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '123');
+    await tester.tap(find.text('Activer la double protection'));
+    await tester.pumpAndSettle();
 
-      expect(mfa.appels, isNot(contains('verifier')));
-      expect(
-        find.textContaining('code à 6 chiffres'),
-        findsWidgets,
-      );
-    },
-  );
+    expect(mfa.appels, isNot(contains('verifier')));
+    expect(find.textContaining('code à 6 chiffres'), findsWidgets);
+  });
 
-  testWidgets(
-    'code invalide → message FR générique, sans détail technique',
-    (tester) async {
-      final mfa = _FakeMfaService(facteurVerifie: true);
-      await _pumpMfa(tester, mfa);
+  testWidgets('code invalide → message FR générique, sans détail technique', (
+    tester,
+  ) async {
+    final mfa = _FakeMfaService(facteurVerifie: true);
+    await _pumpMfa(tester, mfa);
 
-      await tester.enterText(find.byType(TextField), '000000');
-      await tester.tap(find.text('Vérifier et continuer'));
-      await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '000000');
+    await tester.tap(find.text('Vérifier et continuer'));
+    await tester.pumpAndSettle();
 
-      expect(mfa.appels, contains('verifier'));
-      expect(
-        find.textContaining('Code invalide ou expiré'),
-        findsOneWidget,
-      );
-      // L'écran reste en place : pas de dialog « Compte sécurisé ».
-      expect(find.text('Compte sécurisé'), findsNothing);
-    },
-  );
+    expect(mfa.appels, contains('verifier'));
+    expect(find.textContaining('Code invalide ou expiré'), findsOneWidget);
+    // L'écran reste en place : pas de dialog « Compte sécurisé ».
+    expect(find.text('Compte sécurisé'), findsNothing);
+  });
 
-  testWidgets(
-    'code correct → confirmation « Compte sécurisé »',
-    (tester) async {
-      final mfa = _FakeMfaService(facteurVerifie: true);
-      await _pumpMfa(tester, mfa);
+  testWidgets('code correct → confirmation « Compte sécurisé »', (
+    tester,
+  ) async {
+    final mfa = _FakeMfaService(facteurVerifie: true);
+    await _pumpMfa(tester, mfa);
 
-      await tester.enterText(find.byType(TextField), '123456');
-      await tester.tap(find.text('Vérifier et continuer'));
-      await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.text('Vérifier et continuer'));
+    await tester.pumpAndSettle();
 
-      expect(mfa.codesProposes, contains('123456'));
-      expect(find.text('Compte sécurisé'), findsOneWidget);
-    },
-  );
+    expect(mfa.codesProposes, contains('123456'));
+    expect(find.text('Compte sécurisé'), findsOneWidget);
+  });
 
   testWidgets(
     'écran des pièces : kill switch à 0 → JAMAIS bloqué (non-régression)',
@@ -265,16 +261,15 @@ void main() {
     },
   );
 
-  testWidgets(
-    'écran des pièces : kill switch à 1 sans aal2 → écran BLOQUÉ',
-    (tester) async {
-      final service = _FakePiecesService(exigeMfa: true);
-      await _pumpPieces(tester, service, _FakeMfaService(aal2: false));
+  testWidgets('écran des pièces : kill switch à 1 sans aal2 → écran BLOQUÉ', (
+    tester,
+  ) async {
+    final service = _FakePiecesService(exigeMfa: true);
+    await _pumpPieces(tester, service, _FakeMfaService(aal2: false));
 
-      expect(find.text('Vérification de sécurité requise'), findsOneWidget);
-      expect(find.text('Sécuriser mon compte'), findsOneWidget);
-    },
-  );
+    expect(find.text('Vérification de sécurité requise'), findsOneWidget);
+    expect(find.text('Sécuriser mon compte'), findsOneWidget);
+  });
 
   testWidgets(
     'écran des pièces : kill switch à 1 avec aal2 → écran accessible',

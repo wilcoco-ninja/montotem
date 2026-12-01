@@ -166,12 +166,10 @@ class SosBadgesPanne {
   factory SosBadgesPanne.fromJson(Map<String, dynamic> j) => SosBadgesPanne(
     providerId: '${j['provider_id'] ?? ''}',
     compatibilite: j['compatibilite'] as String?,
-    nbInterventionsReussies:
-        (j['nb_interventions_reussies'] as num?)?.toInt(),
+    nbInterventionsReussies: (j['nb_interventions_reussies'] as num?)?.toInt(),
     niveauSecuriteRequis: (j['niveau_securite_requis'] as num?)?.toInt(),
     qualifications:
-        (j['qualifications'] as List?)?.map((s) => '$s').toList() ??
-        const [],
+        (j['qualifications'] as List?)?.map((s) => '$s').toList() ?? const [],
   );
 }
 
@@ -479,19 +477,16 @@ class SosService {
         rayonMaxKm: (j['rayon_max_km'] as num?)?.toInt() ?? 15,
         devis: devis,
         services:
-            (j['sos_services'] as List?)?.map((s) => '$s').toList() ??
-            const [],
+            (j['sos_services'] as List?)?.map((s) => '$s').toList() ?? const [],
         competences:
-            (j['competences'] as List?)?.map((s) => '$s').toList() ??
-            const [],
+            (j['competences'] as List?)?.map((s) => '$s').toList() ?? const [],
         habilitations:
             (j['habilitations'] as List?)?.map((s) => '$s').toList() ??
             const [],
         compatibilite: j['compatibilite'] as String?,
-        nbInterventionsReussies:
-            (j['nb_interventions_reussies'] as num?)?.toInt(),
-        niveauSecuriteRequis:
-            (j['niveau_securite_requis'] as num?)?.toInt(),
+        nbInterventionsReussies: (j['nb_interventions_reussies'] as num?)
+            ?.toInt(),
+        niveauSecuriteRequis: (j['niveau_securite_requis'] as num?)?.toInt(),
         qualifications:
             (j['qualifications'] as List?)?.map((s) => '$s').toList() ??
             const [],
@@ -548,9 +543,7 @@ class SosService {
     if (!badgesActives) {
       try {
         return _lirePrestataires(
-          await _avecRelance(
-            () => appelerRpc('sos_match_providers', params),
-          ),
+          await _avecRelance(() => appelerRpc('sos_match_providers', params)),
         );
       } on Exception catch (e) {
         throw _exception(e);
@@ -574,9 +567,7 @@ class SosService {
       }
       final fusion = await _fusionnerBadges(
         _lirePrestataires(
-          await _avecRelance(
-            () => appelerRpc('sos_match_providers', params),
-          ),
+          await _avecRelance(() => appelerRpc('sos_match_providers', params)),
         ),
         panne.code,
       );
@@ -594,9 +585,7 @@ class SosService {
           m.contains('Could not find the function') ||
           e.code == '404') {
         final liste = _lirePrestataires(
-          await _avecRelance(
-            () => appelerRpc('sos_match_providers', params),
-          ),
+          await _avecRelance(() => appelerRpc('sos_match_providers', params)),
         );
         return _fusionnerBadges(liste, panne.code);
       }

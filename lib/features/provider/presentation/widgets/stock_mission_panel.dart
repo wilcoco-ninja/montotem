@@ -20,11 +20,7 @@ import 'package:montotem/features/provider/data/pro_stock_service.dart';
 ///   ce panneau est réservé à l'écran de suivi du prestataire.
 /// - Le panneau s'efface silencieusement si le flag est désactivé.
 class StockMissionPanel extends StatefulWidget {
-  const StockMissionPanel({
-    super.key,
-    required this.missionId,
-    this.service,
-  });
+  const StockMissionPanel({super.key, required this.missionId, this.service});
 
   final String missionId;
   final ProStockService? service;
@@ -90,7 +86,11 @@ class _StockMissionPanelState extends State<StockMissionPanel> {
     return out;
   }
 
-  Future<void> _utiliser(PieceReferentiel piece, String etat, int enStock) async {
+  Future<void> _utiliser(
+    PieceReferentiel piece,
+    String etat,
+    int enStock,
+  ) async {
     if (_busy) return;
     final controller = TextEditingController(text: '1');
     final q = await showDialog<int>(
@@ -113,9 +113,7 @@ class _StockMissionPanelState extends State<StockMissionPanel> {
                 labelText: 'Quantité utilisée',
                 hintText: '1',
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-              ],
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             ),
           ],
         ),

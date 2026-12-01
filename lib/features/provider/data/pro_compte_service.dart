@@ -97,8 +97,7 @@ class ProCompteEtatCourant {
   /// Le prestataire peut encore agir (confirmer son contact, soumettre).
   bool get peutAgir =>
       active &&
-      (etat == ProCompteEtat.inscrit ||
-          etat == ProCompteEtat.contactConfirme);
+      (etat == ProCompteEtat.inscrit || etat == ProCompteEtat.contactConfirme);
 }
 
 /// Résultat d'une écriture (confirmation contact, soumission de dossier).
@@ -121,7 +120,7 @@ class ResultatDossier {
     true,
     true,
     'Réseau absent : demande enregistrée sur le téléphone, elle partira '
-        'automatiquement dès le retour du réseau.',
+    'automatiquement dès le retour du réseau.',
   );
 
   factory ResultatDossier.echec(String message) =>
@@ -254,18 +253,26 @@ class ProCompteService {
   Future<ProCompteEtatCourant> chargerEtat() => _run(() async {
     final res = await Future.wait([
       // 0 : flag (affichage uniquement — le serveur reste l'autorité).
-      _sb.from('app_config').select('value_int').eq(
-        'key', 'pro.onboarding_v2.enabled').limit(1),
+      _sb
+          .from('app_config')
+          .select('value_int')
+          .eq('key', 'pro.onboarding_v2.enabled')
+          .limit(1),
       // 1 : MA ligne d'état (RLS : provider_id = auth.uid()).
       _sb.from('pro_compte_etat').select('etat, maj_le').limit(1),
     ]);
 
     final active =
-        ((res[0] as List).whereType<Map<String, dynamic>>().firstOrNull?['value_int']
-                as num?)?.toInt() == 1;
+        ((res[0] as List)
+                    .whereType<Map<String, dynamic>>()
+                    .firstOrNull?['value_int']
+                as num?)
+            ?.toInt() ==
+        1;
 
-    final ligne =
-        (res[1] as List).whereType<Map<String, dynamic>>().firstOrNull;
+    final ligne = (res[1] as List)
+        .whereType<Map<String, dynamic>>()
+        .firstOrNull;
     if (ligne == null) {
       return ProCompteEtatCourant(active: active, etat: ProCompteEtat.inscrit);
     }
@@ -277,18 +284,18 @@ class ProCompteService {
     );
   });
 
-/// État de visibilité SOS pour un niveau de panne (1, 2 ou 3) — R7-E.
+  /// État de visibilité SOS pour un niveau de panne (1, 2 ou 3) — R7-E.
   /// Lecture seule : aucune écriture, aucun changement d'état de
   /// vérification (la recharge ne donne JAMAIS le badge « vérifié »).
-  Future<ProVisibiliteEtat> visibiliteEtat({int niveauPanne = 1}) =>
-      _run(() async {
-        final res = await _sb.rpc('pro_visibilite_etat', params: {
-          'p_niveau_panne': niveauPanne,
-        });
-        return ProVisibiliteEtat.fromJson(
-          Map<String, dynamic>.from(res as Map),
-        );
-      });
+  Future<ProVisibiliteEtat> visibiliteEtat({int niveauPanne = 1}) => _run(
+    () async {
+      final res = await _sb.rpc(
+        'pro_visibilite_etat',
+        params: {'p_niveau_panne': niveauPanne},
+      );
+      return ProVisibiliteEtat.fromJson(Map<String, dynamic>.from(res as Map));
+    },
+  );
 
   /// Délai de traitement annoncé (heures) lu dans app_config — valeur
   /// serveur, jamais codée en dur (défaut 72 h si absente).
@@ -299,8 +306,9 @@ class ProCompteService {
         .eq('key', 'pro.onboarding.delai_traitement_h')
         .limit(1);
     return ((rows as List)
-                .whereType<Map<String, dynamic>>()
-                .firstOrNull?['value_int'] as num?)
+                    .whereType<Map<String, dynamic>>()
+                    .firstOrNull?['value_int']
+                as num?)
             ?.toInt() ??
         72;
   });
@@ -318,13 +326,15 @@ class ProCompteService {
     String canal, {
     String? clientRequestId,
   }) async {
-    final reference = clientRequestId ??
-        OutboxService.nouvelleReference('procontact');
+    final reference =
+        clientRequestId ?? OutboxService.nouvelleReference('procontact');
     try {
-      final etat = await _run(() => _sb.rpc('pro_confirmer_contact', params: {
-        'p_canal': canal,
-        'p_client_request_id': reference,
-      }));
+      final etat = await _run(
+        () => _sb.rpc(
+          'pro_confirmer_contact',
+          params: {'p_canal': canal, 'p_client_request_id': reference},
+        ),
+      );
       return ResultatDossier.succes(
         'Contact confirmé — état du dossier : '
         '${ProCompteEtat.fromCode('$etat').libelle}.',
@@ -343,12 +353,15 @@ class ProCompteService {
     if (uid == null) {
       return const ResultatDossier.echec('Session expirée. Reconnectez-vous.');
     }
-    final reference = clientRequestId ??
-        OutboxService.nouvelleReference('prodossier');
+    final reference =
+        clientRequestId ?? OutboxService.nouvelleReference('prodossier');
     try {
-      final etat = await _run(() => _sb.rpc('pro_soumettre_dossier', params: {
-        'p_client_request_id': reference,
-      }));
+      final etat = await _run(
+        () => _sb.rpc(
+          'pro_soumettre_dossier',
+          params: {'p_client_request_id': reference},
+        ),
+      );
       return ResultatDossier.succes(
         'Dossier soumis — état : ${ProCompteEtat.fromCode('$etat').libelle}.',
       );
@@ -362,10 +375,7 @@ class ProCompteService {
       await OutboxService.instance.enregistrer(
         kind: kindOutboxDossier,
         clientRequestId: reference,
-        payload: {
-          'action': 'soumettre',
-          'req': reference,
-        },
+        payload: {'action': 'soumettre', 'req': reference},
       );
       return ResultatDossier.file;
     } on ProCompteException catch (e) {
@@ -395,15 +405,22 @@ class ProCompteService {
 
     final service = ProCompteService();
     try {
-      await service._run(() => service._sb.rpc('pro_soumettre_dossier',
-          params: {'p_client_request_id': reference}));
+      await service._run(
+        () => service._sb.rpc(
+          'pro_soumettre_dossier',
+          params: {'p_client_request_id': reference},
+        ),
+      );
       return true;
     } on ProCompteReseauException {
       rethrow; // coupure : conservée, réessai avec délai.
     } on ProCompteException catch (e) {
       // Refus définitif (dossier refusé, suspendu…) : retirée.
-      developer.log('Dossier refusé au rejeu : ${e.message}',
-          error: e, name: 'ProCompte');
+      developer.log(
+        'Dossier refusé au rejeu : ${e.message}',
+        error: e,
+        name: 'ProCompte',
+      );
       return false;
     }
   }

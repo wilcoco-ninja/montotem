@@ -47,13 +47,12 @@ class PieceReferentiel {
     this.familleLibelle,
   });
 
-  factory PieceReferentiel.fromJson(Map<String, dynamic> j) =>
-      PieceReferentiel(
-        code: j['code'] as String,
-        libelle: (j['libelle'] as String?) ?? (j['code'] as String),
-        familleCode: j['famille_code'] as String?,
-        familleLibelle: j['famille_libelle'] as String?,
-      );
+  factory PieceReferentiel.fromJson(Map<String, dynamic> j) => PieceReferentiel(
+    code: j['code'] as String,
+    libelle: (j['libelle'] as String?) ?? (j['code'] as String),
+    familleCode: j['famille_code'] as String?,
+    familleLibelle: j['famille_libelle'] as String?,
+  );
 
   final String code;
   final String libelle;
@@ -136,7 +135,8 @@ class LigneFactureMission {
   factory LigneFactureMission.fromJson(Map<String, dynamic> j) =>
       LigneFactureMission(
         pieceCode: (j['piece_code'] as String?) ?? '',
-        libelle: (j['libelle'] as String?) ?? ((j['piece_code'] as String?) ?? ''),
+        libelle:
+            (j['libelle'] as String?) ?? ((j['piece_code'] as String?) ?? ''),
         etat: (j['etat'] as String?) ?? 'neuf',
         quantite: (j['quantite'] as num?)?.toInt() ?? 0,
         annule: j['annule_le'] != null,
@@ -174,7 +174,7 @@ class ResultatEcriture {
     true,
     true,
     'Réseau absent : modification enregistrée sur le téléphone, elle partira '
-        'automatiquement dès le retour du réseau.',
+    'automatiquement dès le retour du réseau.',
   );
 
   factory ResultatEcriture.echec(String message) =>
@@ -289,21 +289,33 @@ class ProStockService {
 
     final res = await Future.wait([
       // 0 : flag (affichage uniquement — le serveur reste l'autorité).
-      _sb.from('app_config').select('value_int').eq(
-        'key', 'pro.profil_etendu.enabled').limit(1),
+      _sb
+          .from('app_config')
+          .select('value_int')
+          .eq('key', 'pro.profil_etendu.enabled')
+          .limit(1),
       // 1 : référentiel pièces actif (liste de pièces MonTotem EXISTANTE).
-      _sb.from('piece').select('code, libelle, famille_code').eq(
-        'actif', true).order('libelle'),
+      _sb
+          .from('piece')
+          .select('code, libelle, famille_code')
+          .eq('actif', true)
+          .order('libelle'),
       // 2 : familles (pour les libellés de filtre).
       _sb.from('piece_famille').select('code, libelle'),
       // 3 : MON étagère (RLS : propriétaire uniquement).
-      _sb.from('pro_stock_piece').select(
-        'piece_code, etat, quantite').eq('provider_id', uid),
+      _sb
+          .from('pro_stock_piece')
+          .select('piece_code, etat, quantite')
+          .eq('provider_id', uid),
     ]);
 
     final active =
-        ((res[0] as List).whereType<Map<String, dynamic>>().firstOrNull?['value_int']
-                as num?)?.toInt() == 1;
+        ((res[0] as List)
+                    .whereType<Map<String, dynamic>>()
+                    .firstOrNull?['value_int']
+                as num?)
+            ?.toInt() ==
+        1;
 
     final familles = <String, String>{
       for (final f in (res[2] as List).whereType<Map<String, dynamic>>())
@@ -313,10 +325,12 @@ class ProStockService {
     final catalogue = (res[1] as List)
         .whereType<Map<String, dynamic>>()
         .map((r) => Map<String, dynamic>.from(r))
-        .map((r) => PieceReferentiel.fromJson({
-          ...r,
-          'famille_libelle': familles[r['famille_code']],
-        }))
+        .map(
+          (r) => PieceReferentiel.fromJson({
+            ...r,
+            'famille_libelle': familles[r['famille_code']],
+          }),
+        )
         .toList(growable: false);
 
     final lignes = (res[3] as List)
@@ -325,11 +339,7 @@ class ProStockService {
         .map(LigneStock.fromJson)
         .toList(growable: false);
 
-    return ProStockEtat(
-      active: active,
-      catalogue: catalogue,
-      lignes: lignes,
-    );
+    return ProStockEtat(active: active, catalogue: catalogue, lignes: lignes);
   });
 
   /// Lignes de facture « pièces » d'une mission (RPC `mission_pieces_facture`,
@@ -366,11 +376,16 @@ class ProStockService {
     }
     final reference = OutboxService.nouvelleReference('prostock');
     try {
-      await _run(() => _sb.rpc('pro_definir_stock_piece', params: {
-        'p_piece_code': pieceCode,
-        'p_etat': etat,
-        'p_quantite': quantite,
-      }));
+      await _run(
+        () => _sb.rpc(
+          'pro_definir_stock_piece',
+          params: {
+            'p_piece_code': pieceCode,
+            'p_etat': etat,
+            'p_quantite': quantite,
+          },
+        ),
+      );
       return ResultatEcriture.ok;
     } on ProStockReseauException {
       final reseauAbsent = await _reseauIndisponible();
@@ -399,10 +414,10 @@ class ProStockService {
   /// Retire une ligne d'étagère VIDE (quantité 0) — le journal reste.
   Future<ResultatEcriture> retirerStock(String pieceCode, String etat) =>
       _run(() async {
-        await _sb.rpc('pro_retirer_stock_piece', params: {
-          'p_piece_code': pieceCode,
-          'p_etat': etat,
-        });
+        await _sb.rpc(
+          'pro_retirer_stock_piece',
+          params: {'p_piece_code': pieceCode, 'p_etat': etat},
+        );
         return ResultatEcriture.ok;
       });
 
@@ -421,18 +436,26 @@ class ProStockService {
     if (uid == null) {
       return const ResultatEcriture.echec('Session expirée. Reconnectez-vous.');
     }
-    final reference = clientRequestId ??
-        OutboxService.nouvelleReference('proutil');
+    final reference =
+        clientRequestId ?? OutboxService.nouvelleReference('proutil');
     try {
-      await _run(() => _sb.rpc('pro_utiliser_piece_intervention', params: {
-        'p_mission_id': missionId,
-        'p_piece_code': pieceCode,
-        'p_etat': etat,
-        'p_quantite': quantite,
-        'p_client_request_id': reference,
-      }));
-      return const ResultatEcriture._(true, false,
-          'Pièce utilisée : elle apparaîtra sur la facture de la mission.');
+      await _run(
+        () => _sb.rpc(
+          'pro_utiliser_piece_intervention',
+          params: {
+            'p_mission_id': missionId,
+            'p_piece_code': pieceCode,
+            'p_etat': etat,
+            'p_quantite': quantite,
+            'p_client_request_id': reference,
+          },
+        ),
+      );
+      return const ResultatEcriture._(
+        true,
+        false,
+        'Pièce utilisée : elle apparaîtra sur la facture de la mission.',
+      );
     } on ProStockReseauException {
       final reseauAbsent = await _reseauIndisponible();
       if (!reseauAbsent) {
@@ -467,13 +490,19 @@ class ProStockService {
     String pieceCode,
     String etat,
   ) => _run(() async {
-    await _sb.rpc('pro_annuler_utilisation_piece', params: {
-      'p_mission_id': missionId,
-      'p_piece_code': pieceCode,
-      'p_etat': etat,
-    });
-    return const ResultatEcriture._(true, false,
-        'Utilisation annulée : la pièce est retournée dans votre stock.');
+    await _sb.rpc(
+      'pro_annuler_utilisation_piece',
+      params: {
+        'p_mission_id': missionId,
+        'p_piece_code': pieceCode,
+        'p_etat': etat,
+      },
+    );
+    return const ResultatEcriture._(
+      true,
+      false,
+      'Utilisation annulée : la pièce est retournée dans votre stock.',
+    );
   });
 
   // ---------------------------------------------------------------------------
@@ -503,12 +532,16 @@ class ProStockService {
 
     final service = ProStockService();
     try {
-      await service._run(() => service._sb.rpc('pro_definir_stock_piece',
+      await service._run(
+        () => service._sb.rpc(
+          'pro_definir_stock_piece',
           params: {
             'p_piece_code': pieceCode,
             'p_etat': etat,
             'p_quantite': quantite,
-          }));
+          },
+        ),
+      );
       return true;
     } on ProStockReseauException {
       rethrow; // coupure : conservée, réessai avec délai.
@@ -537,16 +570,18 @@ class ProStockService {
 
     final service = ProStockService();
     try {
-      await service._run(() => service._sb.rpc(
-        'pro_utiliser_piece_intervention',
-        params: {
-          'p_mission_id': missionId,
-          'p_piece_code': pieceCode,
-          'p_etat': etat,
-          'p_quantite': quantite,
-          'p_client_request_id': reference,
-        },
-      ));
+      await service._run(
+        () => service._sb.rpc(
+          'pro_utiliser_piece_intervention',
+          params: {
+            'p_mission_id': missionId,
+            'p_piece_code': pieceCode,
+            'p_etat': etat,
+            'p_quantite': quantite,
+            'p_client_request_id': reference,
+          },
+        ),
+      );
       return true;
     } on ProStockReseauException {
       rethrow;
@@ -554,8 +589,11 @@ class ProStockService {
       // Refus définitif — typiquement STOCK INSUFFISANT au retour du réseau :
       // la tâche est retirée et le pro est informé clairement (le message
       // serveur est conservé dans le log pour l'écran).
-      developer.log('Utilisation refusée au rejeu : ${e.message}',
-          error: e, name: 'ProStock');
+      developer.log(
+        'Utilisation refusée au rejeu : ${e.message}',
+        error: e,
+        name: 'ProStock',
+      );
       return false;
     }
   }

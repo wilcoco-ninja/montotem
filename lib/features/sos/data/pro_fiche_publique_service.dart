@@ -26,12 +26,12 @@ class ProFichePubliqueService {
   Future<ProFichePublique?> charger(String providerId) async {
     if (providerId.isEmpty) return null;
     try {
-      final data = await _sb.rpc('pro_fiche_publique',
-          params: {'p_provider_id': providerId});
-      if (data is! Map) return null;
-      return ProFichePublique.fromJson(
-        Map<String, dynamic>.from(data as Map),
+      final data = await _sb.rpc(
+        'pro_fiche_publique',
+        params: {'p_provider_id': providerId},
       );
+      if (data is! Map) return null;
+      return ProFichePublique.fromJson(Map<String, dynamic>.from(data as Map));
     } catch (_) {
       // Flag désactivé / prestataire inconnu / réseau : rien ne s'affiche.
       return null;
@@ -49,12 +49,14 @@ class ProFichePublique {
   });
 
   factory ProFichePublique.fromJson(Map<String, dynamic> j) {
-    final metiers = (j['metiers'] as List?)
+    final metiers =
+        (j['metiers'] as List?)
             ?.whereType<Map<String, dynamic>>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList() ??
         const <Map<String, dynamic>>[];
-    final lieux = (j['lieux'] as List?)
+    final lieux =
+        (j['lieux'] as List?)
             ?.whereType<Map<String, dynamic>>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList() ??
@@ -65,7 +67,8 @@ class ProFichePublique {
           .map(ProFicheMetier.fromJson)
           .where((m) => m.verifie)
           .toList(growable: false),
-      interventionsReussies: (j['interventions_reussies'] as num?)?.toInt() ?? 0,
+      interventionsReussies:
+          (j['interventions_reussies'] as num?)?.toInt() ?? 0,
       lieux: lieux.map(ProFicheLieu.fromJson).toList(growable: false),
     );
   }
@@ -86,10 +89,12 @@ class ProFichePublique {
     for (final l in lieux) {
       if (l.estMobile) {
         final rayon = l.rayonKm;
-        out.add(rayon == null
-            ? 'Se déplace chez vous'
-            : 'Se déplace chez vous (jusqu\'à '
-                '${rayon.toStringAsFixed(0)} km)');
+        out.add(
+          rayon == null
+              ? 'Se déplace chez vous'
+              : 'Se déplace chez vous (jusqu\'à '
+                    '${rayon.toStringAsFixed(0)} km)',
+        );
       } else if (l.repereLocal != null && l.repereLocal!.isNotEmpty) {
         out.add('Atelier à ${l.repereLocal}');
       }

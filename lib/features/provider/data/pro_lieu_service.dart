@@ -85,9 +85,8 @@ class ProLieu {
 }
 
 class ProLieuService {
-  ProLieuService({
-    String? Function()? uidProvider,
-  }) : _uidProvider = uidProvider ?? _supabaseUid;
+  ProLieuService({String? Function()? uidProvider})
+    : _uidProvider = uidProvider ?? _supabaseUid;
 
   static String? _supabaseUid() =>
       Supabase.instance.client.auth.currentUser?.id;
@@ -160,11 +159,15 @@ class ProLieuService {
 
   /// Rayon maximum autorisé (app_config, jamais codé en dur côté métier).
   Future<int> rayonMaximum() => _run(() async {
-    final res = await _sb.from('app_config').select('value_int').eq(
-      'key', 'pro_mobile_rayon_max_km').limit(1);
+    final res = await _sb
+        .from('app_config')
+        .select('value_int')
+        .eq('key', 'pro_mobile_rayon_max_km')
+        .limit(1);
     return ((res as List)
-            .whereType<Map<String, dynamic>>()
-            .firstOrNull?['value_int'] as num?)
+                    .whereType<Map<String, dynamic>>()
+                    .firstOrNull?['value_int']
+                as num?)
             ?.toInt() ??
         50;
   });
@@ -180,8 +183,10 @@ class ProLieuService {
     double? longitude,
     int? rayonKm,
     String? clientRequestId,
-  }) =>
-      _run(() => _sb.rpc('pro_declarer_lieu', params: {
+  }) => _run(
+    () => _sb.rpc(
+      'pro_declarer_lieu',
+      params: {
         'p_type': type,
         'p_libelle': libelle,
         'p_adresse_texte': adresseTexte,
@@ -191,7 +196,9 @@ class ProLieuService {
         'p_rayon_deplacement_km': rayonKm,
         'p_horaires': null,
         'p_client_request_id': clientRequestId,
-      }));
+      },
+    ),
+  );
 
   /// Modifie SON propre lieu (le type est immuable, la vérification est
   /// annulée côté serveur).
@@ -203,8 +210,10 @@ class ProLieuService {
     double? latitude,
     double? longitude,
     int? rayonKm,
-  }) =>
-      _run(() => _sb.rpc('pro_modifier_lieu', params: {
+  }) => _run(
+    () => _sb.rpc(
+      'pro_modifier_lieu',
+      params: {
         'p_lieu_id': lieuId,
         'p_libelle': libelle,
         'p_adresse_texte': adresseTexte,
@@ -213,7 +222,9 @@ class ProLieuService {
         'p_longitude': longitude,
         'p_rayon_deplacement_km': rayonKm,
         'p_horaires': null,
-      }));
+      },
+    ),
+  );
 
   /// Supprime un de ses lieux.
   Future<void> supprimerLieu(String lieuId) =>

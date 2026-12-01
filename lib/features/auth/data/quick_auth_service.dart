@@ -93,10 +93,7 @@ class QuickAuthService {
   /// (email vs sms).
   Future<void> sendOtpEmail(String email) async {
     try {
-      await _sb.auth.signInWithOtp(
-        email: email,
-        shouldCreateUser: false,
-      );
+      await _sb.auth.signInWithOtp(email: email, shouldCreateUser: false);
     } on AuthException catch (e) {
       developer.log('sendOtpEmail', error: e, name: 'QuickAuthService');
       throw QuickAuthException(_authMessage(e));

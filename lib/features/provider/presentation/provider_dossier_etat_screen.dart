@@ -38,8 +38,7 @@ class ProviderDossierEtatScreen extends StatefulWidget {
       _ProviderDossierEtatScreenState();
 }
 
-class _ProviderDossierEtatScreenState
-    extends State<ProviderDossierEtatScreen> {
+class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
   late final ProCompteService _service = widget.service ?? ProCompteService();
   final QuickAuthService _auth = QuickAuthService();
 
@@ -74,8 +73,9 @@ class _ProviderDossierEtatScreenState
       final delai = await _service.delaiTraitementHeures();
       ProVisibiliteEtat? visibilite;
       try {
-        visibilite =
-            await _service.visibiliteEtat(niveauPanne: _niveauVisibilite);
+        visibilite = await _service.visibiliteEtat(
+          niveauPanne: _niveauVisibilite,
+        );
       } on ProCompteException catch (_) {
         // Flag R7 fermé ou RPC indisponible : carte masquée, l'écran
         // de dossier reste pleinement utilisable.
@@ -112,15 +112,11 @@ class _ProviderDossierEtatScreenState
   Future<void> _confirmerParSms({required bool whatsapp}) async {
     final phone = _contactsSession.$1;
     if (phone == null || phone.isEmpty) {
-      _msg(
-        'Aucun numéro de téléphone sur votre compte : confirmez par email.',
-      );
+      _msg('Aucun numéro de téléphone sur votre compte : confirmez par email.');
       return;
     }
     await _envoyerPuisVerifier(
-      titre: whatsapp
-          ? 'Code envoyé par WhatsApp'
-          : 'Code envoyé par SMS',
+      titre: whatsapp ? 'Code envoyé par WhatsApp' : 'Code envoyé par SMS',
       consigne: 'Saisissez le code reçu au numéro de votre compte.',
       envoyer: () => _auth.sendOtp(
         phone,
@@ -134,9 +130,7 @@ class _ProviderDossierEtatScreenState
   Future<void> _confirmerParEmail() async {
     final email = _contactsSession.$2;
     if (email == null || email.isEmpty) {
-      _msg(
-        'Aucune adresse email sur votre compte : confirmez par SMS.',
-      );
+      _msg('Aucune adresse email sur votre compte : confirmez par SMS.');
       return;
     }
     await _envoyerPuisVerifier(
@@ -300,62 +294,58 @@ class _ProviderDossierEtatScreenState
     final etat = _etat.etat;
     final (couleur, icone, message) = switch (etat) {
       ProCompteEtat.inscrit => (
-          scheme.primary,
-          Icons.person_outline_rounded,
-          'Votre inscription est créée. Confirmez votre contact pour '
-              'continuer.',
-        ),
+        scheme.primary,
+        Icons.person_outline_rounded,
+        'Votre inscription est créée. Confirmez votre contact pour '
+            'continuer.',
+      ),
       ProCompteEtat.contactConfirme => (
-          scheme.secondary,
-          Icons.mark_email_read_outlined,
-          'Contact confirmé : soumettez votre dossier pour l\'examen.',
-        ),
+        scheme.secondary,
+        Icons.mark_email_read_outlined,
+        'Contact confirmé : soumettez votre dossier pour l\'examen.',
+      ),
       ProCompteEtat.dossierSoumis => (
-          scheme.tertiary,
-          Icons.schedule_rounded,
-          'Dossier reçu : votre examen est en file. Réponse annoncée sous '
-              '~$_delaiHeures h.',
-        ),
+        scheme.tertiary,
+        Icons.schedule_rounded,
+        'Dossier reçu : votre examen est en file. Réponse annoncée sous '
+            '~$_delaiHeures h.',
+      ),
       ProCompteEtat.enVerification => (
-          scheme.tertiary,
-          Icons.fact_check_outlined,
-          'Votre dossier est en cours d\'examen par l\'équipe partenaires. '
-              'Réponse annoncée sous ~$_delaiHeures h.',
-        ),
+        scheme.tertiary,
+        Icons.fact_check_outlined,
+        'Votre dossier est en cours d\'examen par l\'équipe partenaires. '
+            'Réponse annoncée sous ~$_delaiHeures h.',
+      ),
       ProCompteEtat.verifie => (
-          scheme.secondary,
-          Icons.verified_outlined,
-          'Votre dossier est vérifié : votre profil est renforcé auprès des '
-              'clients.',
-        ),
+        scheme.secondary,
+        Icons.verified_outlined,
+        'Votre dossier est vérifié : votre profil est renforcé auprès des '
+            'clients.',
+      ),
       ProCompteEtat.refuse => (
-          AppColors.emergency,
-          Icons.error_outline_rounded,
-          'Votre dossier a été refusé. L\'équipe partenaires peut vous '
-              'réouvrir la soumission après correction.',
-        ),
+        AppColors.emergency,
+        Icons.error_outline_rounded,
+        'Votre dossier a été refusé. L\'équipe partenaires peut vous '
+            'réouvrir la soumission après correction.',
+      ),
       ProCompteEtat.suspendu => (
-          AppColors.emergency,
-          Icons.block_rounded,
-          'Votre compte est suspendu : contactez notre équipe.',
-        ),
+        AppColors.emergency,
+        Icons.block_rounded,
+        'Votre compte est suspendu : contactez notre équipe.',
+      ),
     };
     return SoftCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          StatusPill(
-            label: etat.libelle,
-            color: couleur,
-            icon: icone,
-          ),
+          StatusPill(label: etat.libelle, color: couleur, icon: icone),
           const SizedBox(height: 12),
           Text(message, style: Theme.of(context).textTheme.bodyLarge),
           if (_etat.majLe != null) ...[
             const SizedBox(height: 8),
             Text(
               'Dernière mise à jour : '
-                  '${_formatDate(_etat.majLe!)}',
+              '${_formatDate(_etat.majLe!)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -389,13 +379,13 @@ class _ProviderDossierEtatScreenState
                     i < indiceCourant
                         ? Icons.check_circle_rounded
                         : i == indiceCourant
-                            ? Icons.radio_button_checked_rounded
-                            : Icons.radio_button_off_rounded,
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_rounded,
                     color: i < indiceCourant
                         ? scheme.secondary
                         : i == indiceCourant
-                            ? scheme.primary
-                            : scheme.outline,
+                        ? scheme.primary
+                        : scheme.outline,
                     size: 22,
                   ),
                   const SizedBox(width: 10),
@@ -403,10 +393,10 @@ class _ProviderDossierEtatScreenState
                     child: Text(
                       etapes[i].libelle,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            fontWeight: i == indiceCourant
-                                ? FontWeight.w800
-                                : FontWeight.w500,
-                          ),
+                        fontWeight: i == indiceCourant
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -504,10 +494,7 @@ class _ProviderDossierEtatScreenState
           ),
           if (v.message.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(
-              v.message,
-              style: const TextStyle(fontSize: 13),
-            ),
+            Text(v.message, style: const TextStyle(fontSize: 13)),
           ],
           const SizedBox(height: 8),
           const Text(

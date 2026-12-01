@@ -24,37 +24,35 @@ PieceAVerifier _piece({
   String id = 'doc-1',
   int jours = 2,
   String statut = 'soumis',
-}) =>
-    PieceAVerifier(
-      id: id,
-      providerId: '11111111-1111-1111-1111-111111111111',
-      nom: 'Atelier Zinsou',
-      telephone: '+22990000001',
-      metiers: const ['mecanicien_moto'],
-      typeCode: 'cqm',
-      typeLibelle: 'CQM',
-      statut: statut,
-      mime: 'image/jpeg',
-      taille: 240000,
-      soumisLe: DateTime(2026, 11, 1),
-      joursAttente: jours,
-    );
+}) => PieceAVerifier(
+  id: id,
+  providerId: '11111111-1111-1111-1111-111111111111',
+  nom: 'Atelier Zinsou',
+  telephone: '+22990000001',
+  metiers: const ['mecanicien_moto'],
+  typeCode: 'cqm',
+  typeLibelle: 'CQM',
+  statut: statut,
+  mime: 'image/jpeg',
+  taille: 240000,
+  soumisLe: DateTime(2026, 11, 1),
+  joursAttente: jours,
+);
 
 PropositionReferentiel _prop({
   String id = 'prop-1',
   String type = 'metier',
   String statut = 'en_attente',
   String? fusionDans,
-}) =>
-    PropositionReferentiel(
-      id: id,
-      type: type,
-      libelle: 'Soudeur aluminium',
-      description: 'Réparation de carrosserie aluminium',
-      statut: statut,
-      creeLe: DateTime(2026, 11, 5),
-      fusionDans: fusionDans,
-    );
+}) => PropositionReferentiel(
+  id: id,
+  type: type,
+  libelle: 'Soudeur aluminium',
+  description: 'Réparation de carrosserie aluminium',
+  statut: statut,
+  creeLe: DateTime(2026, 11, 5),
+  fusionDans: fusionDans,
+);
 
 /// Faux service : aucune lecture directe Supabase (toutes surchargées),
 /// appels RPC enregistrés dans [appels]. Les erreurs serveur peuvent être
@@ -163,19 +161,18 @@ class _FakePartenairesService extends AdminPartenairesService {
   @override
   Future<List<PropositionReferentiel>> chargerPropositions({
     bool enAttenteSeulement = true,
-  }) async =>
-      _propositions
-          .where((p) => !enAttenteSeulement || p.statut == 'en_attente')
-          .toList();
+  }) async => _propositions
+      .where((p) => !enAttenteSeulement || p.statut == 'en_attente')
+      .toList();
 
   @override
   Future<List<EntreeReferentiel>> chargerMetiers() async => _metiers;
 
   @override
   Future<List<EntreeReferentiel>> chargerTypesJustificatifs() async => const [
-        EntreeReferentiel(code: 'cqm', libelle: 'CQM'),
-        EntreeReferentiel(code: 'permis_c', libelle: 'Permis C'),
-      ];
+    EntreeReferentiel(code: 'cqm', libelle: 'CQM'),
+    EntreeReferentiel(code: 'permis_c', libelle: 'Permis C'),
+  ];
 
   @override
   Future<List<EntreeReferentiel>> chargerCiblesFusion(String type) async =>
@@ -185,19 +182,18 @@ class _FakePartenairesService extends AdminPartenairesService {
   Future<String> urlOuvrirDocument(
     String documentId, {
     int dureeSecondes = dureeUrlMaxSecondes,
-  }) async =>
-      'https://signe.test/fichier?token=court';
+  }) async => 'https://signe.test/fichier?token=court';
 
   @override
   Future<List<CompetenceProAdmin>> chargerCompetencesPro(
     String providerId,
   ) async => const [
-        CompetenceProAdmin(
-          competenceCode: 'SYSTEME_ELECTRIQUE',
-          libelle: 'Système électrique',
-          niveauDeclare: 2,
-        ),
-      ];
+    CompetenceProAdmin(
+      competenceCode: 'SYSTEME_ELECTRIQUE',
+      libelle: 'Système électrique',
+      niveauDeclare: 2,
+    ),
+  ];
 }
 
 Future<void> _pomper(WidgetTester tester) async {
@@ -208,123 +204,130 @@ Future<void> _pomper(WidgetTester tester) async {
 void main() {
   group('File des pièces (R5.1)', () {
     testWidgets(
-        'affiche les pièces, le badge d\u2019ancienneté et jamais de chemin',
-        (tester) async {
-      final service = _FakePartenairesService(
-        pieces: [
-          _piece(id: 'doc-frais', jours: 2),
-          _piece(id: 'doc-vieux', jours: 12),
-        ],
-        metiers: const [
-          EntreeReferentiel(code: 'mecanicien_moto', libelle: 'Mécanicien moto'),
-        ],
-      );
+      'affiche les pièces, le badge d\u2019ancienneté et jamais de chemin',
+      (tester) async {
+        final service = _FakePartenairesService(
+          pieces: [
+            _piece(id: 'doc-frais', jours: 2),
+            _piece(id: 'doc-vieux', jours: 12),
+          ],
+          metiers: const [
+            EntreeReferentiel(
+              code: 'mecanicien_moto',
+              libelle: 'Mécanicien moto',
+            ),
+          ],
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(home: AdminPiecesScreen(service: service)),
-      );
-      await _pomper(tester);
+        await tester.pumpWidget(
+          MaterialApp(home: AdminPiecesScreen(service: service)),
+        );
+        await _pomper(tester);
 
-      expect(find.text('Atelier Zinsou'), findsNWidgets(2));
-      // Badge d'ancienneté : ≥ 7 jours seulement.
-      expect(find.text('12 j d\'attente'), findsOneWidget);
-      expect(find.text('2 j d\'attente'), findsNothing);
-      // Aucune exception de rendu (aucun chemin exposé).
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.text('Atelier Zinsou'), findsNWidgets(2));
+        // Badge d'ancienneté : ≥ 7 jours seulement.
+        expect(find.text('12 j d\'attente'), findsOneWidget);
+        expect(find.text('2 j d\'attente'), findsNothing);
+        // Aucune exception de rendu (aucun chemin exposé).
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('le filtre de statut relance la charge avec la valeur choisie',
-        (tester) async {
-      final service = _FakePartenairesService(
-        pieces: [_piece()],
-        metiers: const [
-          EntreeReferentiel(code: 'mecanicien_moto', libelle: 'Mécanicien moto'),
-        ],
-      );
+    testWidgets(
+      'le filtre de statut relance la charge avec la valeur choisie',
+      (tester) async {
+        final service = _FakePartenairesService(
+          pieces: [_piece()],
+          metiers: const [
+            EntreeReferentiel(
+              code: 'mecanicien_moto',
+              libelle: 'Mécanicien moto',
+            ),
+          ],
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(home: AdminPiecesScreen(service: service)),
-      );
-      await _pomper(tester);
+        await tester.pumpWidget(
+          MaterialApp(home: AdminPiecesScreen(service: service)),
+        );
+        await _pomper(tester);
 
-      await tester.tap(find.text('Refusées'));
-      await _pomper(tester);
+        await tester.tap(find.text('Refusées'));
+        await _pomper(tester);
 
-      expect(service.appels['admin_file_documents']?['p_statut'], 'refuse');
-    });
+        expect(service.appels['admin_file_documents']?['p_statut'], 'refuse');
+      },
+    );
 
-    testWidgets('refus sans motif IMPOSSIBLE : bouton désactivé tant que vide',
-        (tester) async {
-      final service = _FakePartenairesService(pieces: [_piece()]);
+    testWidgets(
+      'refus sans motif IMPOSSIBLE : bouton désactivé tant que vide',
+      (tester) async {
+        final service = _FakePartenairesService(pieces: [_piece()]);
 
-      await tester.pumpWidget(
-        MaterialApp(home: AdminPiecesScreen(service: service)),
-      );
-      await _pomper(tester);
+        await tester.pumpWidget(
+          MaterialApp(home: AdminPiecesScreen(service: service)),
+        );
+        await _pomper(tester);
 
-      // Ouvre le dialogue de refus (bouton « Refuser » de la carte).
-      final boutonsRefuser = find.widgetWithText(AppButton, 'Refuser');
-      await tester.tap(boutonsRefuser.last);
-      await tester.pumpAndSettle();
+        // Ouvre le dialogue de refus (bouton « Refuser » de la carte).
+        final boutonsRefuser = find.widgetWithText(AppButton, 'Refuser');
+        await tester.tap(boutonsRefuser.last);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Motif du refus (obligatoire, visible par le pro)'),
-          findsOneWidget);
+        expect(
+          find.text('Motif du refus (obligatoire, visible par le pro)'),
+          findsOneWidget,
+        );
 
-      // Bouton « Refuser » du dialogue désactivé tant que le motif est vide.
-      final boutonDialogue = find.widgetWithText(FilledButton, 'Refuser').last;
-      expect(
-        tester.widget<FilledButton>(boutonDialogue).onPressed,
-        isNull,
-      );
+        // Bouton « Refuser » du dialogue désactivé tant que le motif est vide.
+        final boutonDialogue = find
+            .widgetWithText(FilledButton, 'Refuser')
+            .last;
+        expect(tester.widget<FilledButton>(boutonDialogue).onPressed, isNull);
 
-      // La saisie d'un motif active le bouton.
-      await tester.enterText(
-        find.byType(TextField).last,
-        'Photo illisible.',
-      );
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<FilledButton>(boutonDialogue).onPressed,
-        isNotNull,
-      );
+        // La saisie d'un motif active le bouton.
+        await tester.enterText(find.byType(TextField).last, 'Photo illisible.');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<FilledButton>(boutonDialogue).onPressed,
+          isNotNull,
+        );
 
-      await tester.tap(boutonDialogue);
-      await tester.pumpAndSettle();
-      expect(service.documentsRefuses, hasLength(1));
-      expect(service.documentsRefuses.first.$2, 'Photo illisible.');
-    });
+        await tester.tap(boutonDialogue);
+        await tester.pumpAndSettle();
+        expect(service.documentsRefuses, hasLength(1));
+        expect(service.documentsRefuses.first.$2, 'Photo illisible.');
+      },
+    );
   });
 
   group('Propositions de référentiel (R5.3)', () {
-    testWidgets('accepter crée l\u2019entrée dans le référentiel (code affiché)',
-        (tester) async {
-      final service = _FakePartenairesService(
-        propositions: [_prop()],
-      );
+    testWidgets(
+      'accepter crée l\u2019entrée dans le référentiel (code affiché)',
+      (tester) async {
+        final service = _FakePartenairesService(propositions: [_prop()]);
 
-      await tester.pumpWidget(
-        MaterialApp(home: AdminPropositionsScreen(service: service)),
-      );
-      await _pomper(tester);
+        await tester.pumpWidget(
+          MaterialApp(home: AdminPropositionsScreen(service: service)),
+        );
+        await _pomper(tester);
 
-      expect(find.text('Soudeur aluminium'), findsOneWidget);
-      expect(find.text('Métier'), findsOneWidget);
+        expect(find.text('Soudeur aluminium'), findsOneWidget);
+        expect(find.text('Métier'), findsOneWidget);
 
-      await tester.tap(find.text('Accepter (créer)'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Accepter et créer'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Accepter (créer)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Accepter et créer'));
+        await tester.pumpAndSettle();
 
-      expect(service.propositionsAcceptees, ['prop-1']);
-      // Le code créé est annoncé à l'administrateur.
-      expect(find.byType(SnackBar), findsOneWidget);
-      expect(find.textContaining('metier:soudeur_aluminium'), findsOneWidget);
-    });
+        expect(service.propositionsAcceptees, ['prop-1']);
+        // Le code créé est annoncé à l'administrateur.
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.textContaining('metier:soudeur_aluminium'), findsOneWidget);
+      },
+    );
 
     testWidgets('refuser exige un motif obligatoire', (tester) async {
-      final service = _FakePartenairesService(
-        propositions: [_prop()],
-      );
+      final service = _FakePartenairesService(propositions: [_prop()]);
 
       await tester.pumpWidget(
         MaterialApp(home: AdminPropositionsScreen(service: service)),
@@ -343,10 +346,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField).last, 'Doublon existant.');
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<FilledButton>(boutonRefuser).onPressed,
-        isNotNull,
-      );
+      expect(tester.widget<FilledButton>(boutonRefuser).onPressed, isNotNull);
 
       await tester.tap(boutonRefuser);
       await tester.pumpAndSettle();
@@ -354,8 +354,9 @@ void main() {
       expect(service.propositionsRefusees.first.$2, 'Doublon existant.');
     });
 
-    testWidgets('fusionner avec un alias : choix de la cible existante',
-        (tester) async {
+    testWidgets('fusionner avec un alias : choix de la cible existante', (
+      tester,
+    ) async {
       final service = _FakePartenairesService(
         propositions: [_prop()],
         ciblesFusion: {
@@ -377,9 +378,7 @@ void main() {
       expect(find.text('Entrée existante'), findsOneWidget);
 
       // Choisir « Soudeur (soudeur) » dans le dropdown.
-      await tester.tap(
-        find.byType(DropdownButtonFormField<EntreeReferentiel>),
-      );
+      await tester.tap(find.byType(DropdownButtonFormField<EntreeReferentiel>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Soudeur (soudeur)').last);
       await tester.pumpAndSettle();
@@ -395,28 +394,29 @@ void main() {
 
   group('Non-admin refusé (R5.5)', () {
     testWidgets(
-        'le message serveur est traduit clairement pour l\u2019admin UI',
-        (tester) async {
-      final service = _FakePartenairesService(
-        pieces: [_piece()],
-        erreursRpc: {
-          'admin_file_documents': PostgrestException(
-            message: 'Réservé aux administrateurs',
-            code: '42501',
-          ),
-        },
-      );
+      'le message serveur est traduit clairement pour l\u2019admin UI',
+      (tester) async {
+        final service = _FakePartenairesService(
+          pieces: [_piece()],
+          erreursRpc: {
+            'admin_file_documents': PostgrestException(
+              message: 'Réservé aux administrateurs',
+              code: '42501',
+            ),
+          },
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(home: AdminPiecesScreen(service: service)),
-      );
-      await _pomper(tester);
+        await tester.pumpWidget(
+          MaterialApp(home: AdminPiecesScreen(service: service)),
+        );
+        await _pomper(tester);
 
-      expect(
-        find.text('Action réservée aux administrateurs.'),
-        findsOneWidget,
-      );
-    });
+        expect(
+          find.text('Action réservée aux administrateurs.'),
+          findsOneWidget,
+        );
+      },
+    );
 
     test('le mapping ne révèle jamais le message SQL brut', () async {
       final service = _FakePartenairesService(

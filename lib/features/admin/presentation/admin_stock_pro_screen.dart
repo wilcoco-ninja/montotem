@@ -79,101 +79,110 @@ class _AdminStockProScreenState extends State<AdminStockProScreen> {
       body: _chargement
           ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
           : _erreur != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      _erreur!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: scheme.error),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  _erreur!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: scheme.error),
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _charger,
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.visibility_outlined,
+                          size: 16,
+                          color: scheme.outline,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Lecture seule — cette consultation est '
+                            'enregistrée dans le journal d\'audit.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.outline,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _charger,
-                  child: ListView(
-                    padding: const EdgeInsets.all(12),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Row(
+                  if (_stock != null && !_stock!.existe)
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('Prestataire inconnu.'),
+                    )
+                  else ...[
+                    Text(
+                      'Étagère',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    if (_stock == null || _stock!.etagere.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text('Étagère vide.'),
+                      )
+                    else
+                      SoftCard(
+                        child: Column(
                           children: [
-                            Icon(Icons.visibility_outlined,
-                                size: 16, color: scheme.outline),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'Lecture seule — cette consultation est '
-                                'enregistrée dans le journal d\'audit.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.outline,
-                                ),
-                              ),
-                            ),
+                            for (final ligne in _stock!.etagere)
+                              _ligneEtagere(ligne),
                           ],
                         ),
                       ),
-                      if (_stock != null && !_stock!.existe)
-                        const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('Prestataire inconnu.'),
-                        )
-                      else ...[
-                        Text('Étagère',
-                            style: Theme.of(context).textTheme.titleMedium),
-                        if (_stock == null || _stock!.etagere.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.all(8),
-                            child: Text('Étagère vide.'),
-                          )
-                        else
-                          SoftCard(
-                            child: Column(
-                              children: [
-                                for (final ligne in _stock!.etagere)
-                                  _ligneEtagere(ligne),
-                              ],
-                            ),
-                          ),
-                        const SizedBox(height: 16),
-                        Text('Derniers mouvements (50)',
-                            style: Theme.of(context).textTheme.titleMedium),
-                        if (_stock == null || _stock!.mouvements.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.all(8),
-                            child: Text('Aucun mouvement.'),
-                          )
-                        else
-                          SoftCard(
-                            child: Column(
-                              children: [
-                                for (final m in _stock!.mouvements)
-                                  _ligneMouvement(m),
-                              ],
-                            ),
-                          ),
-                        const SizedBox(height: 16),
-                        Text('Lignes de facture non annulées',
-                            style: Theme.of(context).textTheme.titleMedium),
-                        if (_stock == null || _stock!.factureLignes.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.all(8),
-                            child: Text('Aucune ligne.'),
-                          )
-                        else
-                          SoftCard(
-                            child: Column(
-                              children: [
-                                for (final l in _stock!.factureLignes)
-                                  _ligneFacture(l),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ],
-                  ),
-                ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Derniers mouvements (50)',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    if (_stock == null || _stock!.mouvements.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text('Aucun mouvement.'),
+                      )
+                    else
+                      SoftCard(
+                        child: Column(
+                          children: [
+                            for (final m in _stock!.mouvements)
+                              _ligneMouvement(m),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Lignes de facture non annulées',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    if (_stock == null || _stock!.factureLignes.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text('Aucune ligne.'),
+                      )
+                    else
+                      SoftCard(
+                        child: Column(
+                          children: [
+                            for (final l in _stock!.factureLignes)
+                              _ligneFacture(l),
+                          ],
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
     );
   }
 

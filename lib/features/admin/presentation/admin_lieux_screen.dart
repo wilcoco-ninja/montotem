@@ -202,34 +202,29 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
           ),
           Expanded(
             child: _chargement
-                ? const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
                 : _erreur != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            _erreur!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: scheme.error),
-                          ),
-                        ),
-                      )
-                    : _lieux.isEmpty
-                        ? const Center(
-                            child: Text('Aucun lieu dans cette file.'),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: () => _charger(silencieux: true),
-                            child: ListView.separated(
-                              padding: const EdgeInsets.all(12),
-                              itemCount: _lieux.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 8),
-                              itemBuilder: (context, i) => _carteLieu(_lieux[i]),
-                            ),
-                          ),
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _erreur!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ),
+                  )
+                : _lieux.isEmpty
+                ? const Center(child: Text('Aucun lieu dans cette file.'))
+                : RefreshIndicator(
+                    onRefresh: () => _charger(silencieux: true),
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: _lieux.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, i) => _carteLieu(_lieux[i]),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -272,7 +267,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
             Text(
               '${lieu.libelleType} · ${lieu.libelle}'
               '${lieu.joursAttente != null ? ' · en attente depuis '
-                  '${lieu.joursAttente} j' : ''}',
+                        '${lieu.joursAttente} j' : ''}',
               style: TextStyle(fontSize: 13, color: scheme.onSurface),
             ),
             if (lieu.estMobile && lieu.rayonKm != null)

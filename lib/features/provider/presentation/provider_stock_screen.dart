@@ -4,6 +4,7 @@ import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
 import 'package:montotem/features/provider/data/pro_stock_service.dart';
+
 import 'provider_proposition_form.dart';
 
 /// Écran « Mon stock de pièces » (phase R6, points B + C + E) — étagère
@@ -56,12 +57,14 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
 
   List<PieceReferentiel> get _filtrees {
     final q = _recherche.trim().toLowerCase();
-    return _etat.catalogue.where((p) {
-      if (_famille != null && p.libelleFamille != _famille) return false;
-      if (q.isEmpty) return true;
-      return p.libelle.toLowerCase().contains(q) ||
-          p.code.toLowerCase().contains(q);
-    }).toList(growable: false);
+    return _etat.catalogue
+        .where((p) {
+          if (_famille != null && p.libelleFamille != _famille) return false;
+          if (q.isEmpty) return true;
+          return p.libelle.toLowerCase().contains(q) ||
+              p.code.toLowerCase().contains(q);
+        })
+        .toList(growable: false);
   }
 
   @override
@@ -94,7 +97,11 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
   Future<void> _definir(PieceReferentiel piece, String etat, int quantite) =>
       _definirParCode(piece.code, etat, quantite);
 
-  Future<void> _definirParCode(String pieceCode, String etat, int quantite) async {
+  Future<void> _definirParCode(
+    String pieceCode,
+    String etat,
+    int quantite,
+  ) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
@@ -169,8 +176,9 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Retirer cette ligne de l\'étagère ?'),
         content: const Text(
-            'Vous ne pouvez retirer une pièce que lorsque sa quantité est à '
-            'zéro. L\'historique de vos mouvements reste conservé.'),
+          'Vous ne pouvez retirer une pièce que lorsque sa quantité est à '
+          'zéro. L\'historique de vos mouvements reste conservé.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -226,8 +234,11 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.lock_outline,
-                                size: 18, color: scheme.secondary),
+                            Icon(
+                              Icons.lock_outline,
+                              size: 18,
+                              color: scheme.secondary,
+                            ),
                             const SizedBox(width: 6),
                             const Expanded(
                               child: Text(
@@ -246,8 +257,7 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
                             'La fonctionnalité profil étendu est actuellement '
                             'désactivée : vos modifications seront refusées '
                             'jusqu\'à son activation.',
-                            style: TextStyle(
-                                fontSize: 13, color: scheme.error),
+                            style: TextStyle(fontSize: 13, color: scheme.error),
                           ),
                         ],
                         const SizedBox(height: 12),
@@ -298,9 +308,9 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
                               child: Text(
                                 _etat.catalogue.isEmpty
                                     ? 'La liste de pièces est vide pour le '
-                                        'moment.'
+                                          'moment.'
                                     : 'Aucune pièce ne correspond à votre '
-                                        'recherche.',
+                                          'recherche.',
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -343,16 +353,18 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
                   child: Text(
                     piece.libelle,
                     style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w600),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .secondaryContainer,
+                    color: Theme.of(context).colorScheme.secondaryContainer,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -365,14 +377,7 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(
-                  child: _compteur(
-                    piece.code,
-                    'neuf',
-                    'Neuf',
-                    qNeuf,
-                  ),
-                ),
+                Expanded(child: _compteur(piece.code, 'neuf', 'Neuf', qNeuf)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _compteur(
@@ -424,8 +429,10 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
       ),
       child: Column(
         children: [
-          Text(label,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

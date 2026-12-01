@@ -78,7 +78,9 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
     } on LocationPermissionException {
       _msg('Autorisez la localisation pour signaler votre position.');
     } on LocationTimeoutException {
-      _msg('Position GPS trop lente : réessayez dehors ou près d\'une fenêtre.');
+      _msg(
+        'Position GPS trop lente : réessayez dehors ou près d\'une fenêtre.',
+      );
     } catch (_) {
       _msg('Position GPS indisponible pour le moment.');
     }
@@ -111,8 +113,10 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                   children: [
                     const Text(
                       'Votre atelier, garage ou boutique',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -127,8 +131,7 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                     TextField(
                       controller: repereCtrl,
                       decoration: const InputDecoration(
-                        labelText:
-                            'Repère local (ex. : face station Total, derrière le marché)',
+                        labelText: 'Repère local (ex. : face station Total, derrière le marché)',
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.signpost_outlined),
                       ),
@@ -136,11 +139,13 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.gps_fixed),
-                      label: Text(gps == null
-                          ? 'Capturer ma position GPS'
-                          : 'Position capturée '
-                              '(${gps!.latitude.toStringAsFixed(4)}, '
-                              '${gps!.longitude.toStringAsFixed(4)})'),
+                      label: Text(
+                        gps == null
+                            ? 'Capturer ma position GPS'
+                            : 'Position capturée '
+                                  '(${gps!.latitude.toStringAsFixed(4)}, '
+                                  '${gps!.longitude.toStringAsFixed(4)})',
+                      ),
                       onPressed: () async {
                         final p = await _capturerGps();
                         if (p != null) setSheet(() => gps = p);
@@ -184,8 +189,9 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
           adresseTexte: adresseCtrl.text.trim().isEmpty
               ? null
               : adresseCtrl.text.trim(),
-          repereLocal:
-              repereCtrl.text.trim().isEmpty ? null : repereCtrl.text.trim(),
+          repereLocal: repereCtrl.text.trim().isEmpty
+              ? null
+              : repereCtrl.text.trim(),
           latitude: gps!.latitude,
           longitude: gps!.longitude,
         );
@@ -196,8 +202,9 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
           adresseTexte: adresseCtrl.text.trim().isEmpty
               ? null
               : adresseCtrl.text.trim(),
-          repereLocal:
-              repereCtrl.text.trim().isEmpty ? null : repereCtrl.text.trim(),
+          repereLocal: repereCtrl.text.trim().isEmpty
+              ? null
+              : repereCtrl.text.trim(),
           latitude: gps!.latitude,
           longitude: gps!.longitude,
         );
@@ -213,8 +220,7 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
 
   Future<void> _enregistrerMobile() async {
     final lieu = _mobile;
-    final rayonCtrl =
-        TextEditingController(text: '${lieu?.rayonKm ?? 10}');
+    final rayonCtrl = TextEditingController(text: '${lieu?.rayonKm ?? 10}');
 
     final ok = await showModalBottomSheet<bool>(
       context: context,
@@ -291,8 +297,11 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
         );
       }
       await _charger();
-      if (mounted) _msg('Rayon enregistré : les clients sauront que vous '
-          'vous déplacez chez eux.');
+      if (mounted)
+        _msg(
+          'Rayon enregistré : les clients sauront que vous '
+          'vous déplacez chez eux.',
+        );
     } on ProLieuException catch (e) {
       if (mounted) _msg(e.message);
     } finally {
@@ -304,12 +313,15 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(lieu.estFixe
-            ? 'Retirer votre lieu fixe ?'
-            : 'Retirer votre mode mobile ?'),
+        title: Text(
+          lieu.estFixe
+              ? 'Retirer votre lieu fixe ?'
+              : 'Retirer votre mode mobile ?',
+        ),
         content: const Text(
-            'Vous pourrez le recréer à tout moment. Les clients ne verront '
-            'plus cette information.'),
+          'Vous pourrez le recréer à tout moment. Les clients ne verront '
+          'plus cette information.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -356,7 +368,9 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                         ? 'Atelier, garage ou boutique'
                         : 'Je me déplace chez le client',
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -365,7 +379,8 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
             Text(
               lieu.estFixe
                   ? [
-                      if (lieu.repereLocal != null) 'Repère : ${lieu.repereLocal}',
+                      if (lieu.repereLocal != null)
+                        'Repère : ${lieu.repereLocal}',
                       if (lieu.adresseTexte != null)
                         'Adresse : ${lieu.adresseTexte} (jamais montrée avant '
                             'une commande acceptée)',
@@ -373,7 +388,7 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                         'Position approximative enregistrée',
                     ].join('\n')
                   : 'Rayon de déplacement : ${lieu.rayonKm} km autour de vous. '
-                      'Votre position exacte n\'est jamais montrée.',
+                        'Votre position exacte n\'est jamais montrée.',
               style: const TextStyle(fontSize: 14, height: 1.4),
             ),
             const SizedBox(height: 8),
@@ -383,12 +398,10 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                   lieu.estRefuse
                       ? Icons.error_outline
                       : lieu.estVerifie
-                          ? Icons.verified_outlined
-                          : Icons.hourglass_top,
+                      ? Icons.verified_outlined
+                      : Icons.hourglass_top,
                   size: 18,
-                  color: lieu.estRefuse
-                      ? scheme.error
-                      : scheme.secondary,
+                  color: lieu.estRefuse ? scheme.error : scheme.secondary,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -411,8 +424,8 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                     onPressed: _busy
                         ? null
                         : (lieu.estFixe
-                            ? _enregistrerFixe
-                            : _enregistrerMobile),
+                              ? _enregistrerFixe
+                              : _enregistrerMobile),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -420,8 +433,7 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.delete_outline, size: 18),
                     label: const Text('Retirer'),
-                    onPressed:
-                        _busy ? null : () => _supprimer(lieu),
+                    onPressed: _busy ? null : () => _supprimer(lieu),
                   ),
                 ),
               ],
@@ -469,13 +481,17 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                   else
                     SoftCard(
                       child: ListTile(
-                        leading: Icon(Icons.store_outlined,
-                            color: scheme.primary),
+                        leading: Icon(
+                          Icons.store_outlined,
+                          color: scheme.primary,
+                        ),
                         title: const Text(
-                            'J\'ai un atelier, un garage ou une boutique'),
+                          'J\'ai un atelier, un garage ou une boutique',
+                        ),
                         subtitle: const Text(
-                            'Déclarez votre lieu : les clients verront un '
-                            'repère et une position approximative.'),
+                          'Déclarez votre lieu : les clients verront un '
+                          'repère et une position approximative.',
+                        ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: _busy ? null : _enregistrerFixe,
                       ),
@@ -486,13 +502,16 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                   else
                     SoftCard(
                       child: ListTile(
-                        leading: Icon(Icons.directions_walk,
-                            color: scheme.primary),
+                        leading: Icon(
+                          Icons.directions_walk,
+                          color: scheme.primary,
+                        ),
                         title: const Text('Je me déplace chez le client'),
                         subtitle: const Text(
-                            'Avec vos outils, indiquez votre rayon de '
-                            'déplacement — votre position exacte n\'est '
-                            'jamais montrée.'),
+                          'Avec vos outils, indiquez votre rayon de '
+                          'déplacement — votre position exacte n\'est '
+                          'jamais montrée.',
+                        ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: _busy ? null : _enregistrerMobile,
                       ),

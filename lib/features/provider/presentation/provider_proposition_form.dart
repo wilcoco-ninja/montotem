@@ -110,9 +110,7 @@ class _PropositionFormState extends State<_PropositionForm> {
                 style: TextStyle(
                   fontSize: 15,
                   height: 1.4,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
+                  color: Theme.of(context).colorScheme.onSurface
                       .withValues(alpha: 0.8),
                 ),
               ),
@@ -126,10 +124,8 @@ class _PropositionFormState extends State<_PropositionForm> {
                 ),
                 items: _types.entries
                     .map(
-                      (e) => DropdownMenuItem(
-                        value: e.key,
-                        child: Text(e.value),
-                      ),
+                      (e) =>
+                          DropdownMenuItem(value: e.key, child: Text(e.value)),
                     )
                     .toList(),
                 onChanged: _busy ? null : (v) => setState(() => _type = v!),

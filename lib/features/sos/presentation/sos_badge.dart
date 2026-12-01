@@ -13,11 +13,12 @@ import 'package:montotem/core/theme/app_theme.dart';
 /// Aucun document, chemin de fichier ou pièce n'est affiché ici.
 
 /// Libellé du badge de compatibilité, ou null si masqué.
-String? sosCompatibiliteLibelle(String? compatibilite) => switch (compatibilite) {
-  'verifie' => 'Qualifié pour votre panne (vérifié)',
-  'declare' => 'Compétence déclarée, non vérifiée',
-  _ => null,
-};
+String? sosCompatibiliteLibelle(String? compatibilite) =>
+    switch (compatibilite) {
+      'verifie' => 'Qualifié pour votre panne (vérifié)',
+      'declare' => 'Compétence déclarée, non vérifiée',
+      _ => null,
+    };
 
 /// Libellés des qualifications DÉRIVÉES (codes renvoyés par le serveur).
 /// Code inconnu → null : jamais de donnée brute affichée au client.
@@ -46,7 +47,10 @@ class SosBadge extends StatelessWidget {
     // Fond pâle dérivé + texte plein : contraste élevé (objectif WCAG AAA)
     // sans jamais utiliser le rouge d'urgence (réservé au SOS / alertes
     // critiques — ici on reste vert/ambre).
-    final fond = Color.alphaBlend(couleur.withValues(alpha: 0.14), Colors.white);
+    final fond = Color.alphaBlend(
+      couleur.withValues(alpha: 0.14),
+      Colors.white,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -62,10 +66,8 @@ class SosBadge extends StatelessWidget {
           Flexible(
             child: Text(
               libelle,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: couleur,
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: couleur, fontWeight: FontWeight.w700),
             ),
           ),
         ],
