@@ -26,6 +26,15 @@ class Totem {
   static const Color nuit = Color(0xFF08141F);
   static const Color palme = Color(0xFF3DDC97);
   static const Color onPalme = Color(0xFF052014); // sur palme : 9,7:1
+
+  /// Palme foncée (secondaire « jour » des espaces). Blanc dessus = 5,3:1 :
+  /// aplat/gros texte uniquement ; pour un texte AAA sur fond clair, utiliser
+  /// AppColors.successText (7,3:1).
+  static const Color palmeFonce = Color(0xFF1B7A54);
+
+  /// Orange signal de l'atelier prestataire (primary de l'espace).
+  static const Color signalOrange = Color(0xFFFF8A1F);
+
   static const Color laterite = Color(0xFFD9542B); // décor uniquement
   static const Color sable = Color(0xFFFAF5EC);
 

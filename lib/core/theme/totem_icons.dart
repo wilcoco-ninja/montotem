@@ -22,6 +22,12 @@ enum TotemGlyph {
   /// Tricycle utilitaire ouvert : benne / plateau arrière avec ridelles,
   /// pour marchandises et colis (tricycle cargo à plateau).
   klobotoColis,
+
+  /// Alias de compatibilité de la spécification « Icônes & pictogrammes » :
+  /// mêmes dessins que [clobotoPassager] / [klobotoColis]. Les deux
+  /// familles de noms restent valides et peignent les deux tricycles.
+  klobotoPassager,
+  klobotoFret,
   depannage,
   panne,
   sos,
@@ -205,6 +211,7 @@ class _TotemPainter extends CustomPainter {
         break;
 
       case TotemGlyph.clobotoPassager:
+      case TotemGlyph.klobotoPassager:
         // Tricycle COUVERT : une roue avant, une roue arrière (vue de
         // profil), cabine fermée avec toit et fenêtres.
         canvas.drawCircle(const Offset(8, 37), 5.5, trait);
@@ -244,6 +251,7 @@ class _TotemPainter extends CustomPainter {
         break;
 
       case TotemGlyph.klobotoColis:
+      case TotemGlyph.klobotoFret:
         // Tricycle UTILITAIRE OUVERT : plateau arrière avec ridelles
         // (montants) et un colis posé sur le plateau.
         canvas.drawCircle(const Offset(8, 37), 5.5, trait);

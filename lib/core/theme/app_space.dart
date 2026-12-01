@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_colors.dart';
 import 'totem_palette.dart';
 
 /// Les QUATRE « mondes » de MONTOTEM. Chacun a sa propre identité visuelle,
@@ -27,7 +28,7 @@ class SpaceColors {
   // moyens (clientSecondary) ne portent pas de texte AAA : pour du TEXTE sur
   // fond clair, utiliser AppColors.successText (7,3:1) / amberText (7,9:1) ;
   // les chips/badges utilisent l'aplat TEINTÉ (alpha ≤ 0,26) + encre sombre.
-  static const Color clientSecondary = Color(0xFF1B7A54); // palme foncée (jour)
+  static const Color clientSecondary = Totem.palmeFonce; // palme foncée (jour)
   static const Color clientOnSecondary = Colors.white; // 5,3:1 : gros texte
   static const Color clientSecondaryDark = Totem.palme; // #3DDC97 (nuit)
   static const Color clientOnSecondaryDark = Totem.onPalme; // 9,7:1
@@ -41,7 +42,8 @@ class SpaceColors {
   static const Color driverSurface = Color(0xFF161A20);
   static const Color driverSurfaceAlt = Color(0xFF1E242C);
   static const Color driverLine = Color(0xFF2A323C);
-  static const Color driverAccent = Color(0xFFFFC400); // jaune safran
+  // Source unique du jaune (voir AppColors.brandYellow) : #FFC400.
+  static const Color driverAccent = AppColors.brandYellow; // jaune safran
   static const Color driverOnAccent = Color(0xFF1A1400); // sur safran
   static const Color driverInk = Color(0xFFF5F7FA);
   static const Color driverInkSoft = Color(0xFFB8C2CF);
@@ -58,7 +60,7 @@ class SpaceColors {
   static const Color proSurface = Color(0xFF171D26);
   static const Color proSurfaceAlt = Color(0xFF1F2733);
   static const Color proLine = Color(0xFF2C3746);
-  static const Color proAccent = Color(0xFFFF8A1F);
+  static const Color proAccent = Totem.signalOrange;
   static const Color proOnAccent = Color(0xFF1A1206);
   static const Color proInk = Color(0xFFF2F4F7);
   static const Color proInkSoft = Color(0xFFB4BFCC);

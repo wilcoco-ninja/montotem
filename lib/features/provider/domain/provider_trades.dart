@@ -64,6 +64,7 @@ const Map<String, TotemGlyph> kTotemsMetier = {
   'Dépanneuse / Remorquage': TotemGlyph.remorquage,
   'Vulcanisateur pneu': TotemGlyph.pneu,
   'Mécanicien': TotemGlyph.depannage,
+  'Électricien auto & moto': TotemGlyph.batterie,
 };
 
 bool estMetierTransport(String? metier) =>
