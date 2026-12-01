@@ -7,6 +7,7 @@ import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/features/sos/data/sos_service.dart';
 import 'package:montotem/features/sos/domain/sos_cycle.dart';
+import 'pro_lieu_public_section.dart';
 
 /// Suivi client d'une intervention SOS : frise du cycle
 /// demande → acceptation → suivi → fin → paiement → avis.
@@ -441,6 +442,10 @@ class _CarteIntervention extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
+            // R6 (F) : « Se déplace chez vous » / « Atelier à [repère] » —
+            // fiche publique flag-gated, affichage uniquement.
+            if (i.prestataireId != null)
+              ProLieuPublicSection(providerId: i.prestataireId!),
             if (i.events.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text('Journal', style: theme.textTheme.titleSmall),

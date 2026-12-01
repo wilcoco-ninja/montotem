@@ -18,4 +18,12 @@ abstract final class ProviderRoutes {
 
   /// Ajout d'un justificatif (photo, galerie ou document).
   static const String justificatif = '/provider/justificatif';
+
+  /// Mon lieu de travail : fixe et/ou mobile
+  /// (phase Lieux & Outillage + R6 E — flag `pro.lieux_outillage.enabled`).
+  static const String lieu = '/provider/lieu';
+
+  /// Mon stock de pièces : étagère PRIVÉE (phase R6 E — flag
+  /// `pro.profil_etendu.enabled`, jamais visible des clients).
+  static const String stock = '/provider/stock';
 }

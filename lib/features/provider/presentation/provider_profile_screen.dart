@@ -212,6 +212,22 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             'demandez un test pratique',
         onTap: () => _aller('/provider/metiers'),
       ),
+      const SizedBox(height: 10),
+      _Rangee(
+        icone: Icons.place_outlined,
+        titre: 'Mon lieu de travail',
+        sousTitre: 'Atelier, garage, boutique ou déplacement chez le client — '
+            'les deux façons de travailler se valent',
+        onTap: () => _aller('/provider/lieu'),
+      ),
+      const SizedBox(height: 10),
+      _Rangee(
+        icone: Icons.inventory_2_outlined,
+        titre: 'Mon stock de pièces',
+        sousTitre: 'Votre étagère privée : neuf et occasion, '
+            'jamais visible des clients',
+        onTap: () => _aller('/provider/stock'),
+      ),
       const SectionTitle('Réglages'),
       _Rangee(
         icone: Icons.text_increase_rounded,
