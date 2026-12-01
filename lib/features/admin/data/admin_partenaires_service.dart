@@ -327,7 +327,7 @@ class StockProAdmin {
 
 class AdminPartenairesService {
   /// Injection pour les tests — production : client Supabase courant.
-  AdminPartenairesService({SupabaseClient? client}) : _client = client;
+  AdminPartenairesService({this._client});
 
   final SupabaseClient? _client;
 

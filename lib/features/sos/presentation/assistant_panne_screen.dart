@@ -836,7 +836,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
                     setState(() => _verifiesSeuls = v);
                     _chargerResultats();
                   },
-                  avatar: Icon(
+                  avatar: const Icon(
                     Icons.verified_rounded,
                     size: 18,
                     color: AppTheme.successColor,
@@ -863,7 +863,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.info_outline_rounded,
                       size: 20,
                       color: AppTheme.warningColor,

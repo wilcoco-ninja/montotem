@@ -512,7 +512,7 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
                         child: Text(
                           _erreur!,
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: AppColors.emergency),
+                          style: const TextStyle(color: AppColors.emergency),
                         ),
                       ),
                     )
@@ -1027,7 +1027,7 @@ class _PanneauDetailPieceState extends State<_PanneauDetailPiece> {
                     ),
                   ),
               const Divider(height: 24),
-              SectionTitle('Test pratique'),
+              const SectionTitle('Test pratique'),
               DropdownButtonFormField<int>(
                 initialValue: _noteTest,
                 decoration: const InputDecoration(

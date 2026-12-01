@@ -439,7 +439,7 @@ void main() {
         final service = _FakePartenairesService(
           pieces: [_piece()],
           erreursRpc: {
-            'admin_file_documents': PostgrestException(
+            'admin_file_documents': const PostgrestException(
               message: 'Réservé aux administrateurs',
               code: '42501',
             ),
@@ -458,7 +458,7 @@ void main() {
     test('le mapping ne révèle jamais le message SQL brut', () async {
       final service = _FakePartenairesService(
         erreursRpc: {
-          'admin_file_documents': PostgrestException(
+          'admin_file_documents': const PostgrestException(
             message: 'Réservé aux administrateurs',
             code: '42501',
           ),

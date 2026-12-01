@@ -16,7 +16,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// `null` : la section s'efface silencieusement, le parcours client n'est
 /// JAMAIS bloqué par la fiche.
 class ProFichePubliqueService {
-  ProFichePubliqueService({SupabaseClient? client}) : _client = client;
+  ProFichePubliqueService({this._client});
 
   final SupabaseClient? _client;
 

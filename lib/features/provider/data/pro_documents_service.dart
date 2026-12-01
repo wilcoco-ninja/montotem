@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 
@@ -316,8 +317,9 @@ class ProDocumentsService {
           '(JPEG, PNG, WebP, PDF, DOC, DOCX, TXT uniquement).';
     }
     if (m.contains('trop grand')) return 'Fichier trop grand.';
-    if (m.contains('Nombre maximal'))
+    if (m.contains('Nombre maximal')) {
       return 'Nombre maximal de documents atteint.';
+    }
     if (m.contains('Métier inconnu')) return 'Métier inconnu ou désactivé.';
     if (m.contains('Compétence inconnue')) {
       return 'Compétence inconnue ou désactivée.';
@@ -591,7 +593,8 @@ class ProDocumentsService {
       // bloquant : un échec (fonction non déployée, réseau) laisse le
       // document en 'soumis' — la file admin reste la source de vérité.
       if (docId is String && docId.isNotEmpty) {
-        preControle(docId);
+        // Fire-and-forget assumé (pré-contrôle non bloquant, R7-C).
+        unawaited(preControle(docId));
       }
       return ResultatEnvoi.ok;
     } on ProDocumentsReseauException {

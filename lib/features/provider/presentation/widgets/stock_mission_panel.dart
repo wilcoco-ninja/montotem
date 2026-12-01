@@ -229,7 +229,7 @@ class _StockMissionPanelState extends State<StockMissionPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionTitle('Pièces de mon stock'),
+        const SectionTitle('Pièces de mon stock'),
         SoftCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,12 +255,9 @@ class _StockMissionPanelState extends State<StockMissionPanel> {
                 ),
               if (_facture.isNotEmpty) ...[
                 const Divider(height: 24),
-                Text(
+                const Text(
                   'Pièces sur la facture de cette mission',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                 ),
                 const SizedBox(height: 4),
                 ..._facture.map(_ligneFacture),

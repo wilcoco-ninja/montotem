@@ -41,9 +41,9 @@ Map<String, dynamic> _jsonPrestataire({
   'sos_services': ['BATTERIE'],
   'habilitations': <String>[],
   'competences': ['BATTERIE_MOTO'],
-  if (compatibilite != null) 'compatibilite': compatibilite,
-  if (nbOk != null) 'nb_interventions_reussies': nbOk,
-  if (qualifications != null) 'qualifications': qualifications,
+  'compatibilite': ?compatibilite,
+  'nb_interventions_reussies': ?nbOk,
+  'qualifications': ?qualifications,
   'devis': {
     'main_oeuvre_fcfa': 2000,
     'piece_code': null,
@@ -81,7 +81,7 @@ class _FakeSosService extends SosService {
     if (fonction == 'sos_match_providers_v2' &&
         !reponses.containsKey(fonction)) {
       // La v2 n'est pas encore appliquée sur le projet distant.
-      throw PostgrestException(
+      throw const PostgrestException(
         message:
             'Could not find the function sos_match_providers_v2 (PGRST202)',
         code: '404',

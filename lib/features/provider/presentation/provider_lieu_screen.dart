@@ -297,11 +297,12 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
         );
       }
       await _charger();
-      if (mounted)
+      if (mounted) {
         _msg(
           'Rayon enregistré : les clients sauront que vous '
           'vous déplacez chez eux.',
         );
+      }
     } on ProLieuException catch (e) {
       if (mounted) _msg(e.message);
     } finally {

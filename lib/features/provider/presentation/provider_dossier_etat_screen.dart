@@ -613,12 +613,12 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
           ),
         );
       case ProCompteEtat.verifie:
-        return SoftCard(
+        return const SoftCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionTitle('Dossier vérifié'),
-              const Text(
+              SectionTitle('Dossier vérifié'),
+              Text(
                 'Merci : votre profil gagne la confiance des clients. '
                 'Vos métiers et compétences vérifiés restent visibles dans '
                 'les écrans dédiés.',
@@ -630,11 +630,11 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
       case ProCompteEtat.refuse:
         return SoftCard(
           color: scheme.surfaceContainerHighest,
-          child: Column(
+          child: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionTitle('Dossier refusé'),
-              const Text(
+              SectionTitle('Dossier refusé'),
+              Text(
                 'Un refus n\'est pas une fin : après correction de votre '
                 'dossier, l\'équipe partenaires peut vous rouvrir la '
                 'soumission. La fraude, elle, passe par une suspension.',
@@ -662,7 +662,7 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
   }
 
   String _formatDate(DateTime d) {
-    final deux = (int n) => n.toString().padLeft(2, '0');
+    String deux(int n) => n.toString().padLeft(2, '0');
     return '${deux(d.day)}/${deux(d.month)}/${d.year} '
         '${deux(d.hour)}:${deux(d.minute)}';
   }

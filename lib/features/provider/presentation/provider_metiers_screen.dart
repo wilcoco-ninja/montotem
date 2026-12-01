@@ -64,11 +64,12 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     try {
       await _service.declarerMetier(m.code);
       await _charger();
-      if (mounted)
+      if (mounted) {
         _msg(
           'Métier « ${m.libelle} » déclaré : il sera vérifié '
           'par notre équipe.',
         );
+      }
     } on ProDocumentsException catch (e) {
       if (mounted) _msg(e.message);
     } finally {

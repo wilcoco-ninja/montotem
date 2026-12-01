@@ -33,7 +33,7 @@ class _AdminPropositionsScreenState extends State<AdminPropositionsScreen> {
 
   final DateFormat _dateFormat = DateFormat('dd/MM/yyyy à HH:mm');
 
-  bool _traiteesAussi = false;
+  final bool _traiteesAussi = false;
 
   List<PropositionReferentiel> _propositions = const [];
   bool _chargement = true;
