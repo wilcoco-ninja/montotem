@@ -288,6 +288,7 @@ void main() {
 
       expect(find.text('Prendre une photo'), findsOneWidget);
       expect(find.text('Choisir dans la galerie'), findsOneWidget);
+      expect(find.text('Choisir un document (PDF, Word, texte)'), findsOneWidget);
       expect(find.text('Envoyer le justificatif'), findsOneWidget);
       // Choix du type présent.
       expect(find.text('Type de justificatif'), findsOneWidget);
