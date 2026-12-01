@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/totem_palette.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/utils/travel_fee.dart';
 import '../../../core/widgets/app_button.dart';
@@ -460,7 +461,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
           height: 44,
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.blue.withValues(alpha: 0.2),
+              color: Totem.lagunePale.withValues(alpha: 0.25),
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -468,7 +469,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                 width: 22,
                 height: 22,
                 decoration: BoxDecoration(
-                  color: Colors.blue,
+                  color: Totem.lagune,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 3),
                 ),

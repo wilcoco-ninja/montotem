@@ -209,6 +209,7 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
+            tooltip: 'Retour',
             icon: const Icon(Icons.arrow_back_rounded),
             onPressed: _envoi ? null : _retour,
           ),

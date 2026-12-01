@@ -401,6 +401,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
         leading: _etape == _Etape.position
             ? null
             : IconButton(
+                tooltip: 'Retour',
                 icon: const Icon(Icons.arrow_back_rounded),
                 onPressed: _retour,
               ),
@@ -446,6 +447,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
             title: const Text('Votre position sur la route'),
             subtitle: Text(_repere),
             trailing: IconButton(
+              tooltip: 'Actualiser ma position',
               icon: const Icon(Icons.refresh_rounded),
               onPressed: _capturerPosition,
             ),
