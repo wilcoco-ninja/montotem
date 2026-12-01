@@ -9,12 +9,33 @@ import 'package:latlong2/latlong.dart';
 import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
+import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
+
+/// Pictogramme Totem d'un mode de course (mapping ADDITIF — le contrat
+/// [RideKind.icone] reste intact et sert de repli). Même iconographie que
+/// le côté client : Zémidjan, Cloboto passager, Kloboto Colis.
+Widget _iconeModeCourse(RideKind? kind, Color couleur) {
+  final TotemGlyph? glyphe = switch (kind) {
+    RideKind.zemidjan => TotemGlyph.zemidjan,
+    RideKind.tricyclePassagers => TotemGlyph.clobotoPassager,
+    RideKind.tricycleFret => TotemGlyph.klobotoColis,
+    null => null,
+  };
+  if (glyphe != null) {
+    return TotemIcon(glyphe, size: 32, color: couleur);
+  }
+  return Icon(
+    kind?.icone ?? Icons.two_wheeler_rounded,
+    size: 32,
+    color: couleur,
+  );
+}
 
 /// Accueil conducteur (Zémidjan / Cloboto / Kloboto) :
 /// carte plein écran, statut en ligne/hors ligne, courses proches.
@@ -296,11 +317,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      _info!.rideKind?.icone ?? Icons.two_wheeler_rounded,
-                      size: 32,
-                      color: scheme.primary,
-                    ),
+                    // Pictogramme Totem dédié (même iconographie que le côté
+                    // client) ; repli sur l'icône Material du contrat
+                    // [RideKind.icone], qui reste la source de vérité.
+                    _iconeModeCourse(_info!.rideKind, scheme.primary),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(

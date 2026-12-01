@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/features/provider/presentation/widgets/metier_icon.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
@@ -423,7 +424,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
 
   /// Sélection de l'activité avec un design moderne en cartes tactiles pleines (supérieur à Gozem)
   Widget _choixActivite() {
-    Widget carteMetier(String nomMetier, String description, IconData icone) {
+    Widget carteMetier(String nomMetier, String description, Widget icone) {
       final selected = _metier == nomMetier;
       return Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -454,7 +455,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
                       color: AppColors.amber.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(icone, color: AppColors.amber, size: 24),
+                    child: Center(child: icone),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -508,17 +509,21 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
         carteMetier(
           'Zémidjan',
           'Transport rapide de passagers à moto',
-          Icons.two_wheeler_rounded,
+          const MetierIcon('Zémidjan', size: 26, color: AppColors.amber),
         ),
         carteMetier(
           'Tricycle Passagers',
           'Tricycle de 2 à 3 passagers',
-          Icons.electric_rickshaw_rounded,
+          const MetierIcon(
+            'Tricycle Passagers',
+            size: 26,
+            color: AppColors.amber,
+          ),
         ),
         carteMetier(
           'Tricycle Fret',
           'Transport de marchandises et bagages',
-          Icons.local_shipping_rounded,
+          const MetierIcon('Tricycle Fret', size: 26, color: AppColors.amber),
         ),
         const SizedBox(height: 14),
         Text(
@@ -534,7 +539,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
           carteMetier(
             m,
             'Assistance et réparation technique',
-            kIconesMetier[m] ?? Icons.build_outlined,
+            MetierIcon(m, size: 26, color: AppColors.amber),
           ),
       ],
     );

@@ -16,6 +16,11 @@ import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_ui.dart';
+import '../../../core/widgets/client_ui.dart';
+import '../../../core/theme/totem_icons.dart';
+import '../../../core/theme/totem_palette.dart';
+import '../../rides/data/ride_service.dart';
+import '../../rides/domain/ride_model.dart';
 import '../../auth/data/location_service.dart';
 import '../../auth/data/matching_service.dart';
 import '../../tracking/domain/prestataire_model.dart' hide iconePourMetier;
@@ -39,18 +44,33 @@ extension on _Genre {
     _Genre.depanneur => 'Dépanneur',
   };
 
-  IconData get icon => switch (this) {
-    _Genre.zemidjan => Icons.two_wheeler_rounded,
-    _Genre.cloboto => Icons.electric_rickshaw_rounded,
-    _Genre.kloboto => Icons.inventory_2_rounded,
-    _Genre.depanneur => Icons.build_circle_rounded,
+  // Sources uniques de la palette (Totem) — plus aucune couleur hex locale.
+  // Le rouge d'urgence (#D32F2F/#A31515/#FF9C94) reste réservé : la catégorie
+  // « Dépanneur » utilise l'accent Latérite (décor « atelier et outils »),
+  // jamais le rouge SOS.
+  Color get color => switch (this) {
+    _Genre.zemidjan => Totem.safran,
+    _Genre.cloboto => Totem.lagune,
+    _Genre.kloboto => Totem.palmeFonce,
+    _Genre.depanneur => Totem.laterite,
   };
 
-  Color get color => switch (this) {
-    _Genre.zemidjan => const Color(0xFFF59E0B),
-    _Genre.cloboto => const Color(0xFF0369A1),
-    _Genre.kloboto => const Color(0xFF16A34A),
-    _Genre.depanneur => const Color(0xFFDC2626),
+  /// Encre lisible SUR un aplat de [color] (disques pleins, marqueurs
+  /// sélectionnés). Additif — vise ≥ 4,5:1 sur son aplat.
+  Color get onColor => switch (this) {
+    _Genre.zemidjan => Totem.onSafran,
+    _Genre.cloboto => Colors.white,
+    _Genre.kloboto => Colors.white,
+    _Genre.depanneur => Colors.white,
+  };
+
+  /// Pictogramme Totem dédié (même iconographie que l'accueil, le
+  /// sélecteur de course et les métiers prestataire).
+  TotemGlyph get glyphe => switch (this) {
+    _Genre.zemidjan => TotemGlyph.zemidjan,
+    _Genre.cloboto => TotemGlyph.clobotoPassager,
+    _Genre.kloboto => TotemGlyph.klobotoColis,
+    _Genre.depanneur => TotemGlyph.depannage,
   };
 }
 
@@ -142,6 +162,14 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   bool _seulementDispos = false;
   String? _selectedId;
 
+  /// Course active du client (null = aucune) : bannière « nouvelle apparence ».
+  Ride? _course;
+
+  /// Prénom du profil connecté (null = visiteur ou non chargé) : salutation.
+  String? _prenom;
+
+  final RideService _rideService = RideService();
+
   List<Prestataire> _tous = [];
   List<Prestataire> _dansRayon = [];
   List<Prestataire> _visibles = [];
@@ -164,7 +192,12 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       if (!mounted) return;
       setState(() => _selectedId = null);
       unawaited(_chargerDonnees(silencieux: true));
+      unawaited(_chargerCourse());
+      unawaited(_chargerPrenom());
     });
+    // Course active + prénom : bannière et salutation de l'accueil.
+    unawaited(_chargerCourse());
+    unawaited(_chargerPrenom());
   }
 
   @override
@@ -197,6 +230,46 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// Course active du client pour la bannière d'accueil.
+  /// Ne lève jamais : en cas d'échec, pas de bannière (rechargée au
+  /// pull-to-refresh, à chaque retour sur l'accueil et à chaque changement
+  /// d'authentification).
+  Future<void> _chargerCourse() async {
+    try {
+      final course = await _rideService.courseActiveClient();
+      if (!mounted) return;
+      setState(() => _course = course);
+    } on RideException {
+      if (!mounted) return;
+      setState(() => _course = null);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _course = null);
+    }
+  }
+
+  /// Prénom du profil connecté pour la salutation.
+  /// Ne lève jamais : sans profil, la salutation reste générique.
+  Future<void> _chargerPrenom() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) {
+      if (mounted) setState(() => _prenom = null);
+      return;
+    }
+    try {
+      final row = await Supabase.instance.client
+          .from('profiles')
+          .select('first_name')
+          .eq('id', uid)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() => _prenom = row?['first_name'] as String?);
+    } catch (_) {
+      // Échec réseau non bloquant : la salutation générique reste affichée.
+      if (mounted) setState(() => _prenom = null);
     }
   }
 
@@ -440,7 +513,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 14),
               _OptionTile(
-                icon: Icons.two_wheeler_rounded,
+                icon: const TotemIcon(TotemGlyph.zemidjan, size: 30),
                 color: _Genre.zemidjan.color,
                 titre: 'Zémidjan',
                 sousTitre:
@@ -453,7 +526,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 10),
               _OptionTile(
-                icon: Icons.electric_rickshaw_rounded,
+                icon: const TotemIcon(TotemGlyph.clobotoPassager, size: 30),
                 color: _Genre.cloboto.color,
                 titre: 'Cloboto (passagers)',
                 sousTitre:
@@ -466,7 +539,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 10),
               _OptionTile(
-                icon: Icons.inventory_2_rounded,
+                icon: const TotemIcon(TotemGlyph.klobotoColis, size: 30),
                 color: _Genre.kloboto.color,
                 titre: 'Kloboto (colis, marchandises)',
                 sousTitre:
@@ -479,7 +552,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 10),
               _OptionTile(
-                icon: Icons.car_crash_rounded,
+                icon: const TotemIcon(TotemGlyph.depannage, size: 30),
                 color: _Genre.depanneur.color,
                 titre: 'Dépannage express',
                 sousTitre: 'Moto, voiture, camion ou kloboto en panne',
@@ -490,7 +563,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 10),
               _OptionTile(
-                icon: Icons.apps_rounded,
+                icon: Icon(
+                  Icons.apps_rounded,
+                  size: 30,
+                  color: Theme.of(ctx).colorScheme.primary,
+                ),
                 color: Theme.of(ctx).colorScheme.primary,
                 titre: 'Voir tout le monde autour de moi',
                 sousTitre: '${_visibles.length} prestataire(s) au total',
@@ -537,8 +614,12 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               // Diagnostic rapide SOS : véhicule → type de panne → devis
               // garanti, en 4 étapes guidées.
               _OptionTile(
-                icon: Icons.sos_rounded,
-                color: _Genre.depanneur.color,
+                icon: const TotemIcon(
+                  TotemGlyph.sos,
+                  size: 30,
+                  color: AppColors.emergencyStrong,
+                ),
+                color: AppColors.emergency,
                 titre: 'Diagnostic rapide SOS',
                 sousTitre:
                     'Je signale mon véhicule et ma panne, avec devis garanti.',
@@ -559,7 +640,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               const SizedBox(height: 10),
               for (final e in _vehiculesPanne.entries) ...[
                 _OptionTile(
-                  icon: e.value.icon,
+                  icon: Icon(e.value.icon, size: 30, color: Totem.laterite),
                   color: _Genre.depanneur.color,
                   titre: e.value.label,
                   sousTitre: _isLoading
@@ -614,8 +695,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               final km = _km(p);
               return ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: g.color.withValues(alpha: 0.15),
-                  child: Icon(g.icon, color: g.color),
+                  backgroundColor: g.color,
+                  foregroundColor: g.onColor,
+                  child: TotemIcon(g.glyphe, size: 24, color: g.onColor),
                 ),
                 title: Text(
                   _titre(p),
@@ -643,113 +725,511 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   String _titre(Prestataire p) =>
       _connecte ? p.nomAffiche : '${_genreDe(p).label} près de vous';
 
-  // ── UI ───────────────────────────────────────────────────────────────────
+  // ── UI : accueil « cartes » (nouvelle apparence, maquette client) ─────────
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return ClientShell(
+      index: 0,
+      onSelect: _aller,
+      items: const [
+        ClientNavItem(
+          label: 'Accueil',
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home_rounded,
+        ),
+        ClientNavItem(
+          label: 'Mes courses',
+          icon: Icons.receipt_long_outlined,
+          selectedIcon: Icons.receipt_long_rounded,
+        ),
+        ClientNavItem(
+          label: 'Profil',
+          icon: Icons.person_outline_rounded,
+          selectedIcon: Icons.person_rounded,
+        ),
+      ],
       body: Stack(
         children: [
-          _carte(),
-          if (_isLoading || _routeEnCours)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LinearProgressIndicator(minHeight: 3),
+          RefreshIndicator(
+            onRefresh: () async {
+              await _chargerDonnees(silencieux: true);
+              await _chargerCourse();
+              await _chargerPrenom();
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                _entete(context),
+                const SizedBox(height: 12),
+                ClientSearchPill(
+                  label: 'Zémidjan, kloboto, dépannage…',
+                  onTap: _ouvrirRecherche,
+                ),
+                const SizedBox(height: 10),
+                WeatherAlertBanner(
+                  key: ValueKey<String>(
+                    'meteo-${_userPosition.latitude.toStringAsFixed(2)}'
+                    '-${_userPosition.longitude.toStringAsFixed(2)}',
+                  ),
+                  position: _userPosition,
+                ),
+                const SizedBox(height: 18),
+                _salutation(context),
+                const SizedBox(height: 12),
+                if (_course != null) ...[
+                  _courseActive(context),
+                  const SizedBox(height: 16),
+                ],
+                _carteCard(context),
+                const SizedBox(height: 6),
+                Text(
+                  '© OpenStreetMap contributors',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: context.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _services(context),
+                const SizedBox(height: 12),
+                _depannage(context),
+              ],
             ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _barreRecherche(context),
-                        // Alerte météo réelle (pluie, orage, canicule,
-                        // soleil) tirée des prévisions Open-Meteo.
-                        const SizedBox(height: 8),
-                        WeatherAlertBanner(
-                          key: ValueKey<String>(
-                            'meteo-${_userPosition.latitude.toStringAsFixed(2)}'
-                            '-${_userPosition.longitude.toStringAsFixed(2)}',
-                          ),
-                          position: _userPosition,
-                        ),
-                      ],
-                    ),
+          ),
+          Positioned(right: 16, bottom: 16, child: _sosFab(context)),
+        ],
+      ),
+    );
+  }
+
+  /// Onglet 0 : on reste et on rafraîchit (une course peut avoir évolué).
+  /// Onglets 1 et 2 : navigation vers Mes courses / Profil.
+  void _aller(int i) {
+    if (i == 0) {
+      unawaited(_chargerCourse());
+      return;
+    }
+    context.go(i == 1 ? '/rides' : '/account');
+  }
+
+  Widget _entete(BuildContext context) {
+    return Row(
+      children: [
+        const TotemIcon(TotemGlyph.mark, size: 34),
+        const SizedBox(width: 10),
+        Text(
+          'MonTotem',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.4,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary
+                .withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          child: Text(
+            'Client',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ),
+        const Spacer(),
+        _avatar(context),
+      ],
+    );
+  }
+
+  Widget _salutation(BuildContext context) {
+    final prenom = _prenom?.trim();
+    final bonjour = (prenom == null || prenom.isEmpty)
+        ? 'Bonjour 👋'
+        : 'Bonjour, $prenom 👋';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          bonjour,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          "Où allez-vous aujourd'hui ?",
+          style: TextStyle(fontSize: 15, color: context.textSecondary),
+        ),
+      ],
+    );
+  }
+
+  /// Bannière d'état + carte chauffeur quand une course est active.
+  /// Vert « confirmé » / ambre « en attente » : textes AAA uniquement.
+  Widget _courseActive(BuildContext context) {
+    final ride = _course!;
+    final enAttente = ride.status == RideStatus.requested;
+    final String libelle = switch (ride.status) {
+      RideStatus.requested => "Recherche d'un chauffeur…",
+      RideStatus.accepted => 'Chauffeur confirmé • En route vers vous',
+      RideStatus.arrived => 'Chauffeur sur place',
+      RideStatus.inProgress => 'Course en cours',
+      RideStatus.verifying => 'Paiement en cours de vérification…',
+      _ => 'Course en cours',
+    };
+    final Color texte = enAttente ? AppColors.amberText : AppColors.successText;
+    final Color aplat = enAttente ? AppColors.amber : AppColors.success;
+
+    return ClientCard(
+      color: aplat.withValues(alpha: 0.10),
+      borderColor: aplat.withValues(alpha: 0.35),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                enAttente ? Icons.schedule_rounded : Icons.check_circle_rounded,
+                size: 22,
+                color: texte,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  libelle,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: texte,
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            if (_routeGeometry.isNotEmpty)
-                              ActionChip(
-                                avatar: const Icon(
-                                  Icons.close_rounded,
-                                  size: 20,
-                                ),
-                                label: const Text('Effacer l\'itinéraire'),
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .surface,
-                                onPressed: () =>
-                                    setState(() => _routeGeometry = const []),
-                              ),
-                            const Spacer(),
-                            FloatingActionButton.small(
-                              heroTag: 'map_home_locate',
-                              tooltip: 'Ma position',
-                              onPressed: () => _localiser(message: true),
-                              child: const Icon(Icons.my_location_rounded),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '© OpenStreetMap contributors',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            color: context.textSecondary,
-                          ),
-                        ),
-                      ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 21,
+                backgroundColor: aplat.withValues(alpha: 0.16),
+                child: Icon(Icons.two_wheeler_rounded, color: texte, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ride.providerName ?? 'Chauffeur MonTotem',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Total estimé : ${ride.fareFcfa} FCFA',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => context.push('/rides/${ride.id}'),
+              icon: const Icon(Icons.navigation_rounded, size: 20),
+              label: const Text(
+                'SUIVRE LA COURSE',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.6,
                 ),
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  /// Carte itinéraire : la vraie carte (marqueurs cliquables), réduite.
+  Widget _carteCard(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final eta = _etaZemidjan;
+    return ClientCard(
+      padding: EdgeInsets.zero,
+      child: SizedBox(
+        height: 230,
+        child: Stack(
+          children: [
+            _carte(),
+            if (_isLoading || _routeEnCours)
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LinearProgressIndicator(minHeight: 3),
+              ),
+            if (eta != null)
+              Positioned(
+                top: 10,
+                left: 10,
+                child: Material(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(99),
+                  elevation: 2,
+                  shadowColor: Colors.black45,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.two_wheeler_rounded,
+                          size: 16,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Zémidjan à ~$eta min',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              right: 10,
+              bottom: 10,
+              child: FloatingActionButton.small(
+                heroTag: 'map_home_locate',
+                tooltip: 'Ma position',
+                onPressed: () => _localiser(message: true),
+                child: const Icon(Icons.my_location_rounded),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Rangée de 3 services (maquette) : Zémidjan, Kloboto fret, Cloboto
+  /// passagers. Libellés en couleur TEXTE AAA (jamais d'aplat sous du texte).
+  Widget _services(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: _serviceCard(
+            context,
+            icone: const TotemIcon(TotemGlyph.zemidjan, size: 30),
+            etiquette: 'Safran',
+            titre: 'Zémidjan',
+            sousTitre:
+                '${_nbGenre(_Genre.zemidjan)} moto-taxi(s) '
+                'disponible(s) près de vous',
+            couleurTexte: AppColors.amberText,
+            onTap: () => _choisirCat(_Cat.zemidjan),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _serviceCard(
+            context,
+            icone: const TotemIcon(
+              TotemGlyph.klobotoColis,
+              size: 30,
+              color: AppColors.successText,
+            ),
+            etiquette: 'Disponible',
+            titre: 'Kloboto',
+            sousTitre:
+                'Colis, marchandises · ${_nbGenre(_Genre.kloboto)} '
+                'disponible(s)',
+            couleurTexte: AppColors.successText,
+            onTap: () => _choisirCat(_Cat.kloboto),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _serviceCard(
+            context,
+            icone: const TotemIcon(
+              TotemGlyph.clobotoPassager,
+              size: 30,
+              color: AppColors.successText,
+            ),
+            etiquette: 'Disponible',
+            titre: 'Cloboto',
+            sousTitre: 'Passagers · ${_nbGenre(_Genre.cloboto)} disponible(s)',
+            couleurTexte: AppColors.successText,
+            onTap: () => _choisirCat(_Cat.cloboto),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _serviceCard(
+    BuildContext context, {
+    required Widget icone,
+    required String etiquette,
+    required String titre,
+    required String sousTitre,
+    required Color couleurTexte,
+    required VoidCallback onTap,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: '$titre. $etiquette. $sousTitre',
+      excludeSemantics: true,
+      child: ClientCard(
+        onTap: onTap,
+        color: couleurTexte.withValues(alpha: 0.08),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                shape: BoxShape.circle,
+              ),
+              child: Center(child: icone),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              etiquette.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.8,
+                color: couleurTexte,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              titre,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              sousTitre,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.3,
+                color: context.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Dépannage express : la porte d'entrée métier historique, gardée visible.
+  Widget _depannage(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Dépannage express. Moto, voiture, camion ou kloboto en panne.',
+      excludeSemantics: true,
+      child: ClientCard(
+        onTap: _ouvrirPanne,
+        child: Row(
+          children: [
+            const TotemIcon(
+              TotemGlyph.panne,
+              size: 38,
+              color: AppColors.emergencyStrong,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Dépannage express',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Moto, voiture, camion ou kloboto en panne — '
+                    'diagnostic rapide, devis garanti.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.3,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 26,
+              color: context.textSecondary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bouton SOS : le SEUL élément de l'accueil autorisé à porter le rouge
+  /// d'urgence #D32F2F (règle de sécurité visuelle, blanc dessus 4,98:1 —
+  /// icône d'aplat, sans texte).
+  Widget _sosFab(BuildContext context) {
+    return FloatingActionButton(
+      heroTag: 'sos_client',
+      tooltip: "SOS dépannage d'urgence",
+      backgroundColor: AppColors.emergency,
+      foregroundColor: Colors.white,
+      shape: const CircleBorder(),
+      onPressed: () => context.push('/assistant/panne'),
+      child: const Icon(Icons.sos_rounded, size: 28),
     );
   }
 
@@ -808,46 +1288,15 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     ];
   }
 
-  Widget _barreRecherche(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      label: 'Rechercher un zémidjan, un kloboto ou un dépanneur',
-      child: Material(
-        elevation: 6,
-        shadowColor: Colors.black45,
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(30),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(30),
-          onTap: _ouvrirRecherche,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 54),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, color: scheme.primary, size: 26),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Zémidjan, kloboto, dépannage…',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 16.5,
-                        color: context.textSecondary,
-                      ),
-                    ),
-                  ),
-                  _avatar(context),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+  /// ETA du zémidjan disponible le plus proche (null si aucun).
+  int? get _etaZemidjan {
+    final zs =
+        _dansRayon
+            .where((p) => _genreDe(p) == _Genre.zemidjan && p.disponible)
+            .toList()
+          ..sort((a, b) => _km(a).compareTo(_km(b)));
+    if (zs.isEmpty) return null;
+    return _eta(_km(zs.first));
   }
 
   Widget _avatar(BuildContext context) {
@@ -957,7 +1406,8 @@ class _OptionTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  /// Pictogramme (TotemIcon ou Icon) — la couleur du pastille reste [color].
+  final Widget icon;
   final Color color;
   final String titre;
   final String sousTitre;
@@ -976,7 +1426,7 @@ class _OptionTile extends StatelessWidget {
               color: color.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(icon, size: 30, color: color),
+            child: Center(child: icon),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -1063,8 +1513,8 @@ class _ProviderMarker extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(
-        genre.icon,
+      child: TotemIcon(
+        genre.glyphe,
         size: selected ? 28 : 22,
         color: selected ? Colors.white : ring,
       ),

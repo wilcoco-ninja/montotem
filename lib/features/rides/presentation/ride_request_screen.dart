@@ -7,6 +7,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
+import 'package:montotem/core/theme/totem_icons.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
@@ -621,14 +623,56 @@ class _KindTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// Libellé exact de la maquette + badge coloré + couleur TEXTE AAA.
+  /// (`RideKind.libelle` reste inchangé : consommé par le suivi, l'historique
+  /// et l'app conducteur.)
+  static (String, String, Color) _presentation(RideKind k) => switch (k) {
+    RideKind.zemidjan => (
+      'Zémidjan',
+      'Safran',
+      AppColors.amberText, // 7,9:1 sur blanc
+    ),
+    RideKind.tricyclePassagers => (
+      'Cloboto passager',
+      'Passagers',
+      AppColors.successText, // 7,3:1 sur blanc
+    ),
+    RideKind.tricycleFret => (
+      'Kloboto Colis/Marchandise',
+      'Fret',
+      AppColors.successText,
+    ),
+  };
+
+  /// Pictogramme Totem dédié par mode (dessiné en code, aucune image).
+  static Widget _icone(RideKind k, Color couleur) => switch (k) {
+    RideKind.zemidjan => TotemIcon(
+      TotemGlyph.zemidjan,
+      size: 40,
+      color: couleur,
+      accent: Totem.safran, // casque jaune safran du pilote
+    ),
+    RideKind.tricyclePassagers => TotemIcon(
+      TotemGlyph.clobotoPassager,
+      size: 40,
+      color: couleur,
+    ),
+    RideKind.tricycleFret => TotemIcon(
+      TotemGlyph.klobotoColis,
+      size: 40,
+      color: couleur,
+    ),
+  };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.circular(AppTheme.radiusMd);
+    final (libelle, badge, accent) = _presentation(kind);
     return Semantics(
       button: true,
       selected: selected,
-      label: kind.libelle,
+      label: '$libelle. ${kind.description}',
       child: Material(
         color: selected
             ? scheme.primary.withValues(alpha: 0.09)
@@ -649,17 +693,41 @@ class _KindTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
             child: Column(
               children: [
-                Icon(kind.icone, size: 40, color: scheme.primary),
+                _icone(kind, accent),
                 const SizedBox(height: 6),
                 Text(
-                  kind.libelle,
+                  libelle,
                   textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 17,
+                    fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
+                // Badge coloré (texte AAA sur aplat teinté, jamais d'aplat
+                // moyen sous du texte normal).
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    badge.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.7,
+                      color: accent,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
                 Text(
                   kind.description,
                   textAlign: TextAlign.center,

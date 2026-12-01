@@ -136,6 +136,7 @@ class _SosSuiviScreenState extends State<SosSuiviScreen> {
                 children: [
                   for (var s = 1; s <= 5; s++)
                     IconButton(
+                      tooltip: '$s étoile${s > 1 ? 's' : ''}',
                       icon: Icon(
                         s <= stars
                             ? Icons.star_rounded
