@@ -337,6 +337,7 @@ class _CarteProposition extends StatelessWidget {
     'competence' => Icons.verified_rounded,
     'diplome' => Icons.workspace_premium_rounded,
     'vehicule' => Icons.local_shipping_rounded,
+    'outil' => Icons.build_rounded,
     _ => Icons.help_outline_rounded,
   };
 
