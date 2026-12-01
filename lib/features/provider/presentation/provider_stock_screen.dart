@@ -92,11 +92,6 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
     }
   }
 
-  /// Fixe la quantité (absolue) d'un compteur — RPC idempotente ; hors-ligne,
-  /// la modification part dans l'outbox.
-  Future<void> _definir(PieceReferentiel piece, String etat, int quantite) =>
-      _definirParCode(piece.code, etat, quantite);
-
   Future<void> _definirParCode(
     String pieceCode,
     String etat,
@@ -251,6 +246,34 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
                             ),
                           ],
                         ),
+                        if (_erreur != null) ...[
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.cloud_off_rounded,
+                                size: 18,
+                                color: scheme.error,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  _erreur!,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: scheme.error,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: 'Réessayer',
+                                icon: const Icon(Icons.refresh, size: 20),
+                                onPressed: _busy ? null : _charger,
+                              ),
+                            ],
+                          ),
+                        ],
                         if (!_etat.active) ...[
                           const SizedBox(height: 8),
                           Text(

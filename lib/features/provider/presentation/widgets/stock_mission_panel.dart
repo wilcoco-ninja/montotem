@@ -212,8 +212,6 @@ class _StockMissionPanelState extends State<StockMissionPanel> {
     if (res.envoye) await _charger();
   }
 
-  static String _qteTxt(LigneFactureMission l) => '${l.quantite}';
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

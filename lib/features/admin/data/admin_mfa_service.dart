@@ -51,7 +51,9 @@ class AdminMfaService {
   /// contrôle final reste côté serveur.
   Future<bool> aal2Actif() async {
     try {
-      final res = await _sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      // getAuthenticatorAssuranceLevel() lit le JWT local : réponse directe,
+      // pas un Future (lint await_only_futures).
+      final res = _sb.auth.mfa.getAuthenticatorAssuranceLevel();
       return res.currentLevel == AuthenticatorAssuranceLevels.aal2;
     } catch (e) {
       developer.log(

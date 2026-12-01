@@ -31,7 +31,7 @@ class ProFichePubliqueService {
         params: {'p_provider_id': providerId},
       );
       if (data is! Map) return null;
-      return ProFichePublique.fromJson(Map<String, dynamic>.from(data as Map));
+      return ProFichePublique.fromJson(Map<String, dynamic>.from(data));
     } catch (_) {
       // Flag désactivé / prestataire inconnu / réseau : rien ne s'affiche.
       return null;

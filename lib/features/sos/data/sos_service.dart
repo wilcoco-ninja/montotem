@@ -402,7 +402,7 @@ class SosService {
             .select('value_int, value_json')
             .eq('key', key)
             .maybeSingle(),
-      ) as Map<String, dynamic>?;
+      );
 
   /// Flag serveur `pro.competence_badges.enabled` (app_config) : badges
   /// affichés et v2 autorisée ? Tout échec ou anon (lecture app_config
