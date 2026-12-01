@@ -85,6 +85,45 @@ class QuickAuthService {
     }
   }
 
+  // ── Email + OTP (phase R7) ───────────────────────────────────────────
+  /// Envoie le code par EMAIL (phase R7 : confirmation du contact du
+  /// prestataire). Additif pur : les méthodes téléphone ci-dessus restent
+  /// inchangées. La vérification ([verifyOtpEmail]) est distincte de
+  /// [verifyOtp] car Supabase attend un type de token différent
+  /// (email vs sms).
+  Future<void> sendOtpEmail(String email) async {
+    try {
+      await _sb.auth.signInWithOtp(email: email, shouldCreateUser: false);
+    } on AuthException catch (e) {
+      developer.log('sendOtpEmail', error: e, name: 'QuickAuthService');
+      throw QuickAuthException(_authMessage(e));
+    } catch (e) {
+      developer.log('sendOtpEmail', error: e, name: 'QuickAuthService');
+      throw QuickAuthException('Connexion impossible. Vérifiez votre réseau.');
+    }
+  }
+
+  Future<void> verifyOtpEmail(String email, String code) async {
+    try {
+      final res = await _sb.auth.verifyOTP(
+        email: email,
+        token: code,
+        type: OtpType.email,
+      );
+      if (res.session == null) {
+        throw QuickAuthException('Code invalide ou expir\'e.');
+      }
+    } on AuthException catch (e) {
+      developer.log('verifyOtpEmail', error: e, name: 'QuickAuthService');
+      throw QuickAuthException(_authMessage(e));
+    } on QuickAuthException {
+      rethrow;
+    } catch (e) {
+      developer.log('verifyOtpEmail', error: e, name: 'QuickAuthService');
+      throw QuickAuthException('Connexion impossible. Vérifiez votre réseau.');
+    }
+  }
+
   // ── Google / Facebook ─────────────────────────────────────────────────
   /// Ouvre le navigateur du fournisseur. La session arrive ensuite par
   /// `onAuthStateChange` (l'écran appelant écoute l'événement signedIn).

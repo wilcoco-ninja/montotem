@@ -27,6 +27,9 @@ import 'core/theme/space_scope.dart';
 import 'core/widgets/survival_shell.dart';
 import 'features/emergency/data/emergency_numbers_repository.dart';
 import 'features/emergency/data/emergency_places_repository.dart';
+import 'features/provider/data/pro_documents_service.dart';
+import 'features/provider/data/pro_stock_service.dart';
+import 'features/provider/data/pro_compte_service.dart';
 import 'features/requests/data/mission_service.dart';
 import 'features/weather/application/weather_provider.dart';
 import 'features/rides/data/ride_service.dart';
@@ -179,7 +182,32 @@ Future<void> runMonTotemApp() async {
             ..enregistrerHandler('ride_avis', rides.rejouerAvis)
             ..enregistrerHandler('mission_action', missions.rejouerAgir)
             ..enregistrerHandler('mission_cancel', missions.rejouerAnnulation)
-            ..enregistrerHandler('mission_avis', missions.rejouerAvis);
+            ..enregistrerHandler('mission_avis', missions.rejouerAvis)
+            // Justificatifs du profil pro (phase R3) : idempotents côté
+            // serveur par client_request_id.
+            ..enregistrerHandler(
+              ProDocumentsService.kindOutbox,
+              ProDocumentsService.rejouerDocument,
+            )
+            // Stock de pièces du profil étendu (phase R6) : définition
+            // d'étagère et utilisation sur mission, idempotents côté serveur
+            // par client_request_id. Un refus définitif (stock insuffisant…)
+            // retire la tâche et le pro est informé au prochain écran.
+            ..enregistrerHandler(
+              ProStockService.kindOutboxStock,
+              ProStockService.rejouerStock,
+            )
+            ..enregistrerHandler(
+              ProStockService.kindOutboxUtilisation,
+              ProStockService.rejouerUtilisation,
+            )
+            // Dossier d'inscription (phase R7 A+B) : soumission idempotente
+            // côté serveur par client_request_id. Un refus définitif (dossier
+            // refusé, compte suspendu…) retire la tâche.
+            ..enregistrerHandler(
+              ProCompteService.kindOutboxDossier,
+              ProCompteService.rejouerDossier,
+            );
           OutboxService.instance.demarrer();
         } catch (e, stackTrace) {
           developer.log(

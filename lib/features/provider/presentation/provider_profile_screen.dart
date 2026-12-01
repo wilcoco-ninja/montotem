@@ -204,6 +204,45 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         sousTitre: 'Vos spécialités visibles par les clients',
         onTap: () => _aller('/provider/competences'),
       ),
+      const SizedBox(height: 10),
+      _Rangee(
+        icone: Icons.workspace_premium_outlined,
+        titre: 'Mes métiers et compétences vérifiées',
+        sousTitre:
+            'Déclarez vos métiers, envoyez vos justificatifs, '
+            'demandez un test pratique',
+        onTap: () => _aller('/provider/metiers'),
+      ),
+      const SizedBox(height: 10),
+      _Rangee(
+        icone: Icons.place_outlined,
+        titre: 'Mon lieu de travail',
+        sousTitre:
+            'Atelier, garage, boutique ou déplacement chez le client — '
+            'les deux façons de travailler se valent',
+        onTap: () => _aller('/provider/lieu'),
+      ),
+      const SizedBox(height: 10),
+      _Rangee(
+        icone: Icons.inventory_2_outlined,
+        titre: 'Mon stock de pièces',
+        sousTitre:
+            'Votre étagère privée : neuf et occasion, '
+            'jamais visible des clients',
+        onTap: () => _aller('/provider/stock'),
+      ),
+      const SizedBox(height: 10),
+      // R7 (A+B) — dossier d'inscription, flag-gated côté serveur
+      // (`pro.onboarding_v2.enabled`) : l'écran affiche un bandeau
+      // d'information si le flag vaut 0.
+      _Rangee(
+        icone: Icons.fact_check_outlined,
+        titre: 'Mon dossier d\'inscription',
+        sousTitre:
+            'Confirmation du contact, soumission et vérification '
+            '— chaque étape est vérifiée par notre équipe',
+        onTap: () => _aller('/provider/dossier'),
+      ),
       const SectionTitle('Réglages'),
       _Rangee(
         icone: Icons.text_increase_rounded,

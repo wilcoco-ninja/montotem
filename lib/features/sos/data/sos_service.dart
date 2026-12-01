@@ -68,6 +68,12 @@ class SosPrestataire {
     this.telephone,
     this.noteMoyenne = 0,
     this.rayonMaxKm = 15,
+    // R4 — badges de compatibilité (null = flag désactivé / mode v1 :
+    // comportement actuel inchangé, aucun badge affiché).
+    this.compatibilite,
+    this.nbInterventionsReussies,
+    this.niveauSecuriteRequis,
+    this.qualifications = const [],
   });
 
   final String id;
@@ -83,10 +89,87 @@ class SosPrestataire {
   final List<String> competences;
   final List<String> habilitations;
 
+  /// 'verifie' | 'declare' | 'non_compatible' | null (pas de badges).
+  final String? compatibilite;
+
+  /// Nombre d'interventions réussies (missions terminées) — null si absent.
+  final int? nbInterventionsReussies;
+
+  /// Niveau de sécurité requis par la panne (1, 2, 3) — null si absent.
+  final int? niveauSecuriteRequis;
+
+  /// Qualifications DÉRIVÉES uniquement (codes, jamais de document ni de
+  /// chemin) : 'diplome_verifie', 'maitre_artisan', 'habilitation_validee'.
+  final List<String> qualifications;
+
   String get nomAffiche =>
       (businessName != null && businessName!.trim().isNotEmpty)
       ? businessName!
       : nom;
+
+  bool get estVerifie => compatibilite == 'verifie';
+  bool get estDeclare => compatibilite == 'declare';
+
+  /// Copie enrichie avec les badges renvoyés par `sos_badges_panne`
+  /// (mode shadow : la liste vient de la v1, les badges sont fusionnés).
+  SosPrestataire avecBadges(SosBadgesPanne b) => SosPrestataire(
+    id: id,
+    nom: nom,
+    businessName: businessName,
+    metier: metier,
+    telephone: telephone,
+    noteMoyenne: noteMoyenne,
+    distanceKm: distanceKm,
+    rayonMaxKm: rayonMaxKm,
+    devis: devis,
+    services: services,
+    competences: competences,
+    habilitations: habilitations,
+    compatibilite: b.compatibilite,
+    nbInterventionsReussies: b.nbInterventionsReussies,
+    niveauSecuriteRequis: b.niveauSecuriteRequis,
+    qualifications: b.qualifications,
+  );
+}
+
+/// Badges de compatibilité d'un prestataire pour UNE panne donnée (R4).
+///
+/// Renvoyé par la RPC `sos_badges_panne` : jamais de document, de numéro
+/// d'identité, de chemin de fichier ni de pièce — uniquement des dérivés
+/// publics (compatibilité, niveau, qualifications, interventions réussies).
+@immutable
+class SosBadgesPanne {
+  const SosBadgesPanne({
+    required this.providerId,
+    this.compatibilite,
+    this.nbInterventionsReussies,
+    this.niveauSecuriteRequis,
+    this.qualifications = const [],
+  });
+
+  final String providerId;
+  final String? compatibilite;
+  final int? nbInterventionsReussies;
+  final int? niveauSecuriteRequis;
+  final List<String> qualifications;
+
+  /// Champs exposés au client — JAMAIS de pièce, de document ni de fichier.
+  List<String> get champsExposes => const [
+    'provider_id',
+    'compatibilite',
+    'nb_interventions_reussies',
+    'niveau_securite_requis',
+    'qualifications',
+  ];
+
+  factory SosBadgesPanne.fromJson(Map<String, dynamic> j) => SosBadgesPanne(
+    providerId: '${j['provider_id'] ?? ''}',
+    compatibilite: j['compatibilite'] as String?,
+    nbInterventionsReussies: (j['nb_interventions_reussies'] as num?)?.toInt(),
+    niveauSecuriteRequis: (j['niveau_securite_requis'] as num?)?.toInt(),
+    qualifications:
+        (j['qualifications'] as List?)?.map((s) => '$s').toList() ?? const [],
+  );
 }
 
 /// Intervention SOS telle que renvoyée par la RPC `sos_details`.
@@ -235,11 +318,23 @@ SosException _exception(Exception e) {
 ///     + devis pré-calculé côté serveur ;
 ///   - `sos_demander_intervention(...)` : commande, devis figé.
 class SosService {
-  SupabaseClient get _sb => Supabase.instance.client;
+  /// Injection pour les tests (client Supabase factice). Production : null.
+  SosService({this._client});
 
-  SosService._();
+  final SupabaseClient? _client;
 
-  static final SosService instance = SosService._();
+  SupabaseClient get _sb => _client ?? Supabase.instance.client;
+
+  static final SosService instance = SosService();
+
+  /// Flag serveur global (app_config) — DÉSACTIVÉ par défaut : tant qu'il
+  /// vaut 0, l'app appelle la v1 et n'affiche AUCUN badge (comportement
+  /// actuel, spec R4 point 6).
+  static const String flagBadges = 'pro.competence_badges.enabled';
+
+  /// Préfixe des clés de mode par pays (F-26 : codes pays à 2 lettres,
+  /// ex. `sos_match_v2_mode_bj`). Valeur 'shadow' ou 'actif' (value_json).
+  static const String prefixeModeV2 = 'sos_match_v2_mode_';
 
   /// Délai d'attente par appel réseau (un serveur lent ne doit pas laisser
   /// un client en panne devant un spinner infini).
@@ -292,8 +387,139 @@ class SosService {
     return locales;
   }
 
+  /// Appel RPC centralisé — injectable/surveillable pour les tests (R4).
+  @visibleForTesting
+  Future<dynamic> appelerRpc(String fonction, Map<String, dynamic> params) =>
+      _sb.rpc(fonction, params: params);
+
+  /// Lecture d'une clé de app_config (hook injectable pour les tests R4).
+  @visibleForTesting
+  Future<Map<String, dynamic>?> lireConfig(String key) async =>
+      await _avecRelance(
+        () => _sb
+            .from('app_config')
+            .select('value_int, value_json')
+            .eq('key', key)
+            .maybeSingle(),
+      );
+
+  /// Flag serveur `pro.competence_badges.enabled` (app_config) : badges
+  /// affichés et v2 autorisée ? Tout échec ou anon (lecture app_config
+  /// réservée aux authentifiés) = désactivé → comportement actuel.
+  Future<bool> badgesActives() async {
+    try {
+      final data = await lireConfig(flagBadges);
+      return data != null && ((data['value_int'] as num?)?.toInt() ?? 0) == 1;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Mode v2 du pays (app_config `sos_match_v2_mode_<pays>`) : 'actif' quand
+  /// la bascule a été validée humainement, sinon 'shadow' (v1 affichée, v2
+  /// calculée pour comparaison). Défaut sûr : 'shadow'.
+  Future<String> modeMatchV2({String pays = 'BJ'}) async {
+    try {
+      final data = await lireConfig('$prefixeModeV2${pays.toLowerCase()}');
+      final v = data?['value_json'];
+      return '$v' == 'actif' ? 'actif' : 'shadow';
+    } catch (_) {
+      return 'shadow';
+    }
+  }
+
+  /// Badges par lot pour une liste de prestataires (RPC `sos_badges_panne`).
+  /// Jamais de document ni de pièce dans la réponse ; tout échec → map vide
+  /// (le parcours SOS ne doit JAMAIS être bloqué par les badges).
+  Future<Map<String, SosBadgesPanne>> chargerBadges({
+    required String panneCode,
+    required List<String> providerIds,
+  }) async {
+    if (providerIds.isEmpty) return const {};
+    try {
+      final data = await _avecRelance(
+        () => appelerRpc('sos_badges_panne', {
+          'p_panne_code': panneCode,
+          'p_provider_ids': providerIds,
+        }),
+      );
+      if (data is! List) return const {};
+      final map = <String, SosBadgesPanne>{};
+      for (final e in data.whereType<Map<String, dynamic>>()) {
+        final b = SosBadgesPanne.fromJson(Map<String, dynamic>.from(e));
+        if (b.providerId.isNotEmpty) map[b.providerId] = b;
+      }
+      return map;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Parse la réponse (v1 ou v2 — la v2 ajoute seulement des clés).
+  List<SosPrestataire> _lirePrestataires(dynamic data) {
+    if (data is! List) {
+      return const [];
+    }
+    final prestataires = data.whereType<Map<String, dynamic>>().map((e) {
+      final j = Map<String, dynamic>.from(e);
+      final devis = SosDevis.fromJson(
+        Map<String, dynamic>.from(j['devis'] as Map? ?? const {}),
+      );
+      return SosPrestataire(
+        id: '${j['id'] ?? ''}',
+        nom: '${j['nom'] ?? 'Prestataire'}',
+        businessName: j['business_name'] as String?,
+        metier: '${j['metier'] ?? ''}',
+        telephone: j['telephone'] as String?,
+        noteMoyenne: (j['note_moyenne'] as num?)?.toDouble() ?? 0,
+        distanceKm: (j['distance_km'] as num?)?.toDouble() ?? 0,
+        rayonMaxKm: (j['rayon_max_km'] as num?)?.toInt() ?? 15,
+        devis: devis,
+        services:
+            (j['sos_services'] as List?)?.map((s) => '$s').toList() ?? const [],
+        competences:
+            (j['competences'] as List?)?.map((s) => '$s').toList() ?? const [],
+        habilitations:
+            (j['habilitations'] as List?)?.map((s) => '$s').toList() ??
+            const [],
+        compatibilite: j['compatibilite'] as String?,
+        nbInterventionsReussies: (j['nb_interventions_reussies'] as num?)
+            ?.toInt(),
+        niveauSecuriteRequis: (j['niveau_securite_requis'] as num?)?.toInt(),
+        qualifications:
+            (j['qualifications'] as List?)?.map((s) => '$s').toList() ??
+            const [],
+      );
+    }).toList();
+    // garde-fou : jamais de ligne avec un id vide.
+    prestataires.removeWhere((p) => p.id.isEmpty);
+    return prestataires;
+  }
+
+  /// Mode shadow : la liste affichée reste celle de la v1 (classement
+  /// inchangé), les badges sont fusionnés par id depuis `sos_badges_panne`.
+  Future<List<SosPrestataire>> _fusionnerBadges(
+    List<SosPrestataire> liste,
+    String panneCode,
+  ) async {
+    if (liste.isEmpty) return liste;
+    final badges = await chargerBadges(
+      panneCode: panneCode,
+      providerIds: liste.map((p) => p.id).toList(),
+    );
+    if (badges.isEmpty) return liste;
+    return [
+      for (final p in liste)
+        badges.containsKey(p.id) ? p.avecBadges(badges[p.id]!) : p,
+    ];
+  }
+
   /// Prestataires compatibles autour de la position, avec devis pré-calculé
   /// et garanti par le serveur.
+  ///
+  /// R4 : [badgesActives] (flag serveur) bascule vers `sos_match_providers_v2`
+  /// (compatibilité + badges) ; [verifiesSeuls] limite aux compétences
+  /// vérifiées. Le repli v1 reste IDENTIQUE au comportement historique.
   Future<List<SosPrestataire>> rechercherPrestataires({
     required SosVehicule vehicule,
     required SosPanne panne,
@@ -301,53 +527,68 @@ class SosService {
     required double longitude,
     double rayonKm = 15,
     int limite = 8,
+    bool badgesActives = false,
+    bool verifiesSeuls = false,
+    String pays = 'BJ',
   }) async {
-    try {
-      final data = await _avecRelance(
-        () => _sb.rpc(
-          'sos_match_providers',
-          params: {
-            'p_vehicule': vehicule.code,
-            'p_panne': panne.code,
-            'p_lat': latitude,
-            'p_lng': longitude,
-            'p_rayon_km': rayonKm,
-            'p_limit': limite,
-          },
-        ),
-      );
-      if (data is! List) {
-        return const [];
+    final params = {
+      'p_vehicule': vehicule.code,
+      'p_panne': panne.code,
+      'p_lat': latitude,
+      'p_lng': longitude,
+      'p_rayon_km': rayonKm,
+      'p_limit': limite,
+    };
+    if (!badgesActives) {
+      try {
+        return _lirePrestataires(
+          await _avecRelance(() => appelerRpc('sos_match_providers', params)),
+        );
+      } on Exception catch (e) {
+        throw _exception(e);
       }
-      final prestataires = data.whereType<Map<String, dynamic>>().map((e) {
-        final j = Map<String, dynamic>.from(e);
-        final devis = SosDevis.fromJson(
-          Map<String, dynamic>.from(j['devis'] as Map? ?? const {}),
+    }
+
+    // Badges activés : mode 'actif' → la v2 renvoie vérifiés puis déclarés
+    // (classement serveur). Sinon 'shadow' → v1 affichée + badges fusionnés.
+    try {
+      final mode = await modeMatchV2(pays: pays);
+      if (mode == 'actif') {
+        return _lirePrestataires(
+          await _avecRelance(
+            () => appelerRpc('sos_match_providers_v2', {
+              ...params,
+              'p_verifies_seuls': verifiesSeuls,
+              'p_pays': pays,
+            }),
+          ),
         );
-        return SosPrestataire(
-          id: '${j['id'] ?? ''}',
-          nom: '${j['nom'] ?? 'Prestataire'}',
-          businessName: j['business_name'] as String?,
-          metier: '${j['metier'] ?? ''}',
-          telephone: j['telephone'] as String?,
-          noteMoyenne: (j['note_moyenne'] as num?)?.toDouble() ?? 0,
-          distanceKm: (j['distance_km'] as num?)?.toDouble() ?? 0,
-          rayonMaxKm: (j['rayon_max_km'] as num?)?.toInt() ?? 15,
-          devis: devis,
-          services:
-              (j['sos_services'] as List?)?.map((s) => '$s').toList() ??
-              const [],
-          competences:
-              (j['competences'] as List?)?.map((s) => '$s').toList() ??
-              const [],
-          habilitations:
-              (j['habilitations'] as List?)?.map((s) => '$s').toList() ??
-              const [],
+      }
+      final fusion = await _fusionnerBadges(
+        _lirePrestataires(
+          await _avecRelance(() => appelerRpc('sos_match_providers', params)),
+        ),
+        panne.code,
+      );
+      if (verifiesSeuls && fusion.any((p) => p.compatibilite != null)) {
+        return fusion.where((p) => p.estVerifie).toList();
+      }
+      return fusion;
+    } on SosException {
+      rethrow;
+    } on PostgrestException catch (e) {
+      // La v2 n'est pas encore appliquée sur ce projet (PGRST202) : repli
+      // v1 + badges par lot, jamais de blocage du parcours SOS.
+      final m = e.message;
+      if (m.contains('PGRST202') ||
+          m.contains('Could not find the function') ||
+          e.code == '404') {
+        final liste = _lirePrestataires(
+          await _avecRelance(() => appelerRpc('sos_match_providers', params)),
         );
-      }).toList();
-      // garde-fou : jamais de ligne avec un id vide.
-      prestataires.removeWhere((p) => p.id.isEmpty);
-      return prestataires;
+        return _fusionnerBadges(liste, panne.code);
+      }
+      throw _exception(e);
     } on Exception catch (e) {
       throw _exception(e);
     }
