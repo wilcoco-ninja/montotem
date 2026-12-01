@@ -51,13 +51,6 @@
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
-\set A  '11111111-1111-1111-1111-111111111111'
-\set A2 '12121212-1212-1212-1212-121212121212'
-\set A3 '13131313-1313-1313-1313-131313131313'
-\set A4 '14141414-1414-1414-1414-141414141414'
-\set P  '22222222-2222-2222-2222-222222222222'
-\set Q  '33333333-3333-3333-3333-333333333333'
-
 begin;
 
 -- ── Fixtures (sous le rôle propriétaire, SANS claims) ────────────────────────
@@ -66,27 +59,27 @@ set local search_path = public, extensions;
 
 insert into auth.users (id, email, encrypted_password, phone,
                         phone_confirmed_at, email_confirmed_at)
-values (:'A',  'admin-f-r7@test.local',  'x', '+22990000201', now(),  now()),
-       (:'A2', 'admin2-f-r7@test.local', 'x', '+22990000202', now(),  now()),
-       (:'A3', 'admin3-f-r7@test.local', 'x', '+22990000203', now(),  now()),
-       (:'A4', 'admin4-f-r7@test.local', 'x', '+22990000204', now(),  now()),
-       (:'P',  'pro-p-f-r7@test.local',  'x', '+22990000205', now(),  null),
-       (:'Q',  'pro-q-f-r7@test.local',  'x', '+22990000206', null,   null);
+values ('11111111-1111-1111-1111-111111111111',  'admin-f-r7@test.local',  'x', '+22990000201', now(),  now()),
+       ('12121212-1212-1212-1212-121212121212', 'admin2-f-r7@test.local', 'x', '+22990000202', now(),  now()),
+       ('13131313-1313-1313-1313-131313131313', 'admin3-f-r7@test.local', 'x', '+22990000203', now(),  now()),
+       ('14141414-1414-1414-1414-141414141414', 'admin4-f-r7@test.local', 'x', '+22990000204', now(),  now()),
+       ('22222222-2222-2222-2222-222222222222',  'pro-p-f-r7@test.local',  'x', '+22990000205', now(),  null),
+       ('33333333-3333-3333-3333-333333333333',  'pro-q-f-r7@test.local',  'x', '+22990000206', null,   null);
 
 insert into public.profiles (id, role, phone) values
-  (:'A',  'admin',    '+22990000201'),
-  (:'A2', 'admin',    '+22990000202'),
-  (:'A3', 'admin',    '+22990000203'),
-  (:'A4', 'admin',    '+22990000204'),
-  (:'P',  'provider', '+22990000205'),
-  (:'Q',  'provider', '+22990000206');
+  ('11111111-1111-1111-1111-111111111111',  'admin',    '+22990000201'),
+  ('12121212-1212-1212-1212-121212121212', 'admin',    '+22990000202'),
+  ('13131313-1313-1313-1313-131313131313', 'admin',    '+22990000203'),
+  ('14141414-1414-1414-1414-141414141414', 'admin',    '+22990000204'),
+  ('22222222-2222-2222-2222-222222222222',  'provider', '+22990000205'),
+  ('33333333-3333-3333-3333-333333333333',  'provider', '+22990000206');
 
 insert into public.providers (id, business_name, metier, provider_kind,
                               latitude, longitude, statut_validation,
                               disponible)
-values (:'P', 'Atelier P R7F', 'mecanicien', 'mecanicien',
+values ('22222222-2222-2222-2222-222222222222', 'Atelier P R7F', 'mecanicien', 'mecanicien',
         6.3703, 2.3912, 'pending', true),
-       (:'Q', 'Atelier Q R7F', 'mecanicien', 'mecanicien',
+       ('33333333-3333-3333-3333-333333333333', 'Atelier Q R7F', 'mecanicien', 'mecanicien',
         6.3600, 2.4200, 'pending', true);
 
 -- Types de justificatifs de TEST (référentiel non seedé en prod).
@@ -98,16 +91,16 @@ values ('cni',        'Carte nationale d''identité (test)', true, true),
 -- Documents de test.
 insert into public.pro_document (id, provider_id, type_code, fichier_path,
                                  mime, taille, statut, client_request_id)
-values ('aaaaaaa1-0000-0000-0000-000000000011', :'P', 'cni',
+values ('aaaaaaa1-0000-0000-0000-000000000011', '22222222-2222-2222-2222-222222222222', 'cni',
         '22222222-2222-2222-2222-222222222222/cni-p.jpg',
         'image/jpeg', 120000, 'soumis', 'req-f-1'),
-       ('aaaaaaa1-0000-0000-0000-000000000012', :'P', 'passeport',
+       ('aaaaaaa1-0000-0000-0000-000000000012', '22222222-2222-2222-2222-222222222222', 'passeport',
         '22222222-2222-2222-2222-222222222222/passeport-p.jpg',
         'image/jpeg', 130000, 'valide', 'req-f-2'),
-       ('aaaaaaa1-0000-0000-0000-000000000013', :'Q', 'passeport',
+       ('aaaaaaa1-0000-0000-0000-000000000013', '33333333-3333-3333-3333-333333333333', 'passeport',
         '33333333-3333-3333-3333-333333333333/passeport-q.jpg',
         'image/jpeg', 140000, 'en_verification', 'req-f-3'),
-       ('aaaaaaa1-0000-0000-0000-000000000014', :'P', 'passeport',
+       ('aaaaaaa1-0000-0000-0000-000000000014', '22222222-2222-2222-2222-222222222222', 'passeport',
         '22222222-2222-2222-2222-222222222222/passeport-p2.jpg',
         'image/jpeg', 150000, 'valide', 'req-f-4');
 update public.pro_document set verifie_le = now() - interval '2 days'
@@ -117,8 +110,8 @@ update public.pro_document set verifie_le = now() - interval '2 days'
 -- Compétences de test.
 insert into public.pro_competence (provider_id, competence_code,
                                    niveau_declare, niveau_valide, source)
-values (:'P', 'PNEU_MOTO', 2, null, 'diplome'),
-       (:'Q', 'MECANIQUE_MOTO', 3, null, 'attestation');
+values ('22222222-2222-2222-2222-222222222222', 'PNEU_MOTO', 2, null, 'diplome'),
+       ('33333333-3333-3333-3333-333333333333', 'MECANIQUE_MOTO', 3, null, 'attestation');
 
 -- ── F.1 : clés app_config par défaut ────────────────────────────────────────
 do $$ begin
@@ -448,10 +441,8 @@ set local role postgres;
 update public.app_config set value_int = 0
  where key = 'pro.onboarding_v2.enabled';
 
--- Timestamps Unix des défis TOTP (frais = il y a 60 s ; vieux = il y a 1 h).
-select (extract(epoch from now())::bigint - 60)::text  as amr_frais,
-       (extract(epoch from now())::bigint - 3600)::text as amr_vieux
-\gset
+-- Timestamps Unix des défis TOTP (frais = il y a 60 s ; vieux = il y a 1 h) :
+-- recalculés à l'exécution à chaque usage (aucune variable psql).
 -- Claims JWT prêtes à l'emploi (posées via set_config local — le timestamp
 -- du défi est calculé à l'exécution, jamais codé en dur). Conflits d'intérêt :
 --   - ouvrir une pièce, valider / mettre en attente une compétence ou
@@ -459,24 +450,17 @@ select (extract(epoch from now())::bigint - 60)::text  as amr_frais,
 --     (details->>'provider_id') ;
 --   - valider un DOCUMENT n'en crée pas (audit sans provider_id) ;
 --   - la ré-auth est vérifiée AVANT le conflit d'intérêt dans chaque RPC.
-select
-  format('{"sub": "%s", "aal": "aal2"}',
-         '12121212-1212-1212-1212-121212121212')               as a2_aal2,
-  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
-         '12121212-1212-1212-1212-121212121212', :'amr_vieux') as a2_vieux,
-  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
-         '12121212-1212-1212-1212-121212121212', :'amr_frais') as a2_frais,
-  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
-         '13131313-1313-1313-1313-131313131313', :'amr_frais') as a3_frais,
-  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
-         '14141414-1414-1414-1414-141414141414', :'amr_frais') as a4_frais
-\gset
+-- Les claims JWT sont désormais inlinées à chaque set_config (supabase db
+-- query ne dispose pas de cette capture) — le timestamp du défi reste
+-- calculé à l'exécution, jamais codé en dur.
 
 set local role authenticated;
 
 -- 4.1 A2 — ré-auth sur admin_ouvrir_document : défi ABSENT → refus (rien
 --     d'écrit : A2 garde ses conflits vierges pour la suite).
-select set_config('request.jwt.claims', :'a2_aal2', true);
+select set_config('request.jwt.claims',
+                  format('{"sub": "%s", "aal": "aal2"}',
+                         '12121212-1212-1212-1212-121212121212'), true);
 select set_config('request.jwt.claim.sub',
                   '12121212-1212-1212-1212-121212121212', true);
 do $$ begin
@@ -493,7 +477,10 @@ do $$ begin
 end $$;
 
 -- 4.2 Défi VIEUX (1 h > 600 s) → refus.
-select set_config('request.jwt.claims', :'a2_vieux', true);
+select set_config('request.jwt.claims',
+                  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
+                         '12121212-1212-1212-1212-121212121212',
+                         (extract(epoch from now())::bigint - 3600)::text), true);
 do $$ begin
   begin
     perform public.admin_ouvrir_document(
@@ -530,7 +517,10 @@ do $$ begin
 end $$;
 
 -- 4.5 Parseur de la claim `amr` : un défi FRAIS (60 s) est reconnu récent.
-select set_config('request.jwt.claims', :'a2_frais', true);
+select set_config('request.jwt.claims',
+                  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
+                         '12121212-1212-1212-1212-121212121212',
+                         (extract(epoch from now())::bigint - 60)::text), true);
 do $$ begin
   if not public.admin_reauth_recente() then
     raise exception 'ECHEC : un défi TOTP frais doit être reconnu comme récent';
@@ -539,7 +529,10 @@ end $$;
 
 -- 4.6 NIVEAU 3 : première passe par A3 (défi frais, aucune trace sur Q) →
 --     DOUBLE_VALIDATION_ATTENTE. Crée le conflit A3 ↔ Q.
-select set_config('request.jwt.claims', :'a3_frais', true);
+select set_config('request.jwt.claims',
+                  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
+                         '13131313-1313-1313-1313-131313131313',
+                         (extract(epoch from now())::bigint - 60)::text), true);
 select set_config('request.jwt.claim.sub',
                   '13131313-1313-1313-1313-131313131313', true);
 do $$ begin
@@ -557,7 +550,10 @@ end $$;
 
 -- 4.7 Second admin (A2, défi frais, encore sans trace sur Q) confirme le
 --     niveau 3 → validé (l'ouverture de pièce de Q vient APRÈS, en 4.11).
-select set_config('request.jwt.claims', :'a2_frais', true);
+select set_config('request.jwt.claims',
+                  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
+                         '12121212-1212-1212-1212-121212121212',
+                         (extract(epoch from now())::bigint - 60)::text), true);
 do $$ begin
   perform public.admin_valider_competence(
     '33333333-3333-3333-3333-333333333333'::uuid, 'MECANIQUE_MOTO', 3);
@@ -580,7 +576,10 @@ update public.app_config
  where key = 'pro.verif.types_double_validation';
 
 set local role authenticated;
-select set_config('request.jwt.claims', :'a2_vieux', true);
+select set_config('request.jwt.claims',
+                  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
+                         '12121212-1212-1212-1212-121212121212',
+                         (extract(epoch from now())::bigint - 3600)::text), true);
 do $$ begin
   begin
     perform public.admin_valider_document(
@@ -597,7 +596,10 @@ end $$;
 -- 4.9 Défi frais : première passe par A3 (déjà en conflit avec Q, mais
 --     AUCUNE trace sur P) → DOUBLE_VALIDATION_ATTENTE (la ré-auth ne
 --     remplace pas la double validation).
-select set_config('request.jwt.claims', :'a3_frais', true);
+select set_config('request.jwt.claims',
+                  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
+                         '13131313-1313-1313-1313-131313131313',
+                         (extract(epoch from now())::bigint - 60)::text), true);
 select set_config('request.jwt.claim.sub',
                   '13131313-1313-1313-1313-131313131313', true);
 do $$ begin
@@ -616,7 +618,10 @@ end $$;
 -- 4.10 Second admin (A4, défi frais, aucune trace sur P) confirme → validé
 --      (verifie_par = A4). L'audit document ne portant pas le provider_id,
 --      cette confirmation ne crée pas de nouveau conflit.
-select set_config('request.jwt.claims', :'a4_frais', true);
+select set_config('request.jwt.claims',
+                  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
+                         '14141414-1414-1414-1414-141414141414',
+                         (extract(epoch from now())::bigint - 60)::text), true);
 select set_config('request.jwt.claim.sub',
                   '14141414-1414-1414-1414-141414141414', true);
 do $$ begin
@@ -627,7 +632,10 @@ end $$;
 -- 4.11 Ouverture de la pièce de Q par A2 (défi frais) → acceptée et auditée.
 --      Elle crée le conflit A2 ↔ Q : elle vient donc après la double
 --      validation de la compétence de Q (4.7).
-select set_config('request.jwt.claims', :'a2_frais', true);
+select set_config('request.jwt.claims',
+                  format('{"sub": "%s", "aal": "aal2", "amr": [{"method": "totp", "timestamp": %s}]}',
+                         '12121212-1212-1212-1212-121212121212',
+                         (extract(epoch from now())::bigint - 60)::text), true);
 do $$ begin
   perform public.admin_ouvrir_document(
     'aaaaaaa1-0000-0000-0000-000000000013'::uuid);
