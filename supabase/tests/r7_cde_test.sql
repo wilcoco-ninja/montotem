@@ -688,7 +688,7 @@ end $$;
 do $$ begin
   begin
     perform public.admin_valider_competence(
-      '33333333-3333-3333-3333-333333333333'::uuid, 'MECANIQUE_MOTO', 3);
+      '33333333-3333-3333-3333-333333333333'::uuid,  'MECANIQUE_MOTO', 3::smallint);
   exception when others then
     if sqlerrm not like 'DOUBLE_VALIDATION_ATTENTE%' then
       raise exception 'ECHEC : double validation niveau 3 attendue, obtenu %', sqlerrm;
@@ -711,7 +711,7 @@ set local "request.jwt.claim.sub" = '12121212-1212-1212-1212-121212121212';
 
 do $$ begin
   perform public.admin_valider_competence(
-    '33333333-3333-3333-3333-333333333333'::uuid, 'MECANIQUE_MOTO', 3);
+    '33333333-3333-3333-3333-333333333333'::uuid,  'MECANIQUE_MOTO', 3::smallint);
 end $$;
 do $$ begin
   if (select niveau_valide from public.pro_competence
@@ -732,7 +732,7 @@ set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
 
 do $$ begin
   perform public.admin_valider_competence(
-    '33333333-3333-3333-3333-333333333333'::uuid, 'MECANIQUE_MOTO', 2);
+    '33333333-3333-3333-3333-333333333333'::uuid,  'MECANIQUE_MOTO', 2::smallint);
 end $$;
 do $$ begin
   if (select niveau_valide from public.pro_competence
@@ -757,7 +757,7 @@ set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
 do $$ begin
   begin
     perform public.admin_valider_competence(
-      '33333333-3333-3333-3333-333333333333'::uuid, 'MECANIQUE_MOTO', 1);
+      '33333333-3333-3333-3333-333333333333'::uuid,  'MECANIQUE_MOTO', 1::smallint);
   exception when others then
     if sqlerrm <> 'Conflit d''intérêt : ce dossier vous concerne directement — un autre administrateur doit le valider' then
       raise exception 'ECHEC : conflit d''intérêt compétence attendu, obtenu %', sqlerrm;
