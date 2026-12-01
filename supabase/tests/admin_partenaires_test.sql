@@ -239,12 +239,12 @@ end $$;
 
 -- ── R5.3b : fixer le niveau d'une compétence (1-3) + audit ──────────────────
 select public.admin_valider_competence(
-  '22222222-2222-2222-2222-222222222222'::uuid, 'ELEC_AUTO', 2);
+  '22222222-2222-2222-2222-222222222222'::uuid,  'ELEC_AUTO', 2::smallint);
 
 do $$ begin
   begin
     perform public.admin_valider_competence(
-      '22222222-2222-2222-2222-222222222222'::uuid, 'ELEC_AUTO', 4);
+      '22222222-2222-2222-2222-222222222222'::uuid,  'ELEC_AUTO', 4::smallint);
   exception when others then
     if sqlerrm <> 'Niveau invalide (attendu 1, 2 ou 3)' then
       raise exception 'ECHEC : niveau 4 attendu invalide, obtenu %', sqlerrm;
