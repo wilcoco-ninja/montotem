@@ -1,0 +1,358 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/widgets/app_button.dart';
+import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/features/provider/data/pro_documents_service.dart';
+
+/// Écran « Ajouter un justificatif » (phase R3, point 2).
+///
+/// - Choisir le type dans la liste officielle (`justificatif_type`) ;
+/// - Prendre une photo (appareil photo) OU choisir dans la galerie — deux
+///   actions distinctes — ou joindre un fichier (image, PDF, Word, texte) ;
+/// - Progression pendant l'envoi ;
+/// - Hors-ligne : passage par l'outbox idempotente (client_request_id).
+///
+/// Types interdits (SVG, HTML, exécutables...) refusés côté client AVANT
+/// l'envoi ; le serveur revérifie tout.
+class ProviderJustificatifAjoutScreen extends StatefulWidget {
+  const ProviderJustificatifAjoutScreen({super.key, this.service});
+
+  /// Injecté pour les tests (défaut : le vrai service Supabase).
+  final ProDocumentsService? service;
+
+  @override
+  State<ProviderJustificatifAjoutScreen> createState() =>
+      _ProviderJustificatifAjoutScreenState();
+}
+
+class _ProviderJustificatifAjoutScreenState
+    extends State<ProviderJustificatifAjoutScreen> {
+  late final ProDocumentsService _service =
+      widget.service ?? ProDocumentsService();
+
+  final ImagePicker _picker = ImagePicker();
+
+  List<TypeJustificatif> _types = [];
+  String? _typeChoisi;
+  Uint8List? _bytes;
+  String? _nomFichier;
+  bool _loading = true;
+  bool _envoi = false;
+  double _progression = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerTypes();
+  }
+
+  void _msg(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  Future<void> _chargerTypes() async {
+    try {
+      final etat = await _service.chargerEtat();
+      if (!mounted) return;
+      setState(() {
+        _types = etat.typesJustificatifs;
+        _typeChoisi ??= _types.firstOrNull?.code;
+      });
+    } on ProDocumentsException catch (e) {
+      if (mounted) _msg(e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Prendre une photo avec l'appareil photo (ImageSource.camera).
+  Future<void> _prendrePhoto() async {
+    await _choisir(
+      () => _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 90,
+        maxWidth: 2000,
+      ),
+    );
+  }
+
+  /// Choisir une image dans la galerie (ImageSource.gallery) — choix distinct
+  /// de l'appareil photo.
+  Future<void> _choisirGalerie() async {
+    await _choisir(
+      () => _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 90,
+        maxWidth: 2000,
+      ),
+    );
+  }
+
+  /// Choisir un document (PDF, Word, texte ou image) dans le stockage du
+  /// téléphone — pour les diplômes et attestations numériques.
+  Future<void> _choisirDocument() async {
+    if (_envoi) return;
+    try {
+      final f = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const [
+          'pdf',
+          'doc',
+          'docx',
+          'txt',
+          'jpg',
+          'jpeg',
+          'png',
+          'webp',
+        ],
+      );
+      if (f == null) return; // sélection annulée
+      final bytes = await f.readAsBytes();
+      if (!mounted) return;
+      // Refus immédiat des types interdits (le serveur revérifie).
+      if (TypeFichierPro.depuisNom(f.name) == null) {
+        _msg(
+          'Type de fichier non autorisé : joignez une image (JPEG, PNG, '
+          'WebP), un PDF, un document Word ou un fichier texte.',
+        );
+        return;
+      }
+      setState(() {
+        _bytes = bytes;
+        _nomFichier = f.name;
+        _progression = 0;
+      });
+    } catch (_) {
+      if (mounted) _msg('Impossible de lire le document choisi.');
+    }
+  }
+
+  Future<void> _choisir(Future<XFile?> Function() selection) async {
+    if (_envoi) return;
+    try {
+      final x = await selection();
+      if (x == null) return;
+      final bytes = await x.readAsBytes();
+      if (!mounted) return;
+      // Refus immédiat des types interdits (le serveur revérifie).
+      if (TypeFichierPro.depuisNom(x.name) == null) {
+        _msg(
+          'Type de fichier non autorisé : joignez une image (JPEG, PNG, '
+          'WebP), un PDF, un document Word ou un fichier texte.',
+        );
+        return;
+      }
+      setState(() {
+        _bytes = bytes;
+        _nomFichier = x.name;
+        _progression = 0;
+      });
+    } catch (_) {
+      if (mounted) _msg('Impossible de lire le fichier choisi.');
+    }
+  }
+
+  Future<void> _envoyer() async {
+    final bytes = _bytes;
+    final type = _typeChoisi;
+    if (_envoi || bytes == null || type == null) {
+      if (bytes == null) _msg('Choisissez d\'abord votre fichier.');
+      if (type == null) _msg('Choisissez d\'abord le type de justificatif.');
+      return;
+    }
+    setState(() => _envoi = true);
+    // Progression indéterminée régulière pendant l'envoi.
+    const pas = Duration(milliseconds: 300);
+    var tic = 0;
+    Timer.periodic(pas, (t) {
+      if (!_envoi || !mounted) {
+        t.cancel();
+        return;
+      }
+      tic++;
+      setState(() => _progression = (tic * 0.1).clamp(0.0, 0.9));
+    });
+    try {
+      final resultat = await _service.envoyerDocument(
+        bytes: bytes,
+        nomFichier: _nomFichier!,
+        typeCode: type,
+      );
+      if (!mounted) return;
+      _msg(resultat.message);
+      if (resultat.envoye && mounted) Navigator.of(context).pop();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _envoi = false;
+          _progression = 0;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurface
+        .withValues(alpha: 0.8);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ajouter un justificatif')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ContentWidth(
+              maxWidth: 640,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                children: [
+                  Text(
+                    'Un diplôme n\'est jamais obligatoire — mais il fait '
+                    'reconnaître votre savoir-faire plus vite par les clients.',
+                    style: TextStyle(fontSize: 16, height: 1.5, color: muted),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 1. Type de justificatif.
+                  DropdownButtonFormField<String>(
+                    initialValue: _typeChoisi,
+                    decoration: const InputDecoration(
+                      labelText: 'Type de justificatif',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.category_outlined),
+                    ),
+                    items: _types
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t.code,
+                            child: Text(t.libelle),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: _envoi
+                        ? null
+                        : (v) => setState(() => _typeChoisi = v),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // 2. Fichier : photo (caméra), galerie ou document — deux
+                  //    actions distinctes pour la photo et la galerie.
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppButton(
+                          label: 'Prendre une photo',
+                          icon: Icons.photo_camera_outlined,
+                          variant: AppButtonVariant.secondary,
+                          onPressed: _envoi ? null : _prendrePhoto,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: AppButton(
+                          label: 'Choisir dans la galerie',
+                          icon: Icons.photo_library_outlined,
+                          variant: AppButtonVariant.secondary,
+                          onPressed: _envoi ? null : _choisirGalerie,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  AppButton(
+                    label: 'Choisir un document (PDF, Word, texte)',
+                    icon: Icons.insert_drive_file_outlined,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: _envoi ? null : _choisirDocument,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Formats acceptés : images (JPEG, PNG, WebP), PDF, Word, '
+                    'texte — 10 Mo maximum.',
+                    style: TextStyle(fontSize: 14, height: 1.4, color: muted),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Aperçu + progression.
+                  if (_bytes != null) ...[
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.description_outlined),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _nomFichier ?? '',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Retirer le fichier',
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    color: AppColors.emergencyStrong,
+                                  ),
+                                  onPressed: _envoi
+                                      ? null
+                                      : () => setState(() {
+                                          _bytes = null;
+                                          _nomFichier = null;
+                                        }),
+                                ),
+                              ],
+                            ),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.memory(
+                                _bytes!,
+                                height: 160,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox(
+                                  height: 60,
+                                  child: Center(
+                                    child: Text(
+                                      'Aperçu indisponible (document)',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (_envoi) ...[
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(value: _progression),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Envoi en cours…',
+                      style: TextStyle(fontSize: 15, color: muted),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+
+                  AppButton(
+                    label: 'Envoyer le justificatif',
+                    icon: Icons.send_rounded,
+                    loading: _envoi,
+                    onPressed: _envoyer,
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}

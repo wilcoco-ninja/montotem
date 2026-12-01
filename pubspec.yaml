@@ -38,6 +38,10 @@ dependencies:
   phone_numbers_parser: ^9.0.3
   url_launcher: ^6.3.1
 
+  # R7-F : QR code d'enrôlement MFA TOTP (généré localement depuis l'URI
+  # otpauth) — accord utilisateur ; BSD-3, maintenu (pub.dev).
+  qr_flutter: ^4.1.0
+
   # Avatars de secours : empreinte md5 de l'email pour Gravatar
   crypto: ^3.0.8
 
@@ -67,6 +71,9 @@ dependencies:
 
   # Images
   image_picker: ^1.1.2
+
+  # Justificatifs pro : sélection de documents (PDF, Word, texte)
+  file_picker: ^13.4.1
   cached_network_image: ^4.0.4
   image: ^4.12.0
   google_mlkit_face_detection: ^0.15.1

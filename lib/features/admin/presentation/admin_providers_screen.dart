@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -161,6 +162,25 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
       appBar: AppBar(
         title: const Text('Gestion des Prestataires'),
         actions: [
+          // Poste « Responsable Partenaires » (phase R5) : pièces
+          // justificatives et propositions de référentiel.
+          IconButton(
+            icon: const Icon(Icons.badge_outlined),
+            tooltip: 'Pièces à vérifier',
+            onPressed: () => context.push('/admin/partenaires/pieces'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.rule_rounded),
+            tooltip: 'Propositions de référentiel',
+            onPressed: () => context.push('/admin/partenaires/propositions'),
+          ),
+          // R6 (G) : lieux de travail à vérifier (mêmes filtres/audit que
+          // les pièces).
+          IconButton(
+            icon: const Icon(Icons.place_outlined),
+            tooltip: 'Lieux de travail à vérifier',
+            onPressed: () => context.push('/admin/partenaires/lieux'),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             tooltip: 'Actualiser',
@@ -666,6 +686,18 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                     },
                   ),
                 const SizedBox(height: 8),
+                AppButton(
+                  label: 'Voir le stock de pièces',
+                  icon: Icons.inventory_2_outlined,
+                  variant: AppButtonVariant.text,
+                  onPressed: () {
+                    Navigator.pop(context);
+                    context.push(
+                      '/admin/partenaires/stock'
+                      '?provider=$id&nom=${Uri.encodeComponent(nomAffiche)}',
+                    );
+                  },
+                ),
                 AppButton(
                   label: phone.isEmpty
                       ? 'Téléphone indisponible'

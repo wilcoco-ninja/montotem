@@ -10,6 +10,8 @@ import 'package:montotem/core/router/route_guard.dart';
 
 // ── Admin ──────────────────────────────────────────────────────────────
 import 'package:montotem/features/admin/presentation/admin_control_tower_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_lieux_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_stock_pro_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_finance_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_dashboard_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_leaderboard_screen.dart';
@@ -24,6 +26,10 @@ import 'package:montotem/features/admin/presentation/admin_reports_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_rides_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_roles_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_topups_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_pieces_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_propositions_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_mfa_enrolement_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_session_garde.dart';
 
 // ── Auth & Onboarding ──────────────────────────────────────────────────
 import 'package:montotem/features/auth/presentation/admin_login_screen.dart';
@@ -69,6 +75,11 @@ import 'package:montotem/features/requests/presentation/nouvelle_demande_screen.
 // ── Prestataire ────────────────────────────────────────────────────────
 import 'package:montotem/features/provider/presentation/provider_catalog_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_identity_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_justificatif_ajout_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_lieu_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_stock_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_dossier_etat_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_metiers_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_mission_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_registration_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_skills_screen.dart';
@@ -218,6 +229,13 @@ class AppRouter {
       GoRoute(
         path: '/admin/login',
         builder: (_, _) => const AdminLoginScreen(),
+      ),
+
+      // R7-F — sécurité MFA du poste admin : enrôlement TOTP forcé à la
+      // première connexion, re-vérification (step-up) ensuite.
+      GoRoute(
+        path: '/admin/mfa',
+        builder: (_, _) => const AdminMfaEnrolementScreen(),
       ),
 
       GoRoute(path: '/join', builder: (_, _) => const RoleSelectionScreen()),
@@ -376,6 +394,31 @@ class AppRouter {
         builder: (_, _) => const ProviderSkillsScreen(),
       ),
       GoRoute(
+        path: '/provider/metiers',
+        builder: (_, _) => const ProviderMetiersScreen(),
+      ),
+      GoRoute(
+        path: '/provider/justificatif',
+        builder: (_, _) => const ProviderJustificatifAjoutScreen(),
+      ),
+      // R6 (E) — « Mon lieu de travail » (fixe et/ou mobile) et
+      // « Mon stock de pièces » (étagère PRIVÉE, flag-gated).
+      GoRoute(
+        path: '/provider/lieu',
+        builder: (_, _) => const ProviderLieuScreen(),
+      ),
+      GoRoute(
+        path: '/provider/stock',
+        builder: (_, _) => const ProviderStockScreen(),
+      ),
+      // R7 (A+B) — « Mon dossier d'inscription » : états du compte,
+      // confirmation du contact (OTP natif), soumission (flag
+      // `pro.onboarding_v2.enabled`, machine à états SERVEUR).
+      GoRoute(
+        path: '/provider/dossier',
+        builder: (_, _) => const ProviderDossierEtatScreen(),
+      ),
+      GoRoute(
         path: '/provider/wallet',
         builder: (_, _) => const ProviderWalletScreen(),
       ),
@@ -404,65 +447,99 @@ class AppRouter {
       // ── Routes Administrateur ────────────────────────────────────────
       GoRoute(
         path: '/admin/dashboard',
-        builder: (_, _) => const AdminDashboardScreen(),
+        builder: (_, _) =>
+            const AdminSessionGarde(child: AdminDashboardScreen()),
       ),
       GoRoute(
         path: '/admin/control',
-        builder: (_, s) => AdminControlTowerScreen(
-          initialTab: int.tryParse(s.uri.queryParameters['tab'] ?? '') ?? 0,
+        builder: (_, s) => AdminSessionGarde(
+          child: AdminControlTowerScreen(
+            initialTab: int.tryParse(s.uri.queryParameters['tab'] ?? '') ?? 0,
+          ),
         ),
       ),
       GoRoute(
         path: '/admin/users',
-        builder: (_, _) => const AdminUsersScreen(),
+        builder: (_, _) => const AdminSessionGarde(child: AdminUsersScreen()),
       ),
       GoRoute(
         path: '/admin/providers',
-        builder: (_, _) => const AdminProvidersScreen(),
+        builder: (_, _) =>
+            const AdminSessionGarde(child: AdminProvidersScreen()),
+      ),
+      // Poste « Responsable Partenaires » (phase R5) — pièces justificatives
+      // et propositions de référentiel.
+      GoRoute(
+        path: '/admin/partenaires/pieces',
+        builder: (_, _) => const AdminSessionGarde(child: AdminPiecesScreen()),
+      ),
+      GoRoute(
+        path: '/admin/partenaires/propositions',
+        builder: (_, _) =>
+            const AdminSessionGarde(child: AdminPropositionsScreen()),
+      ),
+      // R6 (G) — lieux à vérifier + consultation LECTURE SEULE du stock
+      // d'un pro (chaque ouverture auditée côté serveur).
+      GoRoute(
+        path: '/admin/partenaires/lieux',
+        builder: (_, _) => const AdminSessionGarde(child: AdminLieuxScreen()),
+      ),
+      GoRoute(
+        path: '/admin/partenaires/stock',
+        builder: (_, s) => AdminSessionGarde(
+          child: AdminStockProScreen(
+            providerId: s.uri.queryParameters['provider'] ?? '',
+            nom: s.uri.queryParameters['nom'],
+          ),
+        ),
       ),
       GoRoute(
         path: '/admin/revenue',
-        builder: (_, _) => const AdminRevenueScreen(),
+        builder: (_, _) => const AdminSessionGarde(child: AdminRevenueScreen()),
       ),
       GoRoute(
         path: '/admin/tracking',
-        builder: (_, _) => const AdminTrackingScreen(),
+        builder: (_, _) =>
+            const AdminSessionGarde(child: AdminTrackingScreen()),
       ),
       GoRoute(
         path: '/admin/leaderboard',
-        builder: (_, _) => const AdminLeaderboardScreen(),
+        builder: (_, _) =>
+            const AdminSessionGarde(child: AdminLeaderboardScreen()),
       ),
       GoRoute(
         path: '/admin/notifications',
-        builder: (_, _) => const AdminNotificationsScreen(),
+        builder: (_, _) =>
+            const AdminSessionGarde(child: AdminNotificationsScreen()),
       ),
       GoRoute(
         path: '/admin/settings',
-        builder: (_, _) => const AdminSettingsScreen(),
+        builder: (_, _) =>
+            const AdminSessionGarde(child: AdminSettingsScreen()),
       ),
       GoRoute(
         path: '/admin/tariffs',
-        builder: (_, _) => const AdminTariffsScreen(),
+        builder: (_, _) => const AdminSessionGarde(child: AdminTariffsScreen()),
       ),
       GoRoute(
         path: '/admin/reports',
-        builder: (_, _) => const AdminReportsScreen(),
+        builder: (_, _) => const AdminSessionGarde(child: AdminReportsScreen()),
       ),
       GoRoute(
         path: '/admin/rides',
-        builder: (_, _) => const AdminRidesScreen(),
+        builder: (_, _) => const AdminSessionGarde(child: AdminRidesScreen()),
       ),
       GoRoute(
         path: '/admin/roles',
-        builder: (_, _) => const AdminRolesScreen(),
+        builder: (_, _) => const AdminSessionGarde(child: AdminRolesScreen()),
       ),
       GoRoute(
         path: '/admin/topups',
-        builder: (_, _) => const AdminTopupsScreen(),
+        builder: (_, _) => const AdminSessionGarde(child: AdminTopupsScreen()),
       ),
       GoRoute(
         path: '/admin/finance',
-        builder: (_, _) => const AdminFinanceScreen(),
+        builder: (_, _) => const AdminSessionGarde(child: AdminFinanceScreen()),
       ),
     ],
   );

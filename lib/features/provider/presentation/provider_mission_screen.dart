@@ -25,6 +25,7 @@ import '../../requests/domain/mission_model.dart';
 import '../../requests/presentation/mission_chat_sheet.dart';
 import '../../requests/presentation/widgets/mission_payments_card.dart';
 import '../../atelier/presentation/atelier_mission_pieces_panel.dart';
+import 'widgets/stock_mission_panel.dart';
 import 'widgets/swipe_to_confirm.dart';
 
 /// Intervention côté prestataire : carte plein écran, bandeau de navigation,
@@ -713,6 +714,10 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         const SectionTitle('Paiements'),
         MissionPaymentsCard(mission: m, asClient: false),
       ],
+      // R6 (E) : panneau « Utiliser une pièce de mon stock » — stock PRIVÉ,
+      // flag-gated (le panneau s'efface si le flag est désactivé), à côté de
+      // l'ancienne étagère visible-client (inchangée).
+      StockMissionPanel(missionId: m.id),
       AtelierMissionPiecesPanel(missionId: m.id, modifiable: true),
     ];
   }
