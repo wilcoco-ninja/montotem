@@ -204,6 +204,14 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         sousTitre: 'Vos spécialités visibles par les clients',
         onTap: () => _aller('/provider/competences'),
       ),
+      const SizedBox(height: 10),
+      _Rangee(
+        icone: Icons.workspace_premium_outlined,
+        titre: 'Mes métiers et compétences vérifiées',
+        sousTitre: 'Déclarez vos métiers, envoyez vos justificatifs, '
+            'demandez un test pratique',
+        onTap: () => _aller('/provider/metiers'),
+      ),
       const SectionTitle('Réglages'),
       _Rangee(
         icone: Icons.text_increase_rounded,

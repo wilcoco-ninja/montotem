@@ -69,6 +69,8 @@ import 'package:montotem/features/requests/presentation/nouvelle_demande_screen.
 // ── Prestataire ────────────────────────────────────────────────────────
 import 'package:montotem/features/provider/presentation/provider_catalog_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_identity_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_justificatif_ajout_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_metiers_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_mission_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_registration_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_skills_screen.dart';
@@ -374,6 +376,14 @@ class AppRouter {
       GoRoute(
         path: '/provider/competences',
         builder: (_, _) => const ProviderSkillsScreen(),
+      ),
+      GoRoute(
+        path: '/provider/metiers',
+        builder: (_, _) => const ProviderMetiersScreen(),
+      ),
+      GoRoute(
+        path: '/provider/justificatif',
+        builder: (_, _) => const ProviderJustificatifAjoutScreen(),
       ),
       GoRoute(
         path: '/provider/wallet',
