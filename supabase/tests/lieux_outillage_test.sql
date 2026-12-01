@@ -1,7 +1,7 @@
 -- ============================================================================
 -- MonTotem — TESTS : lieux et outillage des prestataires (20261108000009).
 --
--- Exécution (après migrations 20261108000005/06/08/09/10) :
+-- Exécution (après migrations 20261108000005/06/08/09/10/11/12) :
 --   supabase db query --remote --file supabase/tests/lieux_outillage_test.sql
 --
 -- Couverture :
@@ -13,8 +13,9 @@
 --        vérification, isolation : un autre pro ne lit pas les lieux (RLS) ;
 --   L.6  outillage : outil inconnu refusé, quantité invalide refusée,
 --        déclaration valide, re-déclaration annule l'état vérifié ;
---   L.7  admin : valider lieu (refus sans motif refusé) + audit ;
---        valider outillage + audit ; non-admin refusé ;
+--   L.7  admin : valider lieu (refus sans motif refusé, statut 'declare'
+--        refusé — seuls verifie/refuse) + audit ;
+--        admin_valider_outil + audit ; non-admin refusé ;
 --   L.8  sos_pannes.outillage_requis existe, défaut '{}' (AFFICHAGE,
 --        jamais de classement) ;
 --   L.9  proposition type 'outil' : acceptée → outil_type créé + audit ;
@@ -25,7 +26,13 @@
 --        une seule ligne, replay sans effet de bord ;
 --   L.12 prestataire suspendu (profiles.is_suspended) : les 5 RPC
 --        prestataire refusées ('Compte suspendu') ; après levée de la
---        suspension, pro_retirer_outil et pro_supprimer_lieu fonctionnent.
+--        suspension, pro_retirer_outil et pro_supprimer_lieu fonctionnent ;
+--   L.13 pro_fiche_publique (anon) : métiers validés (niveau 1-2-3,
+--        déclaré/vérifié, refusés exclus), interventions réussies, lieu
+--        fixe (repère + position arrondie, JAMAIS l'adresse exacte),
+--        mobile (rayon, JAMAIS de coordonnées), outils ; aucune donnée
+--        interdite (adresse, téléphone, fichier, vérificateur) ; flag 0,
+--        prestataire inconnu et suspendu fermés.
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
@@ -302,13 +309,13 @@ set local role postgres;
 -- Claims admin pour l'audit (auth.uid() = A dans la ligne d'audit).
 set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
 set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
-select public.admin_valider_outillage(
+select public.admin_valider_outil(
   '22222222-2222-2222-2222-222222222222'::uuid, 'cle_dynamometrique_tg',
   'verifie');
 
 do $$ begin
   if not exists (select 1 from public.admin_audit_log
-                 where action = 'admin_valider_outillage'
+                 where action = 'admin_valider_outil'
                    and admin_id = '11111111-1111-1111-1111-111111111111'::uuid
                    and cible = 'cle_dynamometrique_tg') then
     raise exception 'ECHEC : validation d''outillage non auditée';
@@ -335,6 +342,31 @@ begin
   end if;
 end $$;
 
+-- admin_valider_lieu : le statut 'declare' n'est PAS posable par un admin —
+-- seuls 'verifie' (visité ou confirmé par le personnel) et 'refuse' (motif
+-- obligatoire) aboutissent ; un lieu non traité reste 'declare' et n'est
+-- JAMAIS présenté comme vérifié.
+set local role postgres;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+do $$ begin
+  begin
+    perform public.admin_valider_lieu(
+      '22222222-2222-2222-2222-222222222222'::uuid,
+      (select id from public.pro_lieu
+        where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+          and type = 'fixe'),
+      'declare', null);
+  exception when others then
+    if sqlerrm <> 'Statut invalide (verifie, refuse)' then
+      raise exception 'ECHEC : statut declare refusé attendu, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : admin_valider_lieu a posé le statut declare';
+end $$;
+
 -- ── L.7 : non-admin refusé sur les RPC admin ────────────────────────────────
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
@@ -342,7 +374,7 @@ set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
 do $$ begin
   begin
-    perform public.admin_valider_outillage(
+    perform public.admin_valider_outil(
       '22222222-2222-2222-2222-222222222222'::uuid, 'cle_dynamometrique_tg',
       'verifie');
   exception when others then
@@ -503,8 +535,8 @@ begin
       where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
         and type = 'fixe'),
     'Atelier Fidjrossè (modifié)',
-    'Cotonou, Fidjrossè, route de Pahou', null, 6.37, 2.39, null,
-    '{"lun_sam": "08:00-19:30"}');
+    'Cotonou, Fidjrossè, route de Pahou', 'Face station Total', 6.37, 2.39,
+    null, '{"lun_sam": "08:00-19:30"}');
   if v_id is null then
     raise exception 'ECHEC : modification de lieu non renvoyée';
   end if;
@@ -736,6 +768,197 @@ begin
   end if;
 end $$;
 
+-- ── L.13 : pro_fiche_publique — lecture publique dérivée (anon) ─────────────
+-- Fixtures : le pro re-déclare un lieu mobile et un outil (retirés en L.12),
+-- puis référentiel métiers/compétences (rôle propriétaire).
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+select public.pro_declarer_lieu('mobile', 'Déplacement à domicile',
+  null, null, null, null, 12, null, 'req-fiche-mobile');
+select public.pro_declarer_outil('cle_dynamometrique_tg', 4, null,
+  'req-fiche-outil');
+
+set local role postgres;
+insert into public.metier (code, libelle, actif)
+values ('cordonnier_tg', 'Cordonnier TG', true),
+       ('forgeron_tg', 'Forgeron TG', true)
+on conflict (code) do nothing;
+
+insert into public.sos_competences (code, libelle)
+values ('SOUDURE_TG', 'Soudure TG')
+on conflict (code) do nothing;
+
+insert into public.competence_metier (metier_code, competence_code)
+values ('soudeur_tg', 'SOUDURE_TG')
+on conflict (metier_code, competence_code) do nothing;
+
+insert into public.pro_metier (provider_id, metier_code, statut)
+values (:'P', 'soudeur_tg', 'valide'),
+       (:'P', 'cordonnier_tg', 'declare'),
+       (:'P', 'forgeron_tg', 'refuse');
+
+insert into public.pro_competence (provider_id, competence_code,
+                                   niveau_declare, niveau_valide)
+values (:'P', 'SOUDURE_TG', 2, 3);
+
+-- Lecture publique SANS connexion (role anon, claims vidés).
+set local role anon;
+set local "request.jwt.claims" = '{}';
+set local "request.jwt.claim.sub" = '';
+
+do $$
+declare
+  v_fiche  jsonb;
+  v_fixe   jsonb;
+  v_mobile jsonb;
+begin
+  v_fiche := public.pro_fiche_publique(
+    '22222222-2222-2222-2222-222222222222'::uuid);
+
+  -- Aucune donnée interdite dans TOUTE la fiche : adresse exacte,
+  -- téléphone, chemin de fichier, identité du vérificateur, numéro
+  -- d'identité.
+  if v_fiche::text like '%adresse_texte%'
+     or v_fiche::text like '%verifie_par%'
+     or v_fiche::text like '%telephone%'
+     or v_fiche::text like '%fichier_path%'
+     or v_fiche::text like '%numero_identite%' then
+    raise exception 'ECHEC : la fiche publique expose une donnée interdite';
+  end if;
+
+  -- Métiers : validé (vérifié, niveau max 3), déclaré (non vérifié),
+  -- refusé ABSENT.
+  if (select count(*) from jsonb_array_elements(v_fiche->'metiers') m
+       where m->>'code' = 'soudeur_tg'
+         and (m->>'verifie')::boolean
+         and (m->>'niveau')::int = 3
+         and m->>'libelle' = 'Soudeur TG') <> 1 then
+    raise exception 'ECHEC : métier validé (soudeur_tg, niveau 3) attendu';
+  end if;
+  if (select count(*) from jsonb_array_elements(v_fiche->'metiers') m
+       where m->>'code' = 'cordonnier_tg'
+         and not (m->>'verifie')::boolean) <> 1 then
+    raise exception 'ECHEC : métier déclaré (cordonnier_tg, non vérifié) attendu';
+  end if;
+  if exists (select 1 from jsonb_array_elements(v_fiche->'metiers') m
+              where m->>'code' = 'forgeron_tg') then
+    raise exception 'ECHEC : un métier refusé apparaît sur la fiche publique';
+  end if;
+
+  -- Interventions réussies présentes (nombre).
+  if jsonb_typeof(v_fiche->'interventions_reussies') <> 'number' then
+    raise exception 'ECHEC : interventions_reussies (nombre) attendu';
+  end if;
+
+  -- Lieu fixe : repère local + position ARRONDIE (3 décimales, app_config),
+  -- JAMAIS l'adresse exacte.
+  select l into v_fixe from jsonb_array_elements(v_fiche->'lieux') l
+   where l->>'type' = 'fixe';
+  if v_fixe is null or v_fixe->>'repere_local' is null then
+    raise exception 'ECHEC : lieu fixe avec repère local attendu';
+  end if;
+  if v_fixe ? 'adresse_texte' then
+    raise exception 'ECHEC : la fiche fixe expose l''adresse exacte';
+  end if;
+  if abs((v_fixe->>'latitude')::numeric - 6.370) > 0.0000001
+     or abs((v_fixe->>'longitude')::numeric - 2.390) > 0.0000001 then
+    raise exception
+      'ECHEC : position du lieu fixe non arrondie (%, %)',
+      v_fixe->>'latitude', v_fixe->>'longitude';
+  end if;
+
+  -- Lieu mobile : rayon uniquement, JAMAIS de coordonnées (pas de position
+  -- en temps réel).
+  select l into v_mobile from jsonb_array_elements(v_fiche->'lieux') l
+   where l->>'type' = 'mobile';
+  if v_mobile is null then
+    raise exception 'ECHEC : lieu mobile attendu sur la fiche';
+  end if;
+  if v_mobile ? 'latitude' or v_mobile ? 'longitude' then
+    raise exception 'ECHEC : la fiche mobile expose une position';
+  end if;
+  if (v_mobile->>'rayon_deplacement_km')::int <> 12 then
+    raise exception 'ECHEC : rayon de déplacement attendu (12), obtenu %',
+      v_mobile->>'rayon_deplacement_km';
+  end if;
+
+  -- Outillage : liste des outils avec état déclaré/vérifié.
+  if (select count(*) from jsonb_array_elements(v_fiche->'outils') o
+       where o->>'code' = 'cle_dynamometrique_tg'
+         and not (o->>'verifie')::boolean
+         and (o->>'quantite')::int = 4) <> 1 then
+    raise exception 'ECHEC : outil déclaré (quantité 4) attendu sur la fiche';
+  end if;
+end $$;
+
+-- Flag désactivé : la fiche est fermée (kill switch de la phase).
+set local role postgres;
+update public.app_config set value_int = 0
+where key = 'pro.lieux_outillage.enabled';
+
+set local role anon;
+set local "request.jwt.claims" = '{}';
+set local "request.jwt.claim.sub" = '';
+do $$ begin
+  begin
+    perform public.pro_fiche_publique(
+      '22222222-2222-2222-2222-222222222222'::uuid);
+  exception when others then
+    if sqlerrm <> 'La fonctionnalité lieux et outillage est actuellement désactivée' then
+      raise exception 'ECHEC : kill switch attendu sur la fiche, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : fiche publique accessible alors que le flag est 0';
+end $$;
+
+set local role postgres;
+update public.app_config set value_int = 1
+where key = 'pro.lieux_outillage.enabled';
+
+-- Prestataire inconnu OU suspendu : même erreur, aucun état révélé.
+set local role anon;
+set local "request.jwt.claims" = '{}';
+set local "request.jwt.claim.sub" = '';
+do $$ begin
+  begin
+    perform public.pro_fiche_publique(
+      '00000000-0000-0000-0000-000000000001'::uuid);
+  exception when others then
+    if sqlerrm <> 'Prestataire inconnu' then
+      raise exception 'ECHEC : prestataire inconnu attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : fiche publique d''un prestataire inexistant';
+end $$;
+
+set local role postgres;
+update public.profiles set is_suspended = true where id = :'P';
+
+set local role anon;
+set local "request.jwt.claims" = '{}';
+set local "request.jwt.claim.sub" = '';
+do $$ begin
+  begin
+    perform public.pro_fiche_publique(
+      '22222222-2222-2222-2222-222222222222'::uuid);
+  exception when others then
+    if sqlerrm <> 'Prestataire inconnu' then
+      raise exception
+        'ECHEC : prestataire suspendu attendu introuvable, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : fiche publique d''un prestataire suspendu';
+end $$;
+
+set local role postgres;
+update public.profiles set is_suspended = false where id = :'P';
+
 rollback;
 
-\echo 'OK — lieux/outillage : flag 0 par défaut, fixe (adresse/repère + coordonnées), mobile (rayon borné app_config), coordonnées hors Bénin refusées, RLS propriétaire, re-déclaration annule la vérification, outillage contrôlé (pro_declarer_outil/pro_retirer_outil), admin validé + audité, outillage_requis en affichage, proposition outil acceptée/fusionnée, modification de lieu (propre, type immuable), idempotence client_request_id, prestataire suspendu refusé sur les 5 RPC'
+\echo 'OK — lieux/outillage : flag 0 par défaut, fixe (adresse/repère + coordonnées), mobile (rayon borné app_config), coordonnées hors Bénin refusées, RLS propriétaire, re-déclaration annule la vérification, outillage contrôlé (pro_declarer_outil/pro_retirer_outil), admin validé + audité, outillage_requis en affichage, proposition outil acceptée/fusionnée, modification de lieu (propre, type immuable), idempotence client_request_id, prestataire suspendu refusé sur les 5 RPC, fiche publique (pro_fiche_publique, anon : métiers validés/niveau/déclaré-vérifié, interventions réussies, lieu fixe repère + position arrondie sans adresse exacte, mobile rayon sans coordonnées, outils, prestataire inconnu/suspendu/flag 0 fermés)'
