@@ -18,6 +18,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../../../core/widgets/client_ui.dart';
 import '../../../core/theme/totem_icons.dart';
+import '../../../core/theme/totem_palette.dart';
 import '../../rides/data/ride_service.dart';
 import '../../rides/domain/ride_model.dart';
 import '../../auth/data/location_service.dart';
@@ -43,18 +44,33 @@ extension on _Genre {
     _Genre.depanneur => 'Dépanneur',
   };
 
-  IconData get icon => switch (this) {
-    _Genre.zemidjan => Icons.two_wheeler_rounded,
-    _Genre.cloboto => Icons.electric_rickshaw_rounded,
-    _Genre.kloboto => Icons.inventory_2_rounded,
-    _Genre.depanneur => Icons.build_circle_rounded,
+  // Sources uniques de la palette (Totem) — plus aucune couleur hex locale.
+  // Le rouge d'urgence (#D32F2F/#A31515/#FF9C94) reste réservé : la catégorie
+  // « Dépanneur » utilise l'accent Latérite (décor « atelier et outils »),
+  // jamais le rouge SOS.
+  Color get color => switch (this) {
+    _Genre.zemidjan => Totem.safran,
+    _Genre.cloboto => Totem.lagune,
+    _Genre.kloboto => Totem.palmeFonce,
+    _Genre.depanneur => Totem.laterite,
   };
 
-  Color get color => switch (this) {
-    _Genre.zemidjan => const Color(0xFFF59E0B),
-    _Genre.cloboto => const Color(0xFF0369A1),
-    _Genre.kloboto => const Color(0xFF16A34A),
-    _Genre.depanneur => const Color(0xFFDC2626),
+  /// Encre lisible SUR un aplat de [color] (disques pleins, marqueurs
+  /// sélectionnés). Additif — vise ≥ 4,5:1 sur son aplat.
+  Color get onColor => switch (this) {
+    _Genre.zemidjan => Totem.onSafran,
+    _Genre.cloboto => Colors.white,
+    _Genre.kloboto => Colors.white,
+    _Genre.depanneur => Colors.white,
+  };
+
+  /// Pictogramme Totem dédié (même iconographie que l'accueil, le
+  /// sélecteur de course et les métiers prestataire).
+  TotemGlyph get glyphe => switch (this) {
+    _Genre.zemidjan => TotemGlyph.zemidjan,
+    _Genre.cloboto => TotemGlyph.clobotoPassager,
+    _Genre.kloboto => TotemGlyph.klobotoColis,
+    _Genre.depanneur => TotemGlyph.depannage,
   };
 }
 
@@ -497,7 +513,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 14),
               _OptionTile(
-                icon: Icons.two_wheeler_rounded,
+                icon: const TotemIcon(TotemGlyph.zemidjan, size: 30),
                 color: _Genre.zemidjan.color,
                 titre: 'Zémidjan',
                 sousTitre:
@@ -510,7 +526,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 10),
               _OptionTile(
-                icon: Icons.electric_rickshaw_rounded,
+                icon: const TotemIcon(TotemGlyph.clobotoPassager, size: 30),
                 color: _Genre.cloboto.color,
                 titre: 'Cloboto (passagers)',
                 sousTitre:
@@ -523,7 +539,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 10),
               _OptionTile(
-                icon: Icons.inventory_2_rounded,
+                icon: const TotemIcon(TotemGlyph.klobotoColis, size: 30),
                 color: _Genre.kloboto.color,
                 titre: 'Kloboto (colis, marchandises)',
                 sousTitre:
@@ -536,7 +552,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 10),
               _OptionTile(
-                icon: Icons.car_crash_rounded,
+                icon: const TotemIcon(TotemGlyph.depannage, size: 30),
                 color: _Genre.depanneur.color,
                 titre: 'Dépannage express',
                 sousTitre: 'Moto, voiture, camion ou kloboto en panne',
@@ -547,7 +563,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 10),
               _OptionTile(
-                icon: Icons.apps_rounded,
+                icon: Icon(
+                  Icons.apps_rounded,
+                  size: 30,
+                  color: Theme.of(ctx).colorScheme.primary,
+                ),
                 color: Theme.of(ctx).colorScheme.primary,
                 titre: 'Voir tout le monde autour de moi',
                 sousTitre: '${_visibles.length} prestataire(s) au total',
@@ -594,8 +614,12 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               // Diagnostic rapide SOS : véhicule → type de panne → devis
               // garanti, en 4 étapes guidées.
               _OptionTile(
-                icon: Icons.sos_rounded,
-                color: _Genre.depanneur.color,
+                icon: const TotemIcon(
+                  TotemGlyph.sos,
+                  size: 30,
+                  color: AppColors.emergencyStrong,
+                ),
+                color: AppColors.emergency,
                 titre: 'Diagnostic rapide SOS',
                 sousTitre:
                     'Je signale mon véhicule et ma panne, avec devis garanti.',
@@ -616,7 +640,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               const SizedBox(height: 10),
               for (final e in _vehiculesPanne.entries) ...[
                 _OptionTile(
-                  icon: e.value.icon,
+                  icon: Icon(e.value.icon, size: 30, color: Totem.laterite),
                   color: _Genre.depanneur.color,
                   titre: e.value.label,
                   sousTitre: _isLoading
@@ -671,8 +695,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               final km = _km(p);
               return ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: g.color.withValues(alpha: 0.15),
-                  child: Icon(g.icon, color: g.color),
+                  backgroundColor: g.color,
+                  foregroundColor: g.onColor,
+                  child: TotemIcon(g.glyphe, size: 24, color: g.onColor),
                 ),
                 title: Text(
                   _titre(p),
@@ -1381,7 +1406,8 @@ class _OptionTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  /// Pictogramme (TotemIcon ou Icon) — la couleur du pastille reste [color].
+  final Widget icon;
   final Color color;
   final String titre;
   final String sousTitre;
@@ -1400,7 +1426,7 @@ class _OptionTile extends StatelessWidget {
               color: color.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(icon, size: 30, color: color),
+            child: Center(child: icon),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -1487,8 +1513,8 @@ class _ProviderMarker extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(
-        genre.icon,
+      child: TotemIcon(
+        genre.glyphe,
         size: selected ? 28 : 22,
         color: selected ? Colors.white : ring,
       ),

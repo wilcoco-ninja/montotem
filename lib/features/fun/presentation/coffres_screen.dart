@@ -161,6 +161,7 @@ class _CoffresScreenState extends State<CoffresScreen> {
       appBar: AppBar(
         title: const Text("Coffres d'étoiles"),
         leading: IconButton(
+          tooltip: 'Retour',
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () {
             if (context.canPop()) {

@@ -271,7 +271,10 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erreur : $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('Erreur : $e'),
+            backgroundColor: AppColors.emergencyStrong,
+          ),
         );
       } finally {
         if (mounted) setState(() => _busy = false);

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/totem_palette.dart';
+
 /// ═══════════════════════════════════════════════════════════════════════════
 /// MISSION CONTROL — design system commun aux écrans admin MONTOTEM
 /// ═══════════════════════════════════════════════════════════════════════════
@@ -24,10 +26,19 @@ class AdminStyle {
   static const ink = Color(0xFFE9EEF4);
   static const inkDim = Color(0xFF8B96A6);
   static const inkFaint = Color(0xFF4E5A6B);
-  static const live = Color(0xFF3DDC84);
-  static const warn = Color(0xFFFFB020);
-  static const danger = Color(0xFFFF4D5E);
-  static const info = Color(0xFF4DD0E1);
+  // Sous-système « Mission Control » ASSUMÉ : les 2 écrans temps réel
+  // (tour de contrôle, finance) restent sombres pour la surveillance
+  // prolongée ; les 13 autres écrans admin utilisent SpaceTheme admin
+  // (console claire). Les couleurs sémantiques « marque » ci-dessous sont
+  // re-pointées sur les sources uniques de Totem (valeurs quasi
+  // identiques, zéro rupture visuelle) ; danger/accent/purple restent
+  // locaux car adaptés au fond sombre de la console.
+  static const live = Totem.palme; // (ex 0xFF3DDC84)
+  static const warn = Totem.safran; // (ex 0xFFFFB020)
+  static const danger = Color(
+    0xFFFF4D5E,
+  ); // rouge console sombre — alerte uniquement
+  static const info = Totem.lagunePale; // (ex 0xFF4DD0E1)
   static const accent = Color(0xFF5B9FFF);
   static const purple = Color(0xFFB47CFF);
 
