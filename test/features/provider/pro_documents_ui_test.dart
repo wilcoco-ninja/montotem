@@ -16,9 +16,9 @@ class _FakeProDocumentsService extends ProDocumentsService {
 
   @override
   Future<ProEtatComplet> chargerEtat() async {
-    return ProEtatComplet(
+    return const ProEtatComplet(
       active: true,
-      metiers: const [
+      metiers: [
         ProMetierEtat(
           code: 'mecanicien',
           libelle: 'Mécanicien',
@@ -30,7 +30,7 @@ class _FakeProDocumentsService extends ProDocumentsService {
           statut: 'refuse',
         ),
       ],
-      competences: const [
+      competences: [
         ProCompetenceEtat(
           code: 'PNEU_MOTO',
           libelle: 'Vulcanisateur moto',
@@ -43,7 +43,7 @@ class _FakeProDocumentsService extends ProDocumentsService {
           niveauDeclare: 2,
         ),
       ],
-      documents: const [
+      documents: [
         ProDocumentEtat(
           id: 'doc-1',
           typeLibelle: 'CQP mécanique',
@@ -56,11 +56,11 @@ class _FakeProDocumentsService extends ProDocumentsService {
           statut: 'valide',
         ),
       ],
-      typesJustificatifs: const [TypeJustificatif(code: 'cqp', libelle: 'CQP')],
-      metiersDisponibles: const [
+      typesJustificatifs: [TypeJustificatif(code: 'cqp', libelle: 'CQP')],
+      metiersDisponibles: [
         MetierDisponible(code: 'zemidjan', libelle: 'Zémidjan'),
       ],
-      competencesDisponibles: const [],
+      competencesDisponibles: [],
     );
   }
 
@@ -127,7 +127,7 @@ void main() {
         // cible le début de l'intro, la carte « Attestation du maître
         // artisan » contient aussi ce mot.
         expect(
-          find.textContaining("Formé chez un maître artisan"),
+          find.textContaining('Formé chez un maître artisan'),
           findsOneWidget,
         );
         expect(find.textContaining('CQM'), findsOneWidget);

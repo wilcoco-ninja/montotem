@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -320,7 +319,7 @@ SosException _exception(Exception e) {
 ///   - `sos_demander_intervention(...)` : commande, devis figé.
 class SosService {
   /// Injection pour les tests (client Supabase factice). Production : null.
-  SosService({SupabaseClient? client}) : _client = client;
+  SosService({this._client});
 
   final SupabaseClient? _client;
 

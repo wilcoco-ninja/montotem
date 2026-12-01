@@ -9,9 +9,9 @@ import 'package:montotem/features/provider/presentation/provider_stock_screen.da
 import 'package:montotem/features/provider/presentation/widgets/stock_mission_panel.dart';
 
 /// État factice : flag actif, une pièce avec DU stock (neuf 3, occasion 1).
-ProStockEtat _etatActif() => ProStockEtat(
+ProStockEtat _etatActif() => const ProStockEtat(
   active: true,
-  catalogue: const [
+  catalogue: [
     PieceReferentiel(
       code: 'plaquette_frein_tg',
       libelle: 'Plaquette de frein (tricycle)',
@@ -19,7 +19,7 @@ ProStockEtat _etatActif() => ProStockEtat(
       familleLibelle: 'Freinage',
     ),
   ],
-  lignes: const [
+  lignes: [
     LigneStock(pieceCode: 'plaquette_frein_tg', etat: 'neuf', quantite: 3),
     LigneStock(pieceCode: 'plaquette_frein_tg', etat: 'occasion', quantite: 1),
   ],
@@ -127,11 +127,7 @@ void main() {
       tester,
     ) async {
       final service = _FakeProStockService(
-        etat: ProStockEtat(
-          active: false,
-          catalogue: const [],
-          lignes: const [],
-        ),
+        etat: const ProStockEtat(active: false, catalogue: [], lignes: []),
       );
       await tester.pumpWidget(
         MaterialApp(home: ProviderStockScreen(service: service)),
@@ -148,16 +144,16 @@ void main() {
       tester,
     ) async {
       final service = _FakeProStockService(
-        etat: ProStockEtat(
+        etat: const ProStockEtat(
           active: true,
-          catalogue: const [
+          catalogue: [
             PieceReferentiel(
               code: 'plaquette_frein_tg',
               libelle: 'Plaquette de frein',
               familleCode: 'freinage',
             ),
           ],
-          lignes: const [
+          lignes: [
             LigneStock(
               pieceCode: 'plaquette_frein_tg',
               etat: 'neuf',
@@ -297,11 +293,7 @@ void main() {
 
     testWidgets('flag désactivé : le panneau s\'efface', (tester) async {
       final service = _FakeProStockService(
-        etat: ProStockEtat(
-          active: false,
-          catalogue: const [],
-          lignes: const [],
-        ),
+        etat: const ProStockEtat(active: false, catalogue: [], lignes: []),
       );
       await tester.pumpWidget(
         MaterialApp(

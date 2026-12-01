@@ -271,7 +271,7 @@ class _AdminMfaEnrolementScreenState extends State<AdminMfaEnrolementScreen> {
                             const SizedBox(height: 8),
                             Text(
                               _erreur!,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: AppColors.emergency,
                                 fontWeight: FontWeight.w600,
                               ),

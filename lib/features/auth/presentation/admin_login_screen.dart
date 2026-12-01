@@ -143,7 +143,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (inactif) ...[
-                AuthErrorBanner(
+                const AuthErrorBanner(
                   message:
                       'Session expirée après inactivité — reconnectez-vous.',
                 ),
