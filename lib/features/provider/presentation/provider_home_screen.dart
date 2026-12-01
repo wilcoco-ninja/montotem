@@ -686,6 +686,12 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                 onTap: () => _aller(ProviderRoutes.wallet),
               ),
               QuickTile(
+                icon: Icons.shelves,
+                label: 'Mon étagère',
+                color: AppTheme.warningColor,
+                onTap: () => _aller(ProviderRoutes.atelier),
+              ),
+              QuickTile(
                 icon: Icons.report_problem_rounded,
                 label: 'Interventions SOS',
                 color: AppTheme.errorColor,

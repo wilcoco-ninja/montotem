@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/features/atelier/presentation/atelier_etagere_publique_section.dart';
 import 'package:montotem/features/provider/data/provider_catalog_service.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 import 'package:montotem/features/map/presentation/widgets/auth_gate_sheet.dart';
@@ -320,6 +321,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
               ],
             ),
           ),
+        AtelierEtagerePubliqueSection(providerId: widget.prestataire.id),
       ],
     );
   }

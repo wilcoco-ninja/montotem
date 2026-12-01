@@ -31,6 +31,7 @@ import 'package:montotem/features/auth/presentation/client_auth_screen.dart';
 import 'package:montotem/features/auth/presentation/client_email_signup_screen.dart';
 import 'package:montotem/features/auth/presentation/client_registration_screen.dart';
 import 'package:montotem/features/auth/presentation/debug_login_screen.dart';
+import 'package:montotem/features/atelier/presentation/atelier_etagere_screen.dart';
 import 'package:montotem/features/auth/presentation/otp_verify_screen.dart';
 import 'package:montotem/features/auth/presentation/password_setup_screen.dart';
 import 'package:montotem/features/auth/presentation/phone_entry_screen.dart';
@@ -377,6 +378,10 @@ class AppRouter {
       GoRoute(
         path: '/provider/wallet',
         builder: (_, _) => const ProviderWalletScreen(),
+      ),
+      GoRoute(
+        path: '/provider/atelier',
+        builder: (_, _) => const AtelierEtagereScreen(),
       ),
       GoRoute(
         path: '/provider/sos',

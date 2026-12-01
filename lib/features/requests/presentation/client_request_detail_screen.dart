@@ -10,6 +10,7 @@ import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/features/atelier/presentation/atelier_mission_pieces_panel.dart';
 import 'package:montotem/features/fun/presentation/widgets/panneau_attente.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
@@ -333,6 +334,7 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
         const SectionTitle('Paiements'),
         MissionPaymentsCard(mission: m, asClient: true),
       ],
+      AtelierMissionPiecesPanel(missionId: m.id, modifiable: false),
       const SizedBox(height: 14),
       if (m.status.actif) ...[
         AppButton(
