@@ -1,7 +1,7 @@
 -- ============================================================================
 -- MonTotem — TESTS : lieux et outillage des prestataires (20261108000009).
 --
--- Exécution (après migrations 20261108000005/06/08/09) :
+-- Exécution (après migrations 20261108000005/06/08/09/10) :
 --   supabase db query --remote --file supabase/tests/lieux_outillage_test.sql
 --
 -- Couverture :
@@ -18,7 +18,14 @@
 --   L.8  sos_pannes.outillage_requis existe, défaut '{}' (AFFICHAGE,
 --        jamais de classement) ;
 --   L.9  proposition type 'outil' : acceptée → outil_type créé + audit ;
---        doublon refusé ; fusion → 'fusionnee' + fusion_dans.
+--        doublon refusé ; fusion → 'fusionnee' + fusion_dans ;
+--   L.10 pro_modifier_lieu : modification de son propre lieu (statut
+--        repasse à 'declare', type immuable), lieu d'autrui refusé ;
+--   L.11 idempotence client_request_id : double appel → même résultat,
+--        une seule ligne, replay sans effet de bord ;
+--   L.12 prestataire suspendu (profiles.is_suspended) : les 5 RPC
+--        prestataire refusées ('Compte suspendu') ; après levée de la
+--        suspension, pro_retirer_outil et pro_supprimer_lieu fonctionnent.
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- ============================================================================
 
@@ -162,12 +169,12 @@ declare v_fixe uuid; v_mobile uuid;
 begin
   v_fixe := public.pro_declarer_lieu('fixe', 'Atelier Fidjrossè',
     'Cotonou, Fidjrossè, route de Pahou', 'Face station Total', 6.37, 2.39,
-    null, '{"lun_sam": "08:00-19:00"}');
+    null, '{"lun_sam": "08:00-19:00"}', 'req-fixe-001');
   if v_fixe is null then
     raise exception 'ECHEC : lieu fixe non créé';
   end if;
   v_mobile := public.pro_declarer_lieu('mobile', 'Déplacement à domicile',
-    null, null, null, null, 15, null);
+    null, null, null, null, 15, null, 'req-mobile-001');
   if v_mobile is null then
     raise exception 'ECHEC : lieu mobile non créé';
   end if;
@@ -248,7 +255,7 @@ set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
 select public.pro_declarer_lieu('fixe', 'Atelier Fidjrossè (nouveau)',
   'Cotonou, Fidjrossè, route de Pahou', 'Face station Total', 6.37, 2.39,
-  null, '{"lun_sam": "08:00-19:00"}');
+  null, '{"lun_sam": "08:00-19:00"}', 'req-fixe-002');
 
 set local role postgres;
 do $$ begin
@@ -266,7 +273,7 @@ set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
 
 do $$ begin
   begin
-    perform public.pro_declarer_outillage('outil_fantome', 1, null);
+    perform public.pro_declarer_outil('outil_fantome', 1, null);
   exception when others then
     if sqlerrm <> 'Outil inconnu ou désactivé (proposez-le via le référentiel)' then
       raise exception 'ECHEC : outil inconnu attendu, obtenu %', sqlerrm;
@@ -278,7 +285,7 @@ end $$;
 
 do $$ begin
   begin
-    perform public.pro_declarer_outillage('cle_dynamometrique_tg', 0, null);
+    perform public.pro_declarer_outil('cle_dynamometrique_tg', 0, null);
   exception when others then
     if sqlerrm <> 'Quantité invalide (1 à 999)' then
       raise exception 'ECHEC : quantité invalide attendue, obtenu %', sqlerrm;
@@ -288,8 +295,8 @@ do $$ begin
   raise exception 'ECHEC : quantité 0 acceptée';
 end $$;
 
-select public.pro_declarer_outillage('cle_dynamometrique_tg', 2,
-  'Clé 1/2 pouce');
+select public.pro_declarer_outil('cle_dynamometrique_tg', 2,
+  'Clé 1/2 pouce', 'req-outil-001');
 
 set local role postgres;
 -- Claims admin pour l'audit (auth.uid() = A dans la ligne d'audit).
@@ -312,7 +319,8 @@ end $$;
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
 set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
-select public.pro_declarer_outillage('cle_dynamometrique_tg', 3, null);
+select public.pro_declarer_outil('cle_dynamometrique_tg', 3, null,
+  'req-outil-002');
 
 set local role postgres;
 do $$
@@ -469,6 +477,265 @@ begin
   end if;
 end $$;
 
+-- ── L.10 : pro_modifier_lieu — modification de son PROPRE lieu ──────────────
+-- L'admin re-valide d'abord le lieu fixe (la re-déclaration de L.5 l'avait
+-- remis à 'declare') afin que l'annulation de vérification soit observable.
+set local role postgres;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+select public.admin_valider_lieu(
+  '22222222-2222-2222-2222-222222222222'::uuid,
+  (select id from public.pro_lieu
+    where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+      and type = 'fixe'),
+  'verifie', null);
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+-- P modifie son lieu fixe (vérifié juste au-dessus) : autorisé, mais la
+-- vérification est annulée (statut repasse à 'declare').
+do $$ declare v_id uuid;
+begin
+  v_id := public.pro_modifier_lieu(
+    (select id from public.pro_lieu
+      where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+        and type = 'fixe'),
+    'Atelier Fidjrossè (modifié)',
+    'Cotonou, Fidjrossè, route de Pahou', null, 6.37, 2.39, null,
+    '{"lun_sam": "08:00-19:30"}');
+  if v_id is null then
+    raise exception 'ECHEC : modification de lieu non renvoyée';
+  end if;
+end $$;
+
+set local role postgres;
+do $$ declare v_libelle text;
+begin
+  if (select statut from public.pro_lieu
+      where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+        and type = 'fixe') <> 'declare' then
+    raise exception 'ECHEC : la modification doit annuler la vérification';
+  end if;
+  select libelle into v_libelle from public.pro_lieu
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and type = 'fixe';
+  if v_libelle <> 'Atelier Fidjrossè (modifié)' then
+    raise exception 'ECHEC : libellé modifié attendu, obtenu %', v_libelle;
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'pro_modifier_lieu'
+                   and admin_id = '22222222-2222-2222-2222-222222222222'::uuid) then
+    raise exception 'ECHEC : modification de lieu non auditée';
+  end if;
+end $$;
+
+-- Q tente de modifier le lieu de P : refusé ('Lieu inconnu' — la ligne
+-- n'appartient pas au prestataire appelant).
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+set local "request.jwt.claim.sub" = '33333333-3333-3333-3333-333333333333';
+do $$ begin
+  begin
+    perform public.pro_modifier_lieu(
+      (select id from public.pro_lieu
+        where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+          and type = 'fixe'),
+      'Piratage de lieu', null, null, 6.37, 2.39, null, null);
+  exception when others then
+    if sqlerrm <> 'Lieu inconnu' then
+      raise exception 'ECHEC : lieu d''autrui attendu introuvable, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : Q a modifié le lieu de P';
+end $$;
+
+-- ── L.11 : idempotence par client_request_id ────────────────────────────────
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$ declare v1 uuid; v2 uuid;
+begin
+  v1 := public.pro_declarer_lieu('mobile', 'Déplacement à domicile',
+    null, null, null, null, 15, null, 'req-idem-001');
+  -- Replay (même client_request_id, valeurs différentes) : doit renvoyer
+  -- le MÊME uuid sans réappliquer les valeurs.
+  v2 := public.pro_declarer_lieu('mobile', 'Autre libellé',
+    null, null, null, null, 20, null, 'req-idem-001');
+  if v1 is null or v2 is null or v2 <> v1 then
+    raise exception 'ECHEC : idempotence lieu attendue (même uuid), obtenu % | %',
+      v1, v2;
+  end if;
+end $$;
+
+set local role postgres;
+do $$
+declare v_lignes int; v_rayon int;
+begin
+  select count(*), min(rayon_deplacement_km) into v_lignes, v_rayon
+    from public.pro_lieu
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and client_request_id = 'req-idem-001';
+  if v_lignes <> 1 then
+    raise exception 'ECHEC : une seule ligne attendue pour req-idem-001, obtenu %',
+      v_lignes;
+  end if;
+  if v_rayon <> 15 then
+    raise exception
+      'ECHEC : le replay ne doit pas modifier la ligne (rayon attendu 15, obtenu %)',
+      v_rayon;
+  end if;
+end $$;
+
+-- Idempotence outillage : même client_request_id, quantités différentes →
+-- la seconde requête est ignorée.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+select public.pro_declarer_outil('cle_dynamometrique_tg', 7, null,
+  'req-outil-idem-001');
+select public.pro_declarer_outil('cle_dynamometrique_tg', 9, null,
+  'req-outil-idem-001');
+
+set local role postgres;
+do $$
+declare v_lignes int; v_quantite int;
+begin
+  select count(*), min(quantite) into v_lignes, v_quantite
+    from public.pro_outillage
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and client_request_id = 'req-outil-idem-001';
+  if v_lignes <> 1 or v_quantite <> 7 then
+    raise exception
+      'ECHEC : idempotence outillage attendue (1 ligne, quantité 7), obtenu % | %',
+      v_lignes, v_quantite;
+  end if;
+end $$;
+
+-- ── L.12 : prestataire suspendu — les 5 RPC prestataire refusées ────────────
+set local role postgres;
+update public.profiles set is_suspended = true where id = :'P';
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$ begin
+  begin
+    perform public.pro_declarer_lieu('fixe', 'Suspendu 1',
+      'Adresse', null, 6.37, 2.39, null, null, 'req-suspendu-1');
+  exception when others then
+    if sqlerrm <> 'Compte suspendu' then
+      raise exception 'ECHEC : suspension attendue sur pro_declarer_lieu, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : pro_declarer_lieu accepté pour un suspendu';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_modifier_lieu(
+      (select id from public.pro_lieu
+        where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+          and type = 'fixe'),
+      'Suspendu 2', null, null, 6.37, 2.39, null, null);
+  exception when others then
+    if sqlerrm <> 'Compte suspendu' then
+      raise exception 'ECHEC : suspension attendue sur pro_modifier_lieu, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : pro_modifier_lieu accepté pour un suspendu';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_supprimer_lieu(
+      '00000000-0000-0000-0000-000000000009'::uuid);
+  exception when others then
+    if sqlerrm <> 'Compte suspendu' then
+      raise exception 'ECHEC : suspension attendue sur pro_supprimer_lieu, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : pro_supprimer_lieu accepté pour un suspendu';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_declarer_outil('cle_dynamometrique_tg', 1, null,
+      'req-suspendu-2');
+  exception when others then
+    if sqlerrm <> 'Compte suspendu' then
+      raise exception 'ECHEC : suspension attendue sur pro_declarer_outil, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : pro_declarer_outil accepté pour un suspendu';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_retirer_outil('cle_dynamometrique_tg');
+  exception when others then
+    if sqlerrm <> 'Compte suspendu' then
+      raise exception 'ECHEC : suspension attendue sur pro_retirer_outil, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : pro_retirer_outil accepté pour un suspendu';
+end $$;
+
+-- Levée de suspension (fixture) : les RPC de retrait fonctionnent alors.
+set local role postgres;
+update public.profiles set is_suspended = false where id = :'P';
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+select public.pro_retirer_outil('cle_dynamometrique_tg');
+select public.pro_supprimer_lieu(
+  (select id from public.pro_lieu
+    where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+      and type = 'mobile'));
+
+set local role postgres;
+do $$
+begin
+  if exists (select 1 from public.pro_outillage
+             where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+               and outil_code = 'cle_dynamometrique_tg') then
+    raise exception 'ECHEC : outil non retiré';
+  end if;
+  if exists (select 1 from public.pro_lieu
+             where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+               and type = 'mobile') then
+    raise exception 'ECHEC : lieu mobile non supprimé';
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'pro_retirer_outil'
+                   and admin_id = '22222222-2222-2222-2222-222222222222'::uuid) then
+    raise exception 'ECHEC : retrait d''outil non audité';
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'pro_supprimer_lieu'
+                   and admin_id = '22222222-2222-2222-2222-222222222222'::uuid) then
+    raise exception 'ECHEC : suppression de lieu non auditée';
+  end if;
+end $$;
+
 rollback;
 
-\echo 'OK — lieux/outillage : flag 0 par défaut, fixe (adresse/repère + coordonnées), mobile (rayon borné app_config), coordonnées hors Bénin refusées, RLS propriétaire, re-déclaration annule la vérification, outillage contrôlé, admin validé + audité, outillage_requis en affichage, proposition outil acceptée/fusionnée'
+\echo 'OK — lieux/outillage : flag 0 par défaut, fixe (adresse/repère + coordonnées), mobile (rayon borné app_config), coordonnées hors Bénin refusées, RLS propriétaire, re-déclaration annule la vérification, outillage contrôlé (pro_declarer_outil/pro_retirer_outil), admin validé + audité, outillage_requis en affichage, proposition outil acceptée/fusionnée, modification de lieu (propre, type immuable), idempotence client_request_id, prestataire suspendu refusé sur les 5 RPC'
