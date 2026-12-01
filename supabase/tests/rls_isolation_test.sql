@@ -291,9 +291,11 @@ do $$ begin
 exception when insufficient_privilege then null; end $$;
 
 -- Liste blanche : doit rester exécutable par anon (aucune exception levée).
-perform public.get_emergency_numbers();
-perform public.sos_pannes_pour_vehicule('ZEM_MOTO');
-perform public.providers_map_public();
+do $$ begin
+  perform public.get_emergency_numbers();
+  perform public.sos_pannes_pour_vehicule('ZEM_MOTO');
+  perform public.providers_map_public();
+end $$;
 
 \echo 'OK — F-31 : anon ne peut exécuter que la liste blanche'
 
@@ -678,6 +680,196 @@ do $$ declare n integer; begin
 end $$;
 
 \echo 'OK — étagère atelier : kill switch, RPC only, isolation inter-pro, stock 0 = manquante, bornes, anon fermé, audit'
+
+-- =============================================================================
+-- 9. CONSOMMATION LIÉE À LA MISSION (migration 20261107000002) — r4 : tests
+--    positifs ET négatifs. Le serveur déduit le stock pendant l'intervention,
+--    le client voit les pièces utilisées, personne d'autre.
+-- =============================================================================
+
+-- 9a. Fixture : mission « working » entre le client A et le prestataire P.
+set local role postgres;
+set local search_path = public, extensions;
+
+insert into public.missions (client_id, provider_id, vehicle_type, problem,
+                             client_lat, client_lng, status, travel_fee_paid)
+values (:'A', :'P', 'moto', 'Bougie HS et clignotant cassé', 6.37, 2.42,
+        'working', true);
+
+-- 9b. NÉGATIF : kill switch à 0 → la déclaration de pièce utilisée refuse.
+update public.app_config set value_int = 0 where key = 'atelier_etagere_active';
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$ begin
+  begin
+    perform public.atelier_mission_piece_ajouter(
+      (select id from public.missions limit 1),
+      (select id from public.atelier_pieces where code = 'ampoule_clignotant'),
+      1);
+  exception
+    when others then
+      if sqlerrm like '%désactivée%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : pièce utilisée acceptée alors que le kill switch est à 0';
+end $$;
+
+-- 9c. Réactivation locale + le pro P note un stock d'ampoules clignotant.
+set local role postgres;
+update public.app_config set value_int = 1 where key = 'atelier_etagere_active';
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+select public.atelier_stock_ajuster(
+  (select id from public.atelier_pieces where code = 'ampoule_clignotant'),
+  3, 700);
+
+-- 9d. POSITIF : P déclare 2 ampoules utilisées sur SA mission en cours →
+--     le stock passe à 1 et la pièce est consignée au prix du moment.
+select public.atelier_mission_piece_ajouter(
+  (select id from public.missions where provider_id = :'P' limit 1),
+  (select id from public.atelier_pieces where code = 'ampoule_clignotant'),
+  2);
+do $$ declare
+  v_stock integer; v_q integer; v_prix integer;
+begin
+  select quantite into v_stock from public.atelier_stock s
+    join public.atelier_pieces p on p.id = s.piece_id
+   where s.provider_id = '33333333-3333-3333-3333-333333333333'
+     and p.code = 'ampoule_clignotant';
+  select quantite, prix_unitaire_fcfa into v_q, v_prix
+    from public.atelier_mission_pieces;
+  if v_stock <> 1 then
+    raise exception 'ECHEC : le stock n''a pas diminué (reste %, attendu 1)', v_stock;
+  end if;
+  if v_q <> 2 or v_prix <> 700 then
+    raise exception 'ECHEC : pièce consignée incorrecte (% × % FCFA)', v_q, v_prix;
+  end if;
+end $$;
+
+-- 9e. NÉGATIF : stock insuffisant (reste 1, demande 5) → refus.
+do $$ begin
+  begin
+    perform public.atelier_mission_piece_ajouter(
+      (select id from public.missions where provider_id = '33333333-3333-3333-3333-333333333333' limit 1),
+      (select id from public.atelier_pieces where code = 'ampoule_clignotant'),
+      5);
+  exception
+    when others then
+      if sqlerrm like '%Stock insuffisant%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : consommation acceptée au-delà du stock';
+end $$;
+
+-- 9f. NÉGATIF : le client A ne peut pas déclarer une pièce (mission pas à lui).
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+do $$ begin
+  begin
+    perform public.atelier_mission_piece_ajouter(
+      (select id from public.missions where provider_id = '33333333-3333-3333-3333-333333333333' limit 1),
+      (select id from public.atelier_pieces where code = 'ampoule_clignotant'),
+      1);
+  exception
+    when others then
+      if sqlerrm like '%Mission inconnue%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : le client a pu déclarer une pièce utilisée';
+end $$;
+
+-- 9g. NÉGATIF : écriture directe sur atelier_mission_pieces interdite (r3/r4).
+do $$ begin
+  begin
+    insert into public.atelier_mission_pieces
+      (mission_id, piece_id, provider_id, quantite)
+    select id,
+           (select id from public.atelier_pieces where code = 'fusible'),
+           '33333333-3333-3333-3333-333333333333', 1
+    from public.missions limit 1;
+  exception when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : insertion directe dans atelier_mission_pieces';
+end $$;
+
+-- 9h. POSITIF : le client A voit les pièces de SA mission ; B ne voit rien.
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+do $$ declare n integer; begin
+  select count(*) into n from public.atelier_mission_pieces;
+  if n <> 1 then
+    raise exception 'ECHEC : le client ne voit pas les pièces de sa mission (%)', n;
+  end if;
+end $$;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+do $$ declare n integer; begin
+  select count(*) into n from public.atelier_mission_pieces;
+  if n <> 0 then
+    raise exception 'ECHEC : B voit des pièces qui ne lui appartiennent pas (%)', n;
+  end if;
+end $$;
+
+-- 9i. POSITIF : correction — P rend 1 ampoule à son étagère (stock 2, ligne 1).
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+select public.atelier_mission_piece_retirer(
+  (select id from public.missions where provider_id = :'P' limit 1),
+  (select id from public.atelier_pieces where code = 'ampoule_clignotant'),
+  1);
+do $$ declare v_stock integer; v_q integer; begin
+  select quantite into v_stock from public.atelier_stock s
+    join public.atelier_pieces p on p.id = s.piece_id
+   where s.provider_id = '33333333-3333-3333-3333-333333333333'
+     and p.code = 'ampoule_clignotant';
+  select quantite into v_q from public.atelier_mission_pieces;
+  if v_stock <> 2 or v_q <> 1 then
+    raise exception 'ECHEC : correction incorrecte (stock %, mission %)', v_stock, v_q;
+  end if;
+end $$;
+
+-- 9j. NÉGATIF : rendre plus que consommé → refus.
+do $$ begin
+  begin
+    perform public.atelier_mission_piece_retirer(
+      (select id from public.missions where provider_id = '33333333-3333-3333-3333-333333333333' limit 1),
+      (select id from public.atelier_pieces where code = 'ampoule_clignotant'),
+      5);
+  exception
+    when others then
+      if sqlerrm like '%trop grande%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : rendu supérieur au consommé accepté';
+end $$;
+
+-- 9k. NÉGATIF : mission terminée → plus aucune déclaration possible.
+set local role postgres;
+update public.missions set status = 'completed';
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$ begin
+  begin
+    perform public.atelier_mission_piece_ajouter(
+      (select id from public.missions where provider_id = '33333333-3333-3333-3333-333333333333' limit 1),
+      (select id from public.atelier_pieces where code = 'fusible'),
+      1);
+  exception
+    when others then
+      if sqlerrm like '%pendant l''intervention%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : pièce déclarée après la fin du travail';
+end $$;
+
+-- 9l. Audit (règle 6) : les deux nouvelles actions ont laissé une trace.
+set local role postgres;
+do $$ declare n integer; begin
+  select count(*) into n from public.admin_audit_log
+   where action in ('atelier_mission_piece_ajouter',
+                    'atelier_mission_piece_retirer');
+  if n < 2 then
+    raise exception 'ECHEC : audit consommation incomplet (% traces)', n;
+  end if;
+end $$;
+
+\echo 'OK — consommation liée à la mission : stock déduit côté serveur, isolation, bornes, audit'
 
 rollback;
 

@@ -199,6 +199,37 @@ class AtelierEtagerePublique {
   bool get estVide => pieces.isEmpty && carburants.isEmpty;
 }
 
+/// Pièce consommée sur une mission (consignée par le serveur au prix de
+/// l'étagère du moment). Vue par le client et le pro de la mission.
+class AtelierMissionPiece {
+  const AtelierMissionPiece({
+    required this.missionId,
+    required this.pieceId,
+    required this.quantite,
+    required this.prixUnitaireFcfa,
+    this.nom,
+  });
+
+  final String missionId;
+  final String pieceId;
+  final int quantite;
+  final int prixUnitaireFcfa;
+
+  /// Nom résolu côté client depuis le référentiel (optionnel).
+  final String? nom;
+
+  int get totalFcfa => quantite * prixUnitaireFcfa;
+
+  factory AtelierMissionPiece.fromJson(Map<String, dynamic> j, {String? nom}) =>
+      AtelierMissionPiece(
+        missionId: j['mission_id'] as String,
+        pieceId: j['piece_id'] as String,
+        quantite: (j['quantite'] as num).toInt(),
+        prixUnitaireFcfa: (j['prix_unitaire_fcfa'] as num? ?? 0).toInt(),
+        nom: nom,
+      );
+}
+
 /// Libellés français des types de véhicule (UI uniquement — les codes
 /// servent au serveur et ne doivent jamais être renommés).
 const Map<String, String> kLabelsTypesVehicule = <String, String>{
