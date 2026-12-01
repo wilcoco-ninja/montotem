@@ -1020,8 +1020,335 @@ end $$;
 
 \echo 'OK — référentiel R1 : seeds verbatim, idempotents, RLS admin-only, audit complet'
 
+-- =============================================================================
+-- 11. PROFIL PRO — DOCUMENTS & COMPÉTENCES (migrations 20261108000005/06) —
+--     r4/r5/r6/r7 : flag DÉSACTIVÉ par défaut, isolation stricte (pro / autre
+--     pro / client / visiteur), chemin hors dossier refusé, type interdit
+--     refusé, idempotence client_request_id, audit de chaque écriture.
+-- =============================================================================
+
+\set Q '44444444-4444-4444-4444-444444444444'
+
+-- 11a. Fixture : un deuxième prestataire Q (P = 3333 et client A existent).
+set local role postgres;
+insert into auth.users (id, email, encrypted_password) values
+  (:'Q', 'prestataire-q@test.local', 'x');
+insert into public.profiles (id, role, phone) values
+  (:'Q', 'provider', '+22990000004');
+insert into public.providers (id, business_name, metier, provider_kind,
+                              latitude, longitude)
+values (:'Q', 'Garage Voisin', 'mecanicien', 'mecanicien', 6.38, 2.43);
+
+-- 11b. NÉGATIF : flag DÉSACTIVÉ par défaut (r7) → chaque RPC refuse.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$ begin
+  begin
+    perform public.pro_declarer_metier('mecanicien');
+  exception
+    when others then
+      if sqlerrm like '%désactivée%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : RPC exécuté alors que le flag est à 0';
+end $$;
+
+-- 11c. Activation locale (dans la transaction annulée) + déclarations P.
+set local role postgres;
+update public.app_config set value_int = 1 where key = 'pro.documents.enabled';
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+select public.pro_declarer_metier('mecanicien');
+select public.pro_declarer_competence('MECANIQUE_MOTO', 2, 'references');
+do $$ begin
+  if not exists (select 1 from public.pro_metier
+                 where provider_id = '33333333-3333-3333-3333-333333333333'
+                   and metier_code = 'mecanicien' and statut = 'declare') then
+    raise exception 'ECHEC : pro_metier non enregistré';
+  end if;
+  if not exists (select 1 from public.pro_competence
+                 where provider_id = '33333333-3333-3333-3333-333333333333'
+                   and competence_code = 'MECANIQUE_MOTO'
+                   and niveau_declare = 2 and niveau_valide is null) then
+    raise exception 'ECHEC : pro_competence non enregistrée (déclarée, non validée)';
+  end if;
+end $$;
+
+-- 11d. NÉGATIF : niveau hors bornes et source invalide refusés.
+do $$ begin
+  begin
+    perform public.pro_declarer_competence('MECANIQUE_MOTO', 4, 'references');
+  exception
+    when others then
+      if sqlerrm like '%Niveau invalide%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : niveau 4 accepté';
+end $$;
+do $$ begin
+  begin
+    perform public.pro_declarer_competence('MECANIQUE_MOTO', 2, 'twitter');
+  exception
+    when others then
+      if sqlerrm like '%Source invalide%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : source invalide acceptée';
+end $$;
+
+-- 11e. Type de justificatif : l'ADMIN alimente le référentiel (écriture
+--      auditée par déclencheur — cf. R1) puis P enregistre un document.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "55555555-5555-5555-5555-555555555555"}';
+insert into public.justificatif_type (code, libelle, pays, source, actif)
+values ('justif_test_r2', 'Justificatif de test (transaction annulée)', 'BJ',
+        'test', true);
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+
+-- 11e-1. NÉGATIF : chemin HORS de son dossier refusé (r4/F-29).
+do $$ begin
+  begin
+    perform public.pro_enregistrer_document('justif_test_r2',
+      '44444444-4444-4444-4444-444444444444/vole.pdf', 'application/pdf', 100,
+      'req-hors-dossier');
+  exception
+    when others then
+      if sqlerrm like '%doit être dans votre dossier%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : chemin hors dossier accepté';
+end $$;
+
+-- 11e-2. NÉGATIF : type MIME interdit (SVG) et incohérence extension/MIME.
+do $$ begin
+  begin
+    perform public.pro_enregistrer_document('justif_test_r2',
+      '33333333-3333-3333-3333-333333333333/logo.svg', 'image/svg+xml', 100,
+      'req-svg');
+  exception
+    when others then
+      if sqlerrm like '%non autorisé%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : SVG accepté';
+end $$;
+do $$ begin
+  begin
+    perform public.pro_enregistrer_document('justif_test_r2',
+      '33333333-3333-3333-3333-333333333333/photo.png', 'application/pdf', 100,
+      'req-incoherent');
+  exception
+    when others then
+      if sqlerrm like '%non autorisé%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : extension/MIME incohérents acceptés';
+end $$;
+
+-- 11e-3. NÉGATIF : taille au-delà de la config (10 Mo par défaut) refusée.
+do $$ begin
+  begin
+    perform public.pro_enregistrer_document('justif_test_r2',
+      '33333333-3333-3333-3333-333333333333/gros.pdf', 'application/pdf',
+      20000000, 'req-gros');
+  exception
+    when others then
+      if sqlerrm like '%trop grand%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : fichier de 20 Mo accepté';
+end $$;
+
+-- 11e-4. POSITIF + idempotence : même client_request_id → même document.
+select public.pro_enregistrer_document('justif_test_r2',
+  '33333333-3333-3333-3333-333333333333/1719000000_diplome.pdf',
+  'application/pdf', 500000, 'req-1') as doc_p
+\gset
+select public.pro_enregistrer_document('justif_test_r2',
+  '33333333-3333-3333-3333-333333333333/1719000000_diplome.pdf',
+  'application/pdf', 500000, 'req-1') as doc_p2
+\gset
+do $$ begin
+  if :'doc_p'::uuid is null or :'doc_p'::uuid <> :'doc_p2'::uuid then
+    raise exception 'ECHEC : idempotence client_request_id non respectée';
+  end if;
+  if (select count(*) from public.pro_document
+      where provider_id = '33333333-3333-3333-3333-333333333333'
+        and client_request_id = 'req-1') <> 1 then
+    raise exception 'ECHEC : doublon créé malgré client_request_id';
+  end if;
+end $$;
+
+-- 11f. ISOLATION (r4) : P voit SES documents ; Q, le client A et le visiteur
+--      ne voient RIEN ; écriture directe refusée partout.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+do $$ begin
+  if (select count(*) from public.pro_document
+      where provider_id = '33333333-3333-3333-3333-333333333333') <> 1 then
+    raise exception 'ECHEC : P ne voit pas son document';
+  end if;
+end $$;
+set local "request.jwt.claims" = '{"sub": "44444444-4444-4444-4444-444444444444"}';
+do $$ begin
+  if exists (select 1 from public.pro_document) then
+    raise exception 'ECHEC : Q voit un document de P';
+  end if;
+end $$;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+do $$ begin
+  if exists (select 1 from public.pro_document) then
+    raise exception 'ECHEC : le client A voit un document de P';
+  end if;
+end $$;
+do $$ begin
+  begin
+    insert into public.pro_document (provider_id, type_code, fichier_path,
+                                     mime, taille, client_request_id)
+    values ('33333333-3333-3333-3333-333333333333', 'justif_test_r2',
+            '33333333-3333-3333-3333-333333333333/x.pdf', 'application/pdf',
+            10, 'req-directe');
+  exception
+    when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : écriture directe acceptée sur pro_document';
+end $$;
+set local role anon;
+do $$ begin
+  begin
+    perform 1 from public.pro_document limit 1;
+  exception
+    when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : le visiteur anon a lu pro_document';
+end $$;
+
+-- 11g. ADMIN : validation + ouverture auditée (r6).
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "55555555-5555-5555-5555-555555555555"}';
+select public.admin_valider_document(:'doc_p'::uuid, 'valide', null, null);
+select public.admin_ouvrir_document(:'doc_p'::uuid) as chemin_ouvert \gset
+do $$ begin
+  if :'chemin_ouvert' is null
+     or :'chemin_ouvert' not like '33333333-3333-3333-3333-333333333333/%' then
+    raise exception 'ECHEC : admin_ouvrir_document n''a pas renvoyé le chemin court';
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'admin_valider_document'
+                   and cible = :'doc_p'::text) then
+    raise exception 'ECHEC : validation de document non auditée';
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'admin_ouvrir_document'
+                   and cible = :'doc_p'::text) then
+    raise exception 'ECHEC : ouverture de document non auditée';
+  end if;
+end $$;
+
+-- 11h. BADGES (publics, jamais de document ni de chemin) + compatibilité panne.
+set local role anon;
+select metier_code, statut, niveau, verifie, nb_interventions_reussies
+from public.pro_badges('33333333-3333-3333-3333-333333333333');
+do $$ begin
+  if (select statut from public.pro_badges('33333333-3333-3333-3333-333333333333'
+        ) limit 1) is distinct from 'declare' then
+    raise exception 'ECHEC : badges — statut attendu declare';
+  end if;
+end $$;
+do $$ begin
+  if public.pro_compatible_panne('33333333-3333-3333-3333-333333333333',
+       'CREVAISON_PNEU') is distinct from 'non_compatible' then
+    raise exception 'ECHEC : compatible attendu non_compatible (compétence non déclarée)';
+  end if;
+end $$;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+select public.pro_declarer_competence('PNEU_MOTO', 1, 'references');
+do $$ begin
+  if public.pro_compatible_panne('33333333-3333-3333-3333-333333333333',
+       'CREVAISON_PNEU') is distinct from 'declare' then
+    raise exception 'ECHEC : compatible attendu declare';
+  end if;
+end $$;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "55555555-5555-5555-5555-555555555555"}';
+select public.admin_valider_competence('33333333-3333-3333-3333-333333333333',
+  'PNEU_MOTO', 1);
+do $$ begin
+  if public.pro_compatible_panne('33333333-3333-3333-3333-333333333333',
+       'CREVAISON_PNEU') is distinct from 'verifie' then
+    raise exception 'ECHEC : compatible attendu verifie après validation';
+  end if;
+end $$;
+
+-- 11h-2. Règle niveau 3 : une panne de niveau 3 n'est 'verifie' qu'avec
+--        l'habilitation exigée par ses services (ici VULCANISATEUR_EXPRESS
+--        n'en exige aucune → pas de 'verifie').
+set local role postgres;
+update public.sos_pannes set niveau_securite_requis = 3
+ where code = 'CREVAISON_PNEU';
+do $$ begin
+  if public.pro_compatible_panne('33333333-3333-3333-3333-333333333333',
+       'CREVAISON_PNEU') is distinct from 'declare' then
+    raise exception 'ECHEC : panne de niveau 3 sans habilitation validée ne doit pas être verifie';
+  end if;
+end $$;
+update public.sos_pannes set niveau_securite_requis = 1
+ where code = 'CREVAISON_PNEU';
+
+-- 11i. Test pratique + proposition de référentiel (le pro propose, l'admin
+--      décide) — audit de chaque geste.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+select public.pro_demander_test_pratique('mecanicien') as test_demande \gset
+select public.pro_proposer_referentiel('competence',
+  'Réparation de boîte de vitesses automatiques',
+  'Proposition de test (transaction annulée)') as prop_id \gset
+set local "request.jwt.claims" = '{"sub": "55555555-5555-5555-5555-555555555555"}';
+select public.admin_enregistrer_test_pratique(
+  '33333333-3333-3333-3333-333333333333', 'mecanicien',
+  '{"stations": 3}'::jsonb, 78, 1800) as test_passe \gset
+select public.admin_traiter_proposition(:'prop_id'::uuid, false,
+  'Hors périmètre pour cette livraison');
+do $$ begin
+  if (select statut from public.pro_test_pratique
+      where id = :'test_passe'::uuid) is distinct from 'passe' then
+    raise exception 'ECHEC : test pratique non enregistré';
+  end if;
+  if (select statut from public.proposition_referentiel
+      where id = :'prop_id'::uuid) is distinct from 'refusee' then
+    raise exception 'ECHEC : proposition non traitée';
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'admin_enregistrer_test_pratique') then
+    raise exception 'ECHEC : enregistrement du test non audité';
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'admin_traiter_proposition') then
+    raise exception 'ECHEC : traitement de proposition non audité';
+  end if;
+end $$;
+
+-- 11j. NÉGATIF : un NON-admin ne peut pas valider (isolation des RPC admin).
+set local "request.jwt.claims" = '{"sub": "44444444-4444-4444-4444-444444444444"}';
+do $$ begin
+  begin
+    perform public.admin_valider_competence(
+      '33333333-3333-3333-3333-333333333333', 'PNEU_MOTO', 2);
+  exception
+    when others then
+      if sqlerrm like '%Réservé aux administrateurs%' then return; end if;
+      raise;
+  end;
+  raise exception 'ECHEC : un non-admin a validé une compétence';
+end $$;
+
+\echo 'OK — profil pro : flag serveur, isolation P/Q/client/anon, chemin hors dossier refusé, types interdits refusés, idempotence, audit complet'
+
 rollback;
 
 
 \echo 'RLS : TOUS LES TESTS PASSENT (isolation A/B, écritures serveur only, anon)'
+
 
