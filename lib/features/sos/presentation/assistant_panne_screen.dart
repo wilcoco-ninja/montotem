@@ -10,6 +10,7 @@ import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/sos/data/providers_nearest_service.dart';
 import 'package:montotem/features/sos/data/sos_service.dart';
 import 'package:montotem/features/sos/domain/sos_constants.dart';
+import 'package:montotem/features/sos/presentation/sos_badge.dart';
 
 /// Écran « SOS Je Suis En Panne » — parcours strict en 5 étapes :
 ///   1. Position exacte sur la route + niveau de sécurité de la chaussée ;
@@ -21,7 +22,10 @@ import 'package:montotem/features/sos/domain/sos_constants.dart';
 /// Chaque panne décrite est enregistrée en base (journal) pour affiner
 /// le diagnostic rapide et savoir quelles pièces acheter avant de venir.
 class AssistantPanneScreen extends StatefulWidget {
-  const AssistantPanneScreen({super.key});
+  const AssistantPanneScreen({super.key, this.service});
+
+  /// Injection pour les tests (R4) — production : [SosService.instance].
+  final SosService? service;
 
   @override
   State<AssistantPanneScreen> createState() => _AssistantPanneScreenState();
@@ -31,7 +35,7 @@ enum _Etape { position, vehicule, details, panne, resultat }
 
 class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
   final LocationService _location = LocationService();
-  final SosService _sos = SosService.instance;
+  late final SosService _sos = widget.service ?? SosService.instance;
   final ProvidersNearestService _proximite = ProvidersNearestService();
 
   _Etape _etape = _Etape.position;
@@ -94,6 +98,17 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
   String? _resultatsErreur;
   List<SosPrestataire> _contactsSecteur = const [];
   String? _commandeEnCours;
+
+  // R4 — badges de compatibilité (flag serveur DÉSACTIVÉ par défaut : tant
+  // qu'il vaut 0, AUCUN badge n'est affiché et la v1 reste appelée).
+  bool _badgesActives = false;
+
+  /// Filtre « uniquement les compétences vérifiées » (option client).
+  bool _verifiesSeuls = false;
+
+  /// Avertissement affiché quand aucun professionnel VÉRIFIÉ n'existe pour
+  /// la panne mais que des « déclarés » sont proposés (jamais confondus).
+  String? _avertissementDeclares;
 
   @override
   void initState() {
@@ -197,11 +212,16 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
     final p = _panne;
     if (v == null || p == null) return;
     if (!mounted) return;
+    // R4 : le flag est relu à chaque recherche — bascule sans redémarrage.
+    final badges = await _sos.badgesActives();
+    if (!mounted) return;
     setState(() {
       _rechercheEnCours = true;
       _resultatsErreur = null;
       _contactsSecteur = const [];
       _resultats = const [];
+      _badgesActives = badges;
+      _avertissementDeclares = null;
     });
     try {
       final liste = await _sos.rechercherPrestataires(
@@ -209,7 +229,23 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
         panne: p,
         latitude: _lat,
         longitude: _lng,
+        badgesActives: badges,
+        verifiesSeuls: _verifiesSeuls,
       );
+      if (!mounted) return;
+      // R4 point 4 : aucun professionnel vérifié pour cette panne mais des
+      // « déclarés » proposés → avertissement clair, jamais de confusion.
+      String? avertissement;
+      if (badges && liste.isNotEmpty) {
+        final nbVerifies = liste.where((x) => x.estVerifie).length;
+        final nbDeclares = liste.where((x) => x.estDeclare).length;
+        if (nbVerifies == 0 && nbDeclares > 0) {
+          avertissement =
+              'Aucun dépanneur VÉRIFIÉ pour cette panne dans votre secteur. '
+              'Les dépanneurs ci-dessous déclarent la compétence requise, '
+              'mais elle n\'a pas encore été vérifiée par MonTotem.';
+        }
+      }
       if (!mounted) return;
       if (liste.isEmpty) {
         final proches = await _proximite.chercher(
@@ -254,6 +290,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
       if (!mounted) return;
       setState(() {
         _resultats = liste;
+        _avertissementDeclares = avertissement;
         _rechercheEnCours = false;
       });
     } on SosException catch (e) {
@@ -789,18 +826,91 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
                 ),
             ],
           ] else ...[
+            if (_badgesActives) ...[
+              // R4 point 2 : option « uniquement les compétences vérifiées ».
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilterChip(
+                  selected: _verifiesSeuls,
+                  onSelected: (v) {
+                    setState(() => _verifiesSeuls = v);
+                    _chargerResultats();
+                  },
+                  avatar: Icon(
+                    Icons.verified_rounded,
+                    size: 18,
+                    color: AppTheme.successColor,
+                  ),
+                  label: const Text('Uniquement les compétences vérifiées'),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (_avertissementDeclares != null) ...[
+              // Ambre (jamais le rouge d'urgence, réservé au SOS) : ni
+              // erreur ni critique — un simple avertissement transparent.
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.warningColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppTheme.warningColor.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 20,
+                      color: AppTheme.warningColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _avertissementDeclares!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTheme.warningColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             Text(
               '${_resultats.length} prestataire(s) compatible(s)',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            for (final pr in _resultats)
+            for (var i = 0; i < _resultats.length; i++) ...[
+              // Séparation visible vérifiés / déclarés (R4 point 1 & 4) :
+              // un « déclaré » n'est JAMAIS présenté comme « vérifié ».
+              if (_badgesActives &&
+                  i > 0 &&
+                  _resultats[i].estDeclare &&
+                  !_resultats[i - 1].estDeclare)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: Text(
+                    'Compétence déclarée, non vérifiée',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: AppTheme.warningColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               _CartePrestataire(
-                prestataire: pr,
-                enCommande: _commandeEnCours == pr.id,
-                onCommander: () => _commander(pr),
-                onAppeler: () => _appeler(pr.telephone),
+                prestataire: _resultats[i],
+                enCommande: _commandeEnCours == _resultats[i].id,
+                onCommander: () => _commander(_resultats[i]),
+                onAppeler: () => _appeler(_resultats[i].telephone),
               ),
+            ],
           ],
         ],
       ),
@@ -1178,6 +1288,14 @@ class _CartePrestataire extends StatelessWidget {
               ].join(' · '),
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: scheme.outline),
+            ),
+            // R4 — badges de compatibilité + qualifications dérivées :
+            // masqués tant que le flag serveur est désactivé. Jamais de
+            // document ni de pièce ici (les devis restent les seuls montants).
+            SosBadgesPrestataire(
+              compatibilite: prestataire.compatibilite,
+              qualifications: prestataire.qualifications,
+              nbInterventionsReussies: prestataire.nbInterventionsReussies,
             ),
             if (prestataire.services.isNotEmpty) ...[
               const SizedBox(height: 8),
