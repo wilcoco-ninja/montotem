@@ -9,7 +9,7 @@
 // Usage : envelopper chaque écran /admin/* (hors /admin/login) dans le router.
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/router/app_router.dart';

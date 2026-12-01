@@ -351,7 +351,7 @@ class ProCompteService {
   Future<ResultatDossier> soumettreDossier({String? clientRequestId}) async {
     final uid = currentUserId;
     if (uid == null) {
-      return const ResultatDossier.echec('Session expirée. Reconnectez-vous.');
+      return ResultatDossier.echec('Session expirée. Reconnectez-vous.');
     }
     final reference =
         clientRequestId ?? OutboxService.nouvelleReference('prodossier');
@@ -368,7 +368,7 @@ class ProCompteService {
     } on ProCompteReseauException {
       final reseauAbsent = await _reseauIndisponible();
       if (!reseauAbsent) {
-        return const ResultatDossier.echec(
+        return ResultatDossier.echec(
           'Envoi impossible pour le moment. Réessayez dans un instant.',
         );
       }

@@ -41,7 +41,7 @@ class ProLieu {
     this.latitude,
     this.longitude,
     this.rayonKm,
-    this.statut,
+    this.statut = 'declare',
     this.motifRefus,
   });
 

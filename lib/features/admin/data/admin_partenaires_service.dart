@@ -1,6 +1,6 @@
 import 'dart:developer' as developer;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Données du poste « Responsable Partenaires » (phase R5, flavor admin).
@@ -596,12 +596,13 @@ class AdminPartenairesService {
         .select(
           'id, type, libelle, description, statut, created_at, '
           'fusion_dans',
-        )
-        .order('created_at', ascending: true);
+        );
+    // Le filtre doit précéder le tri : `.eq` n'existe pas sur le
+    // PostgrestTransformBuilder renvoyé par `.order`.
     if (enAttenteSeulement) {
       query = query.eq('statut', 'en_attente');
     }
-    final rows = await query;
+    final rows = await query.order('created_at', ascending: true);
     return rows
         .whereType<Map<String, dynamic>>()
         .map(

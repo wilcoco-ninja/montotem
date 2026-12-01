@@ -103,6 +103,11 @@ void main() {
       final service = _FakeProCompteService(
         etat: _etat(ProCompteEtat.contactConfirme),
       );
+      // Viewport large : le bouton de soumission est accessible au tap
+      // (au viewport 800×600 il reste sous le premier écran de la frise).
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(1400, 1600);
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(home: ProviderDossierEtatScreen(service: service)),
       );
@@ -128,7 +133,9 @@ void main() {
       // Hors session (tests), les contacts de session sont absents : les
       // cartes de confirmation restent affichées mais sans bouton —
       // l'écran n'invente JAMAIS un numéro tiers.
-      expect(find.textContaining('Confirmez votre contact'), findsOneWidget);
+      // Titre exact de la carte (la phrase d'accueil contient aussi
+      // « Confirmez votre contact »).
+      expect(find.text('Confirmez votre contact'), findsOneWidget);
       expect(find.text('Soumettre mon dossier'), findsNothing);
       expect(service.appelsConfirmer, isEmpty);
       expect(service.appelsSoumettre, isEmpty);

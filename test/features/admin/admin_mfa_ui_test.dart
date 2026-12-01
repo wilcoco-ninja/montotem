@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:montotem/features/admin/data/admin_mfa_service.dart';
 import 'package:montotem/features/admin/data/admin_partenaires_service.dart';
@@ -34,12 +36,19 @@ import 'package:montotem/features/admin/presentation/admin_pieces_screen.dart';
 
 /// Faux service MFA : aucune méthode réelle n'est appelée.
 class _FakeMfaService extends AdminMfaService {
-  _FakeMfaService({this.facteurVerifie = false, this.aal2 = false})
-    : super(
-        // Client factice hors réseau : le constructeur parent l'exige, mais
-        // chaque méthode ci-dessous est surchargée — il ne sert jamais.
-        client: SupabaseClient('http://localhost:54321', 'test-anon-key'),
-      );
+  factory _FakeMfaService({bool facteurVerifie = false, bool aal2 = false}) {
+    // Client factice hors réseau : le constructeur parent l'exige, mais
+    // chaque méthode ci-dessous est surchargée — il ne sert jamais.
+    final client = SupabaseClient('http://localhost:54321', 'test-anon-key');
+    // La construction du client démarre le ticker d'auto-refresh de gotrue
+    // (Timer.periodic 10 s) : sans session réelle il ne sert à rien et il
+    // ferait échouer l'invariant « Timer is still pending » de flutter_test.
+    client.auth.stopAutoRefresh();
+    return _FakeMfaService._(client, facteurVerifie, aal2);
+  }
+
+  _FakeMfaService._(SupabaseClient client, this.facteurVerifie, this.aal2)
+    : super(client: client);
 
   final bool facteurVerifie;
   final bool aal2;
@@ -133,6 +142,9 @@ Future<void> _pumpMfa(
   _FakeMfaService mfa, {
   GoRouter? router,
 }) async {
+  // Défensif : restaure le viewport par défaut si un test précédent l'a élargi.
+  tester.view.resetPhysicalSize();
+  tester.view.resetDevicePixelRatio();
   await tester.pumpWidget(
     MaterialApp.router(
       routerConfig:
@@ -160,6 +172,11 @@ Future<void> _pumpPieces(
   _FakePiecesService service,
   _FakeMfaService mfa,
 ) async {
+  // Console admin de type bureau : viewport large (l'écran réel affiche des
+  // filtres côte à côte — le viewport par défaut 800×600 provoque un débordement
+  // du dropdown qui n'existe pas sur le poste réel).
+  tester.view.devicePixelRatio = 1.0;
+  tester.view.physicalSize = const Size(1400, 1000);
   await tester.pumpWidget(
     MaterialApp(
       home: AdminPiecesScreen(service: service, mfaService: mfa),
@@ -183,7 +200,7 @@ void main() {
       expect(find.textContaining('ABC234DEF234'), findsOneWidget);
       // Champ de saisie du premier code + bouton d'activation.
       expect(
-        find.text('Saisissez le premier code à 6 chiffres'),
+        find.text('2. Saisissez le premier code à 6 chiffres'),
         findsOneWidget,
       );
       expect(find.text('Activer la double protection'), findsOneWidget);
