@@ -301,7 +301,10 @@ as $func$
                  and d2.type_code = t.code
                  and d2.statut in ('soumis', 'en_verification', 'valide'))),
          vp.admin_id,
-         coalesce(nullif(trim(vpAdmin.business_name), ''), '?'),
+         -- profiles n'a PAS de colonne business_name (elle vit sur providers) :
+         -- nom du vérificateur = prénom + nom de son profil.
+         coalesce(nullif(btrim(concat_ws(' ', vpAdmin.first_name,
+                                          vpAdmin.last_name)), ''), '?'),
          vp.expire_le,
          -- Alerte délai : J+7 puis J+3 (clés app_config).
          case
