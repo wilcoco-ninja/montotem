@@ -130,6 +130,7 @@ class PropositionReferentiel {
     'competence' => 'Compétence',
     'diplome' => 'Diplôme / justificatif',
     'vehicule' => 'Type de véhicule',
+    'outil' => 'Outil',
     _ => type,
   };
 
@@ -501,6 +502,19 @@ class AdminPartenairesService {
         'vehicule' => _run(() async {
           final rows = await _sb
               .from('vehicule_type')
+              .select('code, libelle')
+              .order('libelle');
+          return rows
+              .whereType<Map<String, dynamic>>()
+              .map((e) => EntreeReferentiel(
+                    code: '${e['code'] ?? ''}',
+                    libelle: '${e['libelle'] ?? e['code'] ?? ''}',
+                  ))
+              .toList();
+        }),
+        'outil' => _run(() async {
+          final rows = await _sb
+              .from('outil_type')
               .select('code, libelle')
               .order('libelle');
           return rows

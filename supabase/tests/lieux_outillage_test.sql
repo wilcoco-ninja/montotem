@@ -1,0 +1,474 @@
+-- ============================================================================
+-- MonTotem — TESTS : lieux et outillage des prestataires (20261108000009).
+--
+-- Exécution (après migrations 20261108000005/06/08/09) :
+--   supabase db query --remote --file supabase/tests/lieux_outillage_test.sql
+--
+-- Couverture :
+--   L.1  flag désactivé par défaut → toute déclaration refusée côté serveur ;
+--   L.2  'fixe' sans adresse/repère → refusé ; sans coordonnées → refusé ;
+--   L.3  coordonnées hors Bénin → refusées ;
+--   L.4  'mobile' sans rayon → refusé ; rayon > max (app_config) → refusé ;
+--   L.5  déclarations valides (fixe + mobile), re-déclaration annule la
+--        vérification, isolation : un autre pro ne lit pas les lieux (RLS) ;
+--   L.6  outillage : outil inconnu refusé, quantité invalide refusée,
+--        déclaration valide, re-déclaration annule l'état vérifié ;
+--   L.7  admin : valider lieu (refus sans motif refusé) + audit ;
+--        valider outillage + audit ; non-admin refusé ;
+--   L.8  sos_pannes.outillage_requis existe, défaut '{}' (AFFICHAGE,
+--        jamais de classement) ;
+--   L.9  proposition type 'outil' : acceptée → outil_type créé + audit ;
+--        doublon refusé ; fusion → 'fusionnee' + fusion_dans.
+-- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
+-- ============================================================================
+
+\set A '11111111-1111-1111-1111-111111111111'
+\set P '22222222-2222-2222-2222-222222222222'
+\set Q '33333333-3333-3333-3333-333333333333'
+\set PROP '55555555-5555-5555-5555-555555555555'
+\set PROP2 '66666666-6666-6666-6666-666666666666'
+
+begin;
+
+-- ── Fixtures (sous le rôle propriétaire : contourne RLS et grants) ──────────
+set local role postgres;
+set local search_path = public, extensions;
+
+insert into auth.users (id, email, encrypted_password) values
+  (:'A', 'admin-lieux@test.local', 'x'),
+  (:'P', 'pro-lieux@test.local', 'x'),
+  (:'Q', 'autre-pro-lieux@test.local', 'x');
+
+insert into public.profiles (id, role, phone) values
+  (:'A', 'admin', '+22990000071'),
+  (:'P', 'provider', '+22990000072'),
+  (:'Q', 'provider', '+22990000073');
+
+insert into public.providers (id, business_name, metier, provider_kind,
+                              latitude, longitude, statut_validation,
+                              disponible)
+values (:'P', 'Atelier Lieux Test', 'mecanicien', 'mecanicien',
+        6.3703, 2.3912, 'approved', true);
+
+insert into public.metier (code, libelle, actif)
+values ('soudeur_tg', 'Soudeur TG', true)
+on conflict (code) do nothing;
+
+-- ── L.1 : flag désactivé par défaut (kill switch) ───────────────────────────
+do $$ begin
+  if public.pro_lieux_flag() then
+    raise exception 'ECHEC : le flag pro.lieux_outillage.enabled doit valoir 0 par défaut';
+  end if;
+end $$;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$ begin
+  begin
+    perform public.pro_declarer_lieu('fixe', 'Atelier Test',
+      'Cotonou, Fidjrossè', null, 6.37, 2.39, null, null);
+  exception when others then
+    if sqlerrm <> 'La fonctionnalité lieux et outillage est actuellement désactivée' then
+      raise exception 'ECHEC : kill switch attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : déclaration acceptée alors que le flag est désactivé';
+end $$;
+
+-- Activation (fixture, sous le rôle propriétaire).
+set local role postgres;
+update public.app_config set value_int = 1
+where key = 'pro.lieux_outillage.enabled';
+
+-- ── L.2 : lieu fixe — règles ────────────────────────────────────────────────
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$ begin
+  begin
+    perform public.pro_declarer_lieu('fixe', 'Atelier sans adresse',
+      null, null, 6.37, 2.39, null, null);
+  exception when others then
+    if sqlerrm <> 'Un lieu fixe exige une adresse ou un repère local' then
+      raise exception 'ECHEC : adresse/repère attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : lieu fixe sans adresse ni repère accepté';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_declarer_lieu('fixe', 'Atelier sans coordonnées',
+      'Cotonou, Fidjrossè', null, null, null, null, null);
+  exception when others then
+    if sqlerrm <> 'Un lieu fixe exige des coordonnées (latitude, longitude)' then
+      raise exception 'ECHEC : coordonnées attendues, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : lieu fixe sans coordonnées accepté';
+end $$;
+
+-- ── L.3 : coordonnées hors Bénin refusées ───────────────────────────────────
+do $$ begin
+  begin
+    perform public.pro_declarer_lieu('fixe', 'Atelier au Nigeria',
+      'Lagos', null, 6.52, 3.38, null, null);
+  exception when others then
+    if sqlerrm <> 'Coordonnées hors du Bénin' then
+      raise exception 'ECHEC : coordonnées hors Bénin attendues, obtenu %',
+        sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : coordonnées hors Bénin acceptées';
+end $$;
+
+-- ── L.4 : lieu mobile — règles de rayon (borné par app_config) ──────────────
+do $$ begin
+  begin
+    perform public.pro_declarer_lieu('mobile', 'Déplacement à domicile',
+      null, null, null, null, null, null);
+  exception when others then
+    if sqlerrm <> 'Un prestataire mobile doit déclarer son rayon de déplacement' then
+      raise exception 'ECHEC : rayon requis attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : mobile sans rayon accepté';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_declarer_lieu('mobile', 'Rayon farfelu',
+      null, null, null, null, 9999, null);
+  exception when others then
+    if sqlerrm not like 'Rayon de déplacement invalide (1 à % km)' then
+      raise exception 'ECHEC : rayon hors borne attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : rayon hors borne accepté';
+end $$;
+
+-- ── L.5 : déclarations valides, re-déclaration, isolation RLS ───────────────
+do $$
+declare v_fixe uuid; v_mobile uuid;
+begin
+  v_fixe := public.pro_declarer_lieu('fixe', 'Atelier Fidjrossè',
+    'Cotonou, Fidjrossè, route de Pahou', 'Face station Total', 6.37, 2.39,
+    null, '{"lun_sam": "08:00-19:00"}');
+  if v_fixe is null then
+    raise exception 'ECHEC : lieu fixe non créé';
+  end if;
+  v_mobile := public.pro_declarer_lieu('mobile', 'Déplacement à domicile',
+    null, null, null, null, 15, null);
+  if v_mobile is null then
+    raise exception 'ECHEC : lieu mobile non créé';
+  end if;
+end $$;
+
+-- Un autre pro ne lit PAS les lieux de P (RLS lecture propriétaire).
+set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"}';
+set local "request.jwt.claim.sub" = '33333333-3333-3333-3333-333333333333';
+do $$ begin
+  if exists (select 1 from public.pro_lieu
+             where provider_id = '22222222-2222-2222-2222-222222222222'::uuid) then
+    raise exception 'ECHEC : un autre pro lit les lieux de P (RLS)';
+  end if;
+end $$;
+
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+-- L'admin valide le lieu fixe (rôle admin, jwt A).
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+
+set local role postgres;
+insert into public.outil_type (code, libelle, metier_code, famille, actif)
+values ('cle_dynamometrique_tg', 'Clé dynamométrique (test TG)', 'soudeur_tg',
+        'outillage', true)
+on conflict (code) do nothing;
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+select public.admin_valider_lieu(
+  '22222222-2222-2222-2222-222222222222'::uuid,
+  (select id from public.pro_lieu
+    where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+      and type = 'fixe'),
+  'verifie', null);
+
+-- Refus SANS motif : refusé (cohérence R5).
+do $$ begin
+  begin
+    perform public.admin_valider_lieu(
+      '22222222-2222-2222-2222-222222222222'::uuid,
+      (select id from public.pro_lieu
+        where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+          and type = 'mobile'),
+      'refuse', null);
+  exception when others then
+    if sqlerrm <> 'Un motif est requis pour refuser un lieu' then
+      raise exception 'ECHEC : motif requis attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : refus de lieu sans motif accepté';
+end $$;
+
+set local role postgres;
+do $$
+declare v_statut text; v_fixe_verifie boolean;
+begin
+  select statut into v_statut from public.pro_lieu
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and type = 'fixe';
+  if v_statut <> 'verifie' then
+    raise exception 'ECHEC : lieu fixe attendu verifie, obtenu %', v_statut;
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'admin_valider_lieu'
+                   and admin_id = '11111111-1111-1111-1111-111111111111'::uuid) then
+    raise exception 'ECHEC : validation de lieu non auditée';
+  end if;
+end $$;
+
+-- Le pro re-déclare son lieu fixe → la vérification est annulée.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+select public.pro_declarer_lieu('fixe', 'Atelier Fidjrossè (nouveau)',
+  'Cotonou, Fidjrossè, route de Pahou', 'Face station Total', 6.37, 2.39,
+  null, '{"lun_sam": "08:00-19:00"}');
+
+set local role postgres;
+do $$ begin
+  if (select statut from public.pro_lieu
+      where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+        and type = 'fixe') <> 'declare' then
+    raise exception 'ECHEC : la re-déclaration doit annuler la vérification';
+  end if;
+end $$;
+
+-- ── L.6 : outillage ─────────────────────────────────────────────────────────
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$ begin
+  begin
+    perform public.pro_declarer_outillage('outil_fantome', 1, null);
+  exception when others then
+    if sqlerrm <> 'Outil inconnu ou désactivé (proposez-le via le référentiel)' then
+      raise exception 'ECHEC : outil inconnu attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : outil inconnu accepté dans l''outillage';
+end $$;
+
+do $$ begin
+  begin
+    perform public.pro_declarer_outillage('cle_dynamometrique_tg', 0, null);
+  exception when others then
+    if sqlerrm <> 'Quantité invalide (1 à 999)' then
+      raise exception 'ECHEC : quantité invalide attendue, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : quantité 0 acceptée';
+end $$;
+
+select public.pro_declarer_outillage('cle_dynamometrique_tg', 2,
+  'Clé 1/2 pouce');
+
+set local role postgres;
+-- Claims admin pour l'audit (auth.uid() = A dans la ligne d'audit).
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+select public.admin_valider_outillage(
+  '22222222-2222-2222-2222-222222222222'::uuid, 'cle_dynamometrique_tg',
+  'verifie');
+
+do $$ begin
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'admin_valider_outillage'
+                   and admin_id = '11111111-1111-1111-1111-111111111111'::uuid
+                   and cible = 'cle_dynamometrique_tg') then
+    raise exception 'ECHEC : validation d''outillage non auditée';
+  end if;
+end $$;
+
+-- Re-déclaration → l'état vérifié est annulé.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+select public.pro_declarer_outillage('cle_dynamometrique_tg', 3, null);
+
+set local role postgres;
+do $$
+declare v_etat text; v_quantite int;
+begin
+  select etat, quantite into v_etat, v_quantite from public.pro_outillage
+   where provider_id = '22222222-2222-2222-2222-222222222222'::uuid
+     and outil_code = 'cle_dynamometrique_tg';
+  if v_etat <> 'declare' or v_quantite <> 3 then
+    raise exception 'ECHEC : re-déclaration attendue (declare, 3), obtenu % | %',
+      v_etat, v_quantite;
+  end if;
+end $$;
+
+-- ── L.7 : non-admin refusé sur les RPC admin ────────────────────────────────
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "22222222-2222-2222-2222-222222222222"}';
+set local "request.jwt.claim.sub" = '22222222-2222-2222-2222-222222222222';
+
+do $$ begin
+  begin
+    perform public.admin_valider_outillage(
+      '22222222-2222-2222-2222-222222222222'::uuid, 'cle_dynamometrique_tg',
+      'verifie');
+  exception when others then
+    if sqlerrm <> 'Réservé aux administrateurs' then
+      raise exception 'ECHEC : refus admin attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : un non-admin a validé un outillage';
+end $$;
+
+-- ── L.8 : sos_pannes.outillage_requis — AFFICHAGE uniquement ────────────────
+set local role postgres;
+do $$
+declare v_col text;
+begin
+  select 'ok' into v_col
+  from information_schema.columns
+  where table_schema = 'public' and table_name = 'sos_pannes'
+    and column_name = 'outillage_requis'
+    and data_type = 'ARRAY'
+    and coalesce(column_default, '') = '''{}''::text[]';
+  if v_col is null then
+    raise exception 'ECHEC : sos_pannes.outillage_requis (text[] défaut {}) absent';
+  end if;
+end $$;
+
+-- ── L.9 : proposition type 'outil' ──────────────────────────────────────────
+set local role postgres;
+
+-- Fixture : une proposition d'outil en attente + un doublon (même slug).
+insert into public.proposition_referentiel (id, type, libelle, description,
+                                            propose_par)
+values (:'PROP', 'outil', 'Manomètre de gonflage',
+        'Contrôle de la pression des pneus', :'P'::uuid),
+       (:'PROP2', 'outil', 'Manometre de gonflage',
+        'Doublon volontaire (même slug)', :'P'::uuid);
+
+-- Acceptation par l'admin → outil_type créé, tracé + audit.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+
+do $$
+declare v_cree text;
+begin
+  v_cree := public.admin_accepter_proposition(
+    '55555555-5555-5555-5555-555555555555'::uuid);
+  if v_cree <> 'outil:manometre_de_gonflage' then
+    raise exception
+      'ECHEC : création attendue outil:manometre_de_gonflage, obtenu %', v_cree;
+  end if;
+end $$;
+
+set local role postgres;
+do $$
+declare v_source text; v_statut text;
+begin
+  select source into v_source from public.outil_type
+   where code = 'manometre_de_gonflage';
+  if v_source is distinct from
+       'proposition:55555555-5555-5555-5555-555555555555' then
+    raise exception 'ECHEC : outil créé sans traçabilité source (%)', v_source;
+  end if;
+  select statut into v_statut from public.proposition_referentiel
+   where id = '55555555-5555-5555-5555-555555555555'::uuid;
+  if v_statut <> 'acceptee' then
+    raise exception 'ECHEC : proposition outil attendue acceptee, obtenu %',
+      v_statut;
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'admin_accepter_proposition'
+                   and admin_id = '11111111-1111-1111-1111-111111111111'::uuid
+                   and cible = '55555555-5555-5555-5555-555555555555') then
+    raise exception 'ECHEC : acceptation d''outil non auditée';
+  end if;
+end $$;
+
+-- Doublon de code refusé (même slug) : la proposition reste en_attente.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+
+do $$ begin
+  begin
+    perform public.admin_accepter_proposition(
+      '66666666-6666-6666-6666-666666666666'::uuid);
+  exception when others then
+    if sqlerrm not like 'Un outil avec ce code existe déjà%' then
+      raise exception 'ECHEC : doublon d''outil attendu, obtenu %', sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'ECHEC : un doublon d''outil a été créé';
+end $$;
+
+-- Fusion → 'fusionnee' + fusion_dans, aucun doublon créé, audit.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
+
+do $$
+declare v_cible text;
+begin
+  -- La casse de la cible est normalisée côté serveur.
+  v_cible := public.admin_fusionner_proposition(
+    '66666666-6666-6666-6666-666666666666'::uuid, 'Manomètre_de_Gonflage');
+  if v_cible <> 'outil:manometre_de_gonflage' then
+    raise exception
+      'ECHEC : fusion attendue outil:manometre_de_gonflage, obtenu %', v_cible;
+  end if;
+end $$;
+
+set local role postgres;
+do $$
+declare v_statut text; v_fusion text;
+begin
+  select statut, fusion_dans into v_statut, v_fusion
+    from public.proposition_referentiel
+   where id = '66666666-6666-6666-6666-666666666666'::uuid;
+  if v_statut <> 'fusionnee'
+     or v_fusion <> 'outil:manometre_de_gonflage' then
+    raise exception
+      'ECHEC : fusion attendue (fusionnee | outil:manometre_de_gonflage), obtenu % | %',
+      v_statut, v_fusion;
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'admin_fusionner_proposition'
+                   and admin_id = '11111111-1111-1111-1111-111111111111'::uuid
+                   and cible = '66666666-6666-6666-6666-666666666666') then
+    raise exception 'ECHEC : fusion d''outil non auditée';
+  end if;
+end $$;
+
+rollback;
+
+\echo 'OK — lieux/outillage : flag 0 par défaut, fixe (adresse/repère + coordonnées), mobile (rayon borné app_config), coordonnées hors Bénin refusées, RLS propriétaire, re-déclaration annule la vérification, outillage contrôlé, admin validé + audité, outillage_requis en affichage, proposition outil acceptée/fusionnée'
