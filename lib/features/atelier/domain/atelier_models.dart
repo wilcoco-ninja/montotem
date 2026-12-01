@@ -132,6 +132,73 @@ class StationCarburant {
   );
 }
 
+/// Vue CLIENT de l'étagère d'un pro (profil public). Seules les pièces
+/// notées par le pro (ligne de stock) apparaissent : l'étagère vide ne
+/// montre rien, la pièce manquante est affichée comme telle pour ne pas
+/// faire patienter le client inutilement.
+class AtelierEtagerePublique {
+  const AtelierEtagerePublique({
+    required this.active,
+    required this.pieces,
+    required this.carburants,
+  });
+
+  /// Kill switch `app_config.atelier_etagere_active` — masque la section
+  /// côté client ; le serveur reste la seule autorité.
+  final bool active;
+  final List<AtelierPieceStock> pieces;
+  final List<StationCarburant> carburants;
+
+  static const AtelierEtagerePublique vide = AtelierEtagerePublique(
+    active: false,
+    pieces: [],
+    carburants: [],
+  );
+
+  /// Fusionne le référentiel visible (pièces standard + personnalisées du
+  /// pro) avec le stock noté par ce pro — uniquement les pièces notées.
+  factory AtelierEtagerePublique.fusionner({
+    required List<AtelierPiece> pieces,
+    required List<Map<String, dynamic>> stockParPiece,
+    required List<StationCarburant> carburants,
+    required bool active,
+  }) {
+    final stock = <String, Map<String, dynamic>>{
+      for (final r in stockParPiece) r['piece_id'] as String: r,
+    };
+    final fusionnees = pieces
+        .where((p) => stock.containsKey(p.id))
+        .map((p) => AtelierPieceStock.fusionner(p, stock[p.id]))
+        .toList(growable: false);
+    return AtelierEtagerePublique(
+      active: active,
+      pieces: fusionnees,
+      carburants: carburants,
+    );
+  }
+
+  /// Types de véhicules présents sur l'étagère, dans l'ordre du
+  /// référentiel (`kLabelsTypesVehicule`), codes inconnus à la fin.
+  List<String> get typesVehiculePresents {
+    final codes = <String>{for (final p in pieces) ...p.piece.typesVehicule};
+    final ordre = kLabelsTypesVehicule.keys.toList(growable: false);
+    final connus = ordre.where(codes.contains).toList(growable: false);
+    final inconnus = codes.where((c) => !ordre.contains(c)).toList()..sort();
+    return <String>[...connus, ...inconnus];
+  }
+
+  /// Pièces compatibles avec [code] (null ou « tous » = tout afficher).
+  List<AtelierPieceStock> piecesPourType(String? code) {
+    if (code == null || code == 'tous') return pieces;
+    return pieces
+        .where((p) => p.piece.typesVehicule.contains(code))
+        .toList(growable: false);
+  }
+
+  /// Rien à afficher (section masquée côté client).
+  bool get estVide => pieces.isEmpty && carburants.isEmpty;
+}
+
 /// Libellés français des types de véhicule (UI uniquement — les codes
 /// servent au serveur et ne doivent jamais être renommés).
 const Map<String, String> kLabelsTypesVehicule = <String, String>{
