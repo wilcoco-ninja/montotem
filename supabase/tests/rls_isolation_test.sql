@@ -871,7 +871,157 @@ end $$;
 
 \echo 'OK — consommation liée à la mission : stock déduit côté serveur, isolation, bornes, audit'
 
+
+-- =============================================================================
+-- 10. RÉFÉRENTIEL (migrations 20261108000001 à 20261108000004) — r4/r5/r6 :
+--     seeds présents et verbatim, idempotence, RLS (anon refusé, authenticated
+--     en lecture, écriture admin only), audit de chaque écriture admin.
+-- =============================================================================
+
+\set ADMIN '55555555-5555-5555-5555-555555555555'
+
+-- 10a. Fixture admin (transaction annulée à la fin).
+set local role postgres;
+insert into auth.users (id, email, encrypted_password) values
+  (:'ADMIN', 'admin-r1@test.local', 'x');
+insert into public.profiles (id, role, phone) values
+  (:'ADMIN', 'admin', '+22990000005');
+
+-- 10b. POSITIF : seeds présents — extraits verbatim de l'existant (r15).
+do $$ begin
+  if (select count(*) from public.vehicule_type) <> 6 then
+    raise exception 'ECHEC : vehicule_type attendu 6 codes, trouvé %',
+      (select count(*) from public.vehicule_type);
+  end if;
+  if (select count(*) from public.vehicule_type where code = 'electrique') <> 1 then
+    raise exception 'ECHEC : vehicule_type electrique manquant';
+  end if;
+  if (select count(*) from public.sos_vehicules
+      where vehicule_type_code is null) <> 0 then
+    raise exception 'ECHEC : alias sos_vehicules.vehicule_type_code incomplet';
+  end if;
+  if (select count(*) from public.piece_famille) <> 6 then
+    raise exception 'ECHEC : piece_famille attendu 6 rayons (atelier_categories)';
+  end if;
+  if (select count(*) from public.piece where source = 'atelier_pieces') < 15 then
+    raise exception 'ECHEC : les 15 pièces standard de l''atelier manquent au référentiel';
+  end if;
+  if (select count(*) from public.piece where source = 'sos_pannes'
+      and a_verifier) <> (select count(distinct piece_code) from public.sos_pannes
+                          where piece_code is not null) then
+    raise exception 'ECHEC : pièces SOS non reprises verbatim dans le référentiel';
+  end if;
+  if (select count(*) from public.panne_piece)
+       <> (select count(*) from public.sos_pannes where piece_code is not null) then
+    raise exception 'ECHEC : lien panne_piece incomplet';
+  end if;
+  if (select count(*) from public.metier) <> 10 then
+    raise exception 'ECHEC : metier attendu 10 kinds (F-24)';
+  end if;
+  if (select libelle from public.metier where code = 'zemidjan')
+       is distinct from 'Zémidjan' then
+    raise exception 'ECHEC : libellé serveur intouchable Zémidjan altéré';
+  end if;
+  if not exists (select 1 from public.competence_metier
+                 where metier_code = 'garage'
+                   and competence_code = 'HYDRAULIQUE_PL') then
+    raise exception 'ECHEC : competence_metier ne reprend pas la dérivation F-23';
+  end if;
+end $$;
+
+-- 10c. Idempotence (r1/r5) : rejouer les seeds NE CHANGE RIEN.
+do $$ begin
+  insert into public.vehicule_type (code, libelle, source, actif)
+  values ('moto', 'Moto', 'providers.vehicle_types', true)
+  on conflict (code) do nothing;
+  insert into public.piece (code, libelle, source, a_verifier, actif)
+  select distinct sp.piece_code, sp.piece_libelle, 'sos_pannes', true, true
+  from public.sos_pannes sp where sp.piece_code is not null
+  on conflict (code) do nothing;
+  insert into public.piece_famille (code, libelle, ordre, source, actif)
+  select ac.code, ac.nom, ac.ordre, 'atelier_categories', true
+  from public.atelier_categories ac on conflict (code) do nothing;
+  insert into public.metier (code, libelle, source, actif)
+  values ('mecanicien', 'Mécanicien', 'sync_provider_sos_profile (F-22)', true)
+  on conflict (code) do nothing;
+end $$;
+do $$ begin
+  if (select count(*) from public.vehicule_type) <> 6
+     or (select count(*) from public.metier) <> 10
+     or (select count(*) from public.piece where source = 'sos_pannes')
+          <> (select count(distinct piece_code) from public.sos_pannes
+              where piece_code is not null) then
+    raise exception 'ECHEC : rejouer les seeds a modifié le référentiel';
+  end if;
+end $$;
+
+-- 10d. NÉGATIF : anon ne lit RIEN des nouvelles tables (r4 : tables internes).
+set local role anon;
+do $$ begin
+  begin
+    perform 1 from public.vehicule_type limit 1;
+  exception
+    when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : anon a lu vehicule_type';
+end $$;
+do $$ begin
+  begin
+    perform 1 from public.justificatif_type limit 1;
+  exception
+    when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : anon a lu justificatif_type';
+end $$;
+
+-- 10e. POSITIF : authenticated (client A) lit le référentiel.
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
+do $$ begin
+  if (select count(*) from public.vehicule_type) <> 6
+     or (select count(*) from public.metier) <> 10 then
+    raise exception 'ECHEC : authenticated ne lit pas le référentiel';
+  end if;
+end $$;
+
+-- 10f. NÉGATIF : authenticated NON admin ne peut pas écrire (r4).
+do $$ begin
+  begin
+    insert into public.vehicule_marque (code, libelle) values ('test_r1', 'Test R1');
+  exception
+    when insufficient_privilege then return;
+  end;
+  raise exception 'ECHEC : un non-admin a écrit dans vehicule_marque';
+end $$;
+
+-- 10g. POSITIF : l'admin écrit directement (convention sos/09) ET l'écriture
+--      est auditée (r6 — déclencheur additif).
+set local "request.jwt.claims" = '{"sub": "55555555-5555-5555-5555-555555555555"}';
+insert into public.vehicule_marque (code, libelle, source, actif)
+values ('marque_test_r1', 'Marque de test (transaction annulée)', 'test', true);
+insert into public.justificatif_type (code, libelle, pays, source, actif)
+values ('justif_test_r1', 'Type de test (transaction annulée)', 'BJ', 'test', true);
+set local role postgres;
+do $$ begin
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'referentiel_vehicule_marque_insert'
+                   and admin_id = '55555555-5555-5555-5555-555555555555') then
+    raise exception 'ECHEC : écriture admin vehicule_marque non auditée';
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action = 'referentiel_justificatif_type_insert') then
+    raise exception 'ECHEC : écriture admin justificatif_type non auditée';
+  end if;
+  if not exists (select 1 from public.admin_audit_log
+                 where action like 'referentiel_sos_vehicules_%') then
+    raise exception 'ECHEC : les référentiels SOS existants ne sont pas audités';
+  end if;
+end $$;
+
+\echo 'OK — référentiel R1 : seeds verbatim, idempotents, RLS admin-only, audit complet'
+
 rollback;
 
 
 \echo 'RLS : TOUS LES TESTS PASSENT (isolation A/B, écritures serveur only, anon)'
+
