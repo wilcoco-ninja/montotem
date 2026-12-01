@@ -11,4 +11,11 @@ abstract final class ProviderRoutes {
   /// Étagère atelier : stock de pièces visible du client
   /// (feature `atelier`, migration 20261107000001).
   static const String atelier = '/provider/atelier';
+
+  /// Mon dossier pro : métiers, compétences et justificatifs
+  /// (phase R3, migrations 20261108000005/06 — flag `pro.documents.enabled`).
+  static const String metiers = '/provider/metiers';
+
+  /// Ajout d'un justificatif (photo, galerie ou document).
+  static const String justificatif = '/provider/justificatif';
 }

@@ -27,6 +27,7 @@ import 'core/theme/space_scope.dart';
 import 'core/widgets/survival_shell.dart';
 import 'features/emergency/data/emergency_numbers_repository.dart';
 import 'features/emergency/data/emergency_places_repository.dart';
+import 'features/provider/data/pro_documents_service.dart';
 import 'features/requests/data/mission_service.dart';
 import 'features/weather/application/weather_provider.dart';
 import 'features/rides/data/ride_service.dart';
@@ -179,7 +180,13 @@ Future<void> runMonTotemApp() async {
             ..enregistrerHandler('ride_avis', rides.rejouerAvis)
             ..enregistrerHandler('mission_action', missions.rejouerAgir)
             ..enregistrerHandler('mission_cancel', missions.rejouerAnnulation)
-            ..enregistrerHandler('mission_avis', missions.rejouerAvis);
+            ..enregistrerHandler('mission_avis', missions.rejouerAvis)
+            // Justificatifs du profil pro (phase R3) : idempotents côté
+            // serveur par client_request_id.
+            ..enregistrerHandler(
+              ProDocumentsService.kindOutbox,
+              ProDocumentsService.rejouerDocument,
+            );
           OutboxService.instance.demarrer();
         } catch (e, stackTrace) {
           developer.log(
