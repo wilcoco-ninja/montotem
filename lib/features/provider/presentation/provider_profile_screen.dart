@@ -228,6 +228,17 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             'jamais visible des clients',
         onTap: () => _aller('/provider/stock'),
       ),
+      const SizedBox(height: 10),
+      // R7 (A+B) — dossier d'inscription, flag-gated côté serveur
+      // (`pro.onboarding_v2.enabled`) : l'écran affiche un bandeau
+      // d'information si le flag vaut 0.
+      _Rangee(
+        icone: Icons.fact_check_outlined,
+        titre: 'Mon dossier d\'inscription',
+        sousTitre: 'Confirmation du contact, soumission et vérification '
+            '— chaque étape est vérifiée par notre équipe',
+        onTap: () => _aller('/provider/dossier'),
+      ),
       const SectionTitle('Réglages'),
       _Rangee(
         icone: Icons.text_increase_rounded,

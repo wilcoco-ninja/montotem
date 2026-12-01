@@ -29,6 +29,7 @@ import 'features/emergency/data/emergency_numbers_repository.dart';
 import 'features/emergency/data/emergency_places_repository.dart';
 import 'features/provider/data/pro_documents_service.dart';
 import 'features/provider/data/pro_stock_service.dart';
+import 'features/provider/data/pro_compte_service.dart';
 import 'features/requests/data/mission_service.dart';
 import 'features/weather/application/weather_provider.dart';
 import 'features/rides/data/ride_service.dart';
@@ -199,6 +200,13 @@ Future<void> runMonTotemApp() async {
             ..enregistrerHandler(
               ProStockService.kindOutboxUtilisation,
               ProStockService.rejouerUtilisation,
+            )
+            // Dossier d'inscription (phase R7 A+B) : soumission idempotente
+            // côté serveur par client_request_id. Un refus définitif (dossier
+            // refusé, compte suspendu…) retire la tâche.
+            ..enregistrerHandler(
+              ProCompteService.kindOutboxDossier,
+              ProCompteService.rejouerDossier,
             );
           OutboxService.instance.demarrer();
         } catch (e, stackTrace) {

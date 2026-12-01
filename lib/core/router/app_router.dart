@@ -76,6 +76,7 @@ import 'package:montotem/features/provider/presentation/provider_identity_screen
 import 'package:montotem/features/provider/presentation/provider_justificatif_ajout_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_lieu_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_stock_screen.dart';
+import 'package:montotem/features/provider/presentation/provider_dossier_etat_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_metiers_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_mission_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_registration_screen.dart';
@@ -400,6 +401,13 @@ class AppRouter {
       GoRoute(
         path: '/provider/stock',
         builder: (_, _) => const ProviderStockScreen(),
+      ),
+      // R7 (A+B) — « Mon dossier d'inscription » : états du compte,
+      // confirmation du contact (OTP natif), soumission (flag
+      // `pro.onboarding_v2.enabled`, machine à états SERVEUR).
+      GoRoute(
+        path: '/provider/dossier',
+        builder: (_, _) => const ProviderDossierEtatScreen(),
       ),
       GoRoute(
         path: '/provider/wallet',
