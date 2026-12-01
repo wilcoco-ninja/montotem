@@ -647,7 +647,7 @@ class ProDocumentsService {
       );
       final data = res.data;
       if (data is Map) {
-        return '${(data as Map)['statut'] ?? ''}';
+        return "${data['statut'] ?? ''}";
       }
       return null;
     } catch (e) {

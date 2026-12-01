@@ -523,7 +523,6 @@ class ProStockService {
     final action = payload['action'] as String?;
     final pieceCode = payload['piece_code'] as String?;
     final etat = payload['etat'] as String?;
-    final reference = payload['req'] as String?;
     if (action != 'definir' || pieceCode == null || etat == null) {
       return false; // payload inexploitable : on la retire.
     }

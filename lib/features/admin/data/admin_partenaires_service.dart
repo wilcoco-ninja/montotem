@@ -535,9 +535,7 @@ class AdminPartenairesService {
             .whereType<Map<String, dynamic>>()
             .map((e) {
               final comp = e['sos_competences'];
-              final libelle = comp is Map
-                  ? '${(comp as Map)['libelle'] ?? ''}'
-                  : '';
+              final libelle = comp is Map ? "${comp['libelle'] ?? ''}" : '';
               return CompetenceProAdmin(
                 competenceCode: '${e['competence_code'] ?? ''}',
                 libelle: libelle.isNotEmpty
@@ -788,6 +786,6 @@ class AdminPartenairesService {
     if (data is! Map) {
       throw const AdminPartenairesException('Stock introuvable.');
     }
-    return StockProAdmin.fromJson(Map<String, dynamic>.from(data as Map));
+    return StockProAdmin.fromJson(Map<String, dynamic>.from(data));
   });
 }
