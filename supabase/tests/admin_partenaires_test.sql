@@ -165,12 +165,14 @@ set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"
 set local "request.jwt.claim.sub" = '11111111-1111-1111-1111-111111111111';
 
 do $$
-declare n int; v_nom text; v_metiers jsonb;
+declare n int; v_nom text; v_metiers text;
 begin
-  select count(*), min(nom), min(metiers) into n, v_nom, v_metiers
+  -- min() n'existe pas pour jsonb : comparaison via la forme texte canonique
+  -- (la file attendue ne compte qu'une ligne, donc l'agrégat est sans ambiguïté).
+  select count(*), min(nom), min(metiers::text) into n, v_nom, v_metiers
     from public.admin_file_documents();
   if n <> 1 or v_nom is distinct from 'Atelier Soudeur Test'
-     or v_metiers <> '["soudeur_tg"]'::jsonb then
+     or v_metiers is distinct from '["soudeur_tg"]' then
     raise exception
       'ECHEC : file attendue 1 ligne (Atelier Soudeur Test), obtenu % | % | %',
       n, v_nom, v_metiers;
