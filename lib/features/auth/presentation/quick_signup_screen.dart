@@ -11,6 +11,7 @@ import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
 import 'package:montotem/features/auth/data/auth_service.dart' show AuthService;
 import 'package:montotem/features/auth/data/quick_auth_service.dart';
+import 'package:montotem/features/auth/presentation/consentement_row.dart';
 import 'package:montotem/features/auth/presentation/registration_flow.dart';
 
 /// Écran 1/3 — inscription ou connexion en une saisie : le numéro.
@@ -31,6 +32,7 @@ class _QuickSignupScreenState extends State<QuickSignupScreen> {
 
   StreamSubscription<AuthState>? _sub;
   bool _loading = false;
+  bool _consentement = false;
   String? _error;
 
   String? get _role => RegistrationRole.parse(widget.role);
@@ -79,6 +81,14 @@ class _QuickSignupScreenState extends State<QuickSignupScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _error = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_consentement) {
+      setState(() {
+        _error =
+            'Veuillez accepter la politique de confidentialité pour '
+            'continuer.';
+      });
+      return;
+    }
 
     final phone = AuthService.normalizePhone(_phone.text);
     setState(() => _loading = true);
@@ -159,6 +169,13 @@ class _QuickSignupScreenState extends State<QuickSignupScreen> {
               const SizedBox(height: 14),
               AuthErrorBanner(message: _error!),
             ],
+            const SizedBox(height: 16),
+            ConsentementRow(
+              value: _consentement,
+              onChanged: _loading
+                  ? null
+                  : (v) => setState(() => _consentement = v ?? false),
+            ),
             const SizedBox(height: 18),
             AppButton(
               label: 'Recevoir mon code',

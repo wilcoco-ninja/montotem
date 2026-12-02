@@ -68,6 +68,7 @@ class RouteGuard {
     '/welcome',
     '/join',
     '/login',
+    '/confidentialite',
     '/pro',
     '/pro/login',
     '/pro/register',
