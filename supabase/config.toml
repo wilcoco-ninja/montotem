@@ -223,7 +223,8 @@ web3 = 30
 
 [auth.email]
 # Allow/disallow new user signups via email to your project.
-enable_signup = true
+# (enable_signup est déprécié depuis CLI v2 : renommé enabled en v3.)
+enabled = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
@@ -269,7 +270,8 @@ content_path = "./supabase/templates/confirmation_email.html"
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
 # L'app crée le compte via signInWithOtp(shouldCreateUser: true).
-enable_signup = true
+# (enable_signup est déprécié depuis CLI v2 : renommé enabled en v3.)
+enabled = true
 # If enabled, users need to confirm their phone number before signing in.
 # Production : confirmation obligatoire par code SMS (OtpType.sms).
 enable_confirmations = true
