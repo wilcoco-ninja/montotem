@@ -43,4 +43,5 @@ create_*.ps1
 env/*.json
 !env/*.example.json
 *.jks
+*.keystore
 key.properties
