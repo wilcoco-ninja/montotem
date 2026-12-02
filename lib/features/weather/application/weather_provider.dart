@@ -67,7 +67,12 @@ class WeatherProvider extends ChangeNotifier {
               pos.longitude,
             ) >
             _deplacementKm;
-    if (deplace) charger();
+    // Différé hors phase de build : surveiller() est appelé depuis
+    // initState (WeatherAlertBanner) pendant le layout de la sliver list ;
+    // charger() notifie ses auditeurs de façon synchrone avant son premier
+    // await, ce qui déclencherait « setState() or markNeedsBuild() called
+    // during build » et une tempête d'exceptions à chaque frame.
+    if (deplace) scheduleMicrotask(charger);
   }
 
   /// Recharge immédiatement (bouton réessayer, tick du timer).
