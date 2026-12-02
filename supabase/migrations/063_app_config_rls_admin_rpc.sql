@@ -20,6 +20,27 @@ begin;
 set local search_path = public, extensions;
 
 -- ---------------------------------------------------------------------------
+-- 0. Supprimer les versions antérieures de ces RPC (créées hors migrations,
+--    via SQL Editor) : create or replace refuse de changer un type de retour
+--    existant (SQLSTATE 42P13). On supprime TOUTES les surcharges existantes,
+--    quelle que soit leur signature, puis on recrée la version du dépôt.
+-- ---------------------------------------------------------------------------
+do $$
+declare
+  r record;
+begin
+  for r in
+    select oid::regprocedure as fn
+      from pg_proc
+     where proname in ('admin_set_config', 'definir_disponibilite')
+       and pronamespace = 'public'::regnamespace
+  loop
+    execute format('drop function if exists %s', r.fn);
+  end loop;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
 -- 1. RLS sur app_config
 -- ---------------------------------------------------------------------------
 alter table public.app_config enable row level security;
