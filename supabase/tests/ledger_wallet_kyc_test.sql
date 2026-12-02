@@ -1,0 +1,277 @@
+-- =============================================================================
+-- TEST — Isolation financière et documents KYC (LOT 2, sécurité données)
+--
+-- Ce que ce script prouve :
+--   1. GRAND LIVRE (ledger_entries) : aucun utilisateur connecté ne peut
+--      insérer, modifier ni supprimer une écriture (grants révoqués par 062,
+--      append-only par triggers 054) ; il ne voit que SES écritures ;
+--   2. WALLETS : aucune écriture directe possible (aucune policy d'écriture,
+--      050) et isolation stricte en lecture ;
+--   3. DOCUMENTS KYC (pro_document) : lecture réservée au propriétaire et à
+--      l'admin, écriture directe impossible (RPC only) ;
+--   4. SUPPRESSION DE COMPTE (065) : la RPC anonymise le profil, purge les
+--      jetons, est refusée à anon et aux comptes admin, et reste idempotente.
+--
+-- PRÉREQUIS : migrations appliquées (dont 050, 053, 054, 062, 065). Lancer en
+-- LOCAL :
+--   supabase start
+--   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+--     -v ON_ERROR_STOP=1 -f supabase/tests/ledger_wallet_kyc_test.sql
+--
+-- Toute la scène tourne dans une transaction annulée à la fin. Le script
+-- s'arrête à la première assertion en échec (ON_ERROR_STOP) avec un message
+-- « ECHEC : … » explicite.
+-- =============================================================================
+
+begin;
+
+-- ── Fixtures (sous le rôle propriétaire : contourne RLS et grants) ──────────
+set local role postgres;
+set local search_path = public, extensions;
+
+insert into auth.users (id, email, encrypted_password) values
+  ('41111111-1111-1111-1111-111111111111', 'client-lwa@test.local', 'x'),
+  ('42222222-2222-2222-2222-222222222222', 'presta-lwa@test.local', 'x'),
+  ('43333333-3333-3333-3333-333333333333', 'admin-lwa@test.local', 'x');
+
+insert into public.profiles (id, role, phone) values
+  ('41111111-1111-1111-1111-111111111111', 'client',  '+22991000041'),
+  ('42222222-2222-2222-2222-222222222222', 'provider', '+22991000042'),
+  ('43333333-3333-3333-3333-333333333333', 'admin',    '+22991000043');
+
+insert into public.providers (id, business_name, metier, provider_kind,
+                              latitude, longitude)
+values ('42222222-2222-2222-2222-222222222222', 'Garage Test', 'mecanicien',
+        'mecanicien', 6.37, 2.42);
+
+insert into public.wallets (provider_id, balance_fcfa)
+values ('42222222-2222-2222-2222-222222222222', 10000);
+
+insert into public.devises (code, libelle, minor_units)
+values ('XOF', 'Franc CFA', 0)
+on conflict (code) do nothing;
+
+insert into public.ledger_entries
+  (provider_id, devise_code, kind, amount_minor, client_request_id, reference_id)
+values
+  ('42222222-2222-2222-2222-222222222222', 'XOF', 'topup', 1000000,
+   'lwa-fix-1', 'lwa-ref-1');
+
+insert into public.justificatif_type (code, libelle, actif)
+values ('lwa_cni_test', 'Piece identite (test isolation)', true)
+on conflict (code) do nothing;
+
+insert into public.pro_document
+  (provider_id, type_code, fichier_path, mime, taille)
+values
+  ('42222222-2222-2222-2222-222222222222', 'lwa_cni_test',
+   'providers/42222222-2222-2222-2222-222222222222/cni.jpg',
+   'image/jpeg', 2048);
+
+insert into public.device_tokens (token, user_id, platform)
+values ('jeton-push-test-lwa', '41111111-1111-1111-1111-111111111111', 'android')
+on conflict (token) do nothing;
+
+-- ── 1. Grand livre : écriture directe impossible ────────────────────────────
+set local role authenticated;
+set local request.jwt.claims =
+  '{"sub":"41111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+do $$
+begin
+  begin
+    insert into public.ledger_entries
+      (provider_id, devise_code, kind, amount_minor, client_request_id)
+    values ('41111111-1111-1111-1111-111111111111', 'XOF', 'topup', 999,
+            'lwa-fraude');
+    raise exception 'ECHEC : authenticated peut inserer dans ledger_entries';
+  exception
+    when insufficient_privilege then null; -- attendu (062)
+  end;
+end $$;
+
+do $$
+begin
+  begin
+    update public.ledger_entries set amount_minor = 0
+     where client_request_id = 'lwa-fix-1';
+    raise exception 'ECHEC : authenticated peut modifier le grand livre';
+  exception
+    when insufficient_privilege then null; -- attendu (062)
+  end;
+end $$;
+
+do $$
+begin
+  begin
+    delete from public.ledger_entries where client_request_id = 'lwa-fix-1';
+    raise exception 'ECHEC : authenticated peut supprimer du grand livre';
+  exception
+    when insufficient_privilege then null; -- attendu (062)
+  end;
+end $$;
+
+-- Le client A ne voit AUCUNE écriture du prestataire P.
+do $$
+declare
+  n integer;
+begin
+  select count(*) into n from public.ledger_entries;
+  if n <> 0 then
+    raise exception 'ECHEC : % ligne(s) du grand livre visibles par un tiers', n;
+  end if;
+end $$;
+
+-- Le prestataire P voit SES écritures.
+set local request.jwt.claims =
+  '{"sub":"42222222-2222-2222-2222-222222222222","role":"authenticated"}';
+do $$
+declare
+  n integer;
+begin
+  select count(*) into n
+    from public.ledger_entries where client_request_id = 'lwa-fix-1';
+  if n <> 1 then
+    raise exception 'ECHEC : le propriétaire ne voit pas son écriture (%)', n;
+  end if;
+end $$;
+
+-- ── 2. Wallets : aucune écriture directe, isolation en lecture ──────────────
+set local request.jwt.claims =
+  '{"sub":"41111111-1111-1111-1111-111111111111","role":"authenticated"}';
+
+do $$
+begin
+  update public.wallets set balance_fcfa = 999999
+   where provider_id = '42222222-2222-2222-2222-222222222222';
+  if found then
+    raise exception 'ECHEC : authenticated a modifié le wallet d''un tiers';
+  end if;
+end $$;
+
+do $$
+begin
+  begin
+    insert into public.wallets (provider_id, balance_fcfa)
+    values ('41111111-1111-1111-1111-111111111111', 500);
+    raise exception 'ECHEC : authenticated peut créer un wallet';
+  exception
+    when insufficient_privilege then null; -- attendu (aucune policy d'écriture)
+  end;
+end $$;
+
+do $$
+declare
+  n integer;
+begin
+  select count(*) into n from public.wallets;
+  if n <> 0 then
+    raise exception 'ECHEC : % wallet(s) visibles par un tiers', n;
+  end if;
+end $$;
+
+-- ── 3. Documents KYC : lecture propriétaire/admin, écriture RPC only ────────
+do $$
+declare
+  n integer;
+begin
+  select count(*) into n from public.pro_document;
+  if n <> 0 then
+    raise exception 'ECHEC : % document(s) KYC visibles par un tiers', n;
+  end if;
+end $$;
+
+do $$
+begin
+  begin
+    insert into public.pro_document
+      (provider_id, type_code, fichier_path, mime, taille)
+    values ('42222222-2222-2222-2222-222222222222', 'lwa_cni_test',
+            'providers/p/fraude.jpg', 'image/jpeg', 10);
+    raise exception 'ECHEC : authenticated peut insérer un document KYC';
+  exception
+    when insufficient_privilege then null; -- attendu (aucune policy d'écriture)
+  end;
+end $$;
+
+-- Le propriétaire voit son document.
+set local request.jwt.claims =
+  '{"sub":"42222222-2222-2222-2222-222222222222","role":"authenticated"}';
+do $$
+declare
+  n integer;
+begin
+  select count(*) into n from public.pro_document;
+  if n <> 1 then
+    raise exception 'ECHEC : le propriétaire ne voit pas son document (%)', n;
+  end if;
+end $$;
+
+-- ── 4. Suppression de compte (065) ──────────────────────────────────────────
+
+-- anon : exécution refusée.
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+do $$
+begin
+  begin
+    perform public.supprimer_mon_compte();
+    raise exception 'ECHEC : anon peut exécuter supprimer_mon_compte';
+  exception
+    when insufficient_privilege then null; -- attendu (revoke)
+  end;
+end $$;
+
+-- Admin : refusée (COMPTE_ADMIN).
+set local role authenticated;
+set local request.jwt.claims =
+  '{"sub":"43333333-3333-3333-3333-333333333333","role":"authenticated"}';
+do $$
+begin
+  begin
+    perform public.supprimer_mon_compte();
+    raise exception 'ECHEC : un admin a pu se supprimer via la RPC';
+  exception
+    when others then
+      if sqlerrm not like 'COMPTE_ADMIN%' then
+        raise exception 'ECHEC : erreur inattendue pour admin : %', sqlerrm;
+      end if;
+  end;
+end $$;
+
+-- Client : succès, anonymisation et idempotence.
+set local request.jwt.claims =
+  '{"sub":"41111111-1111-1111-1111-111111111111","role":"authenticated"}';
+do $$
+declare
+  reponse text;
+  profil record;
+begin
+  reponse := public.supprimer_mon_compte();
+  if reponse is distinct from 'compte_supprime' then
+    raise exception 'ECHEC : réponse inattendue : %', coalesce(reponse, 'null');
+  end if;
+
+  select * into profil from public.profiles
+   where id = '41111111-1111-1111-1111-111111111111';
+  if profil.first_name is not null or profil.last_name is not null
+     or profil.phone is not null or profil.email is not null
+     or profil.photo_profil_url is not null
+     or profil.inscription_complete then
+    raise exception 'ECHEC : profil non anonymisé après suppression';
+  end if;
+
+  if exists (select 1 from public.device_tokens
+              where user_id = '41111111-1111-1111-1111-111111111111') then
+    raise exception 'ECHEC : jetons de notification non purgés';
+  end if;
+
+  reponse := public.supprimer_mon_compte();
+  if reponse is distinct from 'compte_supprime' then
+    raise exception 'ECHEC : second appel non idempotent : %',
+      coalesce(reponse, 'null');
+  end if;
+end $$;
+
+-- ── Nettoyage : la transaction est annulée, la base de test reste intacte ───
+rollback;
