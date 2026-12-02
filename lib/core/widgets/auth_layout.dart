@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_space.dart';
+import 'package:montotem/core/theme/console_palette.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/widgets/space_decor.dart';
@@ -470,7 +471,7 @@ class _ProviderLayout extends StatelessWidget {
           Expanded(
             flex: 5,
             child: ColoredBox(
-              color: const Color(0xFF0A0D11),
+              color: ConsolePalette.bg,
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -750,14 +751,14 @@ class _AdminLayout extends StatelessWidget {
                               children: [
                                 const Icon(
                                   Icons.check_rounded,
-                                  color: Color(0xFF7FD6C2),
+                                  color: ConsolePalette.live,
                                   size: 18,
                                 ),
                                 const SizedBox(width: 10),
                                 Text(
                                   t,
                                   style: const TextStyle(
-                                    color: Color(0xFFD5E4E8),
+                                    color: ConsolePalette.ink,
                                     fontSize: 15,
                                   ),
                                 ),
@@ -769,7 +770,7 @@ class _AdminLayout extends StatelessWidget {
                     const Text(
                       'Espace non référencé · web uniquement',
                       style: TextStyle(
-                        color: Color(0xFF8FB0B8),
+                        color: ConsolePalette.inkDim,
                         fontSize: 12.5,
                       ),
                     ),

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/console_palette.dart';
-import '../../../../core/theme/totem_palette.dart';
 
 /// ═══════════════════════════════════════════════════════════════════════════
 /// MISSION CONTROL — design system commun aux écrans admin MONTOTEM

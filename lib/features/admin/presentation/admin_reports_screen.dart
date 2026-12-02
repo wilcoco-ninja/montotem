@@ -288,7 +288,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
           const SizedBox(height: 2),
           Text(
             'Signalé par : ${_nomClient(r['reporter'])} • ${_dateFormatee(r['created_at'])}',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13.5,
               color: AppColors.textSecondaryLight,
             ),

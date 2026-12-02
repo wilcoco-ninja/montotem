@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
@@ -318,7 +319,9 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
                     selected
                         ? Icons.radio_button_checked_rounded
                         : Icons.radio_button_unchecked_rounded,
-                    color: selected ? AppColors.amber : Colors.grey,
+                    color: selected
+                        ? AppColors.amber
+                        : SpaceColors.driverInkSoft,
                   ),
                 ],
               ),

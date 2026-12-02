@@ -457,7 +457,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 children: [
                   const PulseDot(color: AppColors.success),
                   const SizedBox(width: 8),
-                  Expanded(
+                  const Expanded(
                     child: Text(
                       'MON-TOTEM • PRODUCTION CONTROL',
                       style: TextStyle(
@@ -497,7 +497,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const SizedBox(height: 4),
               Text(
                 _dateLongue(),
-                style: TextStyle(color: ConsolePalette.onHero85, fontSize: 15),
+                style: const TextStyle(
+                  color: ConsolePalette.onHero85,
+                  fontSize: 15,
+                ),
               ),
             ],
           ),

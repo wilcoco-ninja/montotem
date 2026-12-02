@@ -40,6 +40,10 @@ class AppColors {
   /// sur fond clair = 7,25:1 (AAA en texte rouge).
   static const Color emergencyStrong = Color(0xFFA31515);
 
+  /// Fond rosé de la coque d'erreur (bootstrap et erreurs inline, avant
+  /// tout thème chargé). Utilisé avec [emergency] pour l'icône/le titre.
+  static const Color erreurFond = Color(0xFFFFF3F3);
+
   /// Vert succès. Blanc dessus = 5,13:1 (gros texte seulement).
   static const Color success = Color(0xFF2E7D32);
 

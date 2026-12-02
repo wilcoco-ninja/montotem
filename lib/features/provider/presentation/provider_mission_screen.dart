@@ -14,6 +14,7 @@ import 'package:montotem/core/widgets/sos_button.dart';
 
 import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/totem_palette.dart';
 import '../../../core/tracking/suivi_premier_plan.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/travel_fee.dart';
@@ -395,7 +396,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
                 points: _route,
                 color: AppTheme.primaryColor,
                 strokeWidth: 6,
-                borderColor: Colors.white,
+                borderColor: AppColors.surfaceLight,
                 borderStrokeWidth: 2,
               ),
             ],
@@ -420,7 +421,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
                 height: 44,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.2),
+                    color: Totem.lagunePale.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: Center(
@@ -428,9 +429,12 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
                       width: 22,
                       height: 22,
                       decoration: BoxDecoration(
-                        color: Colors.blue,
+                        color: Totem.lagunePale,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
+                        border: Border.all(
+                          color: AppColors.surfaceLight,
+                          width: 3,
+                        ),
                       ),
                     ),
                   ),
@@ -465,7 +469,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
                   Material(
                     color: scheme.surface,
                     elevation: 5,
-                    shadowColor: Colors.black45,
+                    shadowColor: Totem.nuit.withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(30),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -532,9 +536,9 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         return _Bandeau(
           fond: AppColors.navy,
           icone: Icons.navigation_rounded,
-          iconeCouleur: Colors.white,
+          iconeCouleur: AppColors.surfaceLight,
           titre: d == null ? 'Recherche de votre position…' : _dist(d),
-          titreCouleur: Colors.white,
+          titreCouleur: AppColors.surfaceLight,
           sousTitre: d == null
               ? 'Activez le GPS pour être guidé'
               : 'jusqu\'au client · ≈ ${eta == null || eta < 1 ? 1 : eta} min',
@@ -544,11 +548,11 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         return const _Bandeau(
           fond: AppColors.emergencyStrong,
           icone: Icons.place_rounded,
-          iconeCouleur: Colors.white,
+          iconeCouleur: AppColors.surfaceLight,
           titre: 'Vous êtes arrivé',
-          titreCouleur: Colors.white,
+          titreCouleur: AppColors.surfaceLight,
           sousTitre: 'Glissez pour démarrer le travail',
-          sousTitreCouleur: Colors.white,
+          sousTitreCouleur: AppColors.surfaceLight,
           grand: false,
         );
       case MissionStatus.working:
@@ -598,7 +602,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
             : BorderRadius.zero,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
+            color: Totem.nuit.withValues(alpha: 0.6),
             blurRadius: 24,
             offset: arrondi ? const Offset(0, -6) : const Offset(-4, 0),
           ),
@@ -905,7 +909,7 @@ class _RondBouton extends StatelessWidget {
       child: Material(
         color: scheme.surface,
         elevation: 5,
-        shadowColor: Colors.black45,
+        shadowColor: Totem.nuit.withValues(alpha: 0.45),
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
@@ -947,7 +951,7 @@ class _Bandeau extends StatelessWidget {
     return Material(
       color: fond,
       elevation: 6,
-      shadowColor: Colors.black54,
+      shadowColor: Totem.nuit.withValues(alpha: 0.54),
       borderRadius: BorderRadius.circular(20),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1083,7 +1087,11 @@ class _EtapesMission extends StatelessWidget {
         ),
       ),
       child: fait
-          ? const Icon(Icons.check_rounded, color: Colors.white, size: 22)
+          ? const Icon(
+              Icons.check_rounded,
+              color: AppColors.surfaceLight,
+              size: 22,
+            )
           : Text(
               '${i + 1}',
               style: TextStyle(

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/accessibility/accessibility_controller.dart';
 import '../../../core/models/app_user.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_space.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_button.dart';
@@ -344,7 +345,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                 children: [
                   IconButton(
                     iconSize: 28,
-                    color: Colors.white,
+                    color: SpaceColors.proInk,
                     tooltip: 'Retour',
                     icon: const Icon(Icons.arrow_back_rounded),
                     onPressed:
@@ -367,13 +368,15 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                 border: Border.all(
                                   color: user.isApproved
                                       ? AppTheme.successColor
-                                      : Colors.white.withValues(alpha: 0.4),
+                                      : SpaceColors.proInk.withValues(
+                                          alpha: 0.4,
+                                        ),
                                   width: 3,
                                 ),
                               ),
                               child: CircleAvatar(
                                 radius: 44,
-                                backgroundColor: Colors.white.withValues(
+                                backgroundColor: SpaceColors.proInk.withValues(
                                   alpha: 0.16,
                                 ),
                                 backgroundImage: aPhoto
@@ -384,7 +387,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                     : const Icon(
                                         Icons.person_rounded,
                                         size: 46,
-                                        color: Colors.white,
+                                        color: SpaceColors.proInk,
                                       ),
                               ),
                             ),
@@ -405,7 +408,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                   ),
                                   child: const Icon(
                                     Icons.check_rounded,
-                                    color: Colors.white,
+                                    color: SpaceColors.proInk,
                                     size: 20,
                                   ),
                                 ),
@@ -422,7 +425,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: SpaceColors.proInk,
                                   fontSize: 24,
                                   fontWeight: FontWeight.w800,
                                   height: 1.15,
@@ -731,7 +734,7 @@ class _PastilleEntete extends StatelessWidget {
       decoration: BoxDecoration(
         color: dore
             ? AppColors.amber.withValues(alpha: 0.2)
-            : Colors.white.withValues(alpha: 0.14),
+            : SpaceColors.proInk.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -739,7 +742,7 @@ class _PastilleEntete extends StatelessWidget {
         children: [
           Icon(
             icone,
-            color: dore ? AppColors.amberTextDark : Colors.white,
+            color: dore ? AppColors.amberTextDark : SpaceColors.proInk,
             size: 18,
           ),
           const SizedBox(width: 6),
@@ -747,7 +750,7 @@ class _PastilleEntete extends StatelessWidget {
             child: Text(
               texte,
               style: TextStyle(
-                color: dore ? AppColors.amberTextDark : Colors.white,
+                color: dore ? AppColors.amberTextDark : SpaceColors.proInk,
                 fontSize: 14.5,
                 fontWeight: FontWeight.w800,
               ),

@@ -126,7 +126,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '${_utilisateursFiltres.length} utilisateur(s) trouvé(s)',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.textSecondaryLight,
                   ),
@@ -231,7 +231,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                             const SizedBox(height: 2),
                             Text(
                               u.phone,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 13,
                                 color: AppColors.textSecondaryLight,
                               ),

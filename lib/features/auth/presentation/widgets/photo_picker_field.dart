@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:montotem/core/theme/app_colors.dart';
 
 /// Sélecteur de photo — le parent est la source de vérité via [bytes].
 /// Le widget ne conserve en interne que l'état "en cours de sélection".
@@ -226,7 +227,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                         child: const Icon(
                           Icons.check,
                           size: 16,
-                          color: Colors.white,
+                          color: AppColors.surfaceLight,
                         ),
                       ),
                     ),
@@ -246,7 +247,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                             child: const Icon(
                               Icons.close,
                               size: 16,
-                              color: Colors.white,
+                              color: AppColors.surfaceLight,
                             ),
                           ),
                         ),
