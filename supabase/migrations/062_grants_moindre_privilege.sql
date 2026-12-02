@@ -6,7 +6,7 @@
 --   1. subscription_plans : `grant insert, update to authenticated` (migration
 --      10, ligne 168) est excessif — les policies RLS exigent déjà is_admin(),
 --      mais le grant ne doit pas préexister à une éventuelle assouplissement.
---   2. ledger_entries : `grant select, insert to authenticated` (061b)
+--   2. ledger_entries : `grant select, insert to authenticated` (054_double_ledger)
 --      permettait, combiné à la policy `ledger_ecriture_service`, à un
 --      utilisateur d'insérer ses propres écritures de grand livre (le trigger
 --      append-only ne bloque que UPDATE/DELETE). Le grand livre ne s'écrit
@@ -15,7 +15,7 @@
 -- La lecture (SELECT) est conservée partout où une policy de lecture existe.
 -- Les RPC security definer (owner = postgres) ne dépendent pas de ces grants.
 --
--- Dart : aucun impact. Dépend de : 010, 061b. Idempotent.
+-- Dart : aucun impact. Dépend de : 010, 054 (053/054/055). Idempotent.
 -- ============================================================================
 
 begin;
