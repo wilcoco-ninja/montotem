@@ -46,3 +46,28 @@ jobs:
             echo "::error::Fichier d'environnement suivi par Git"
             exit 1
           fi
+          if git grep -n -I -E "(SECRET|SERVICE_ROLE|PRIVATE_KEY|API_KEY|WEBHOOK_SECRET)[A-Z_]*['\"]?[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9+/_=-]{20,}['\"]" -- . ':(exclude)*.md' ':(exclude)*.lock' ':(exclude)package-lock.json' ':(exclude).env.example' ':(exclude).github/workflows/ci.yml'; then
+            echo "::error::Valeur de secret en dur détectée"
+            exit 1
+          fi
+
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: montotem-gateway
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: montotem-gateway/package-lock.json
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Typecheck (svelte-check)
+        run: npm run check

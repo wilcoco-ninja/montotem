@@ -165,18 +165,21 @@ class _AdminTariffsScreenState extends State<AdminTariffsScreen> {
       _erreur = null;
     });
     try {
-      final lignes = <Map<String, Object?>>[];
+      final cles = <MapEntry<String, int>>[];
       for (final c in _champs) {
         final v = int.tryParse(c.controller.text.trim());
         if (v == null || v < 0 || v > 1000000) continue;
-        lignes.add({
-          'key': c.key,
-          'value_int': v,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        });
+        cles.add(MapEntry(c.key, v));
       }
-      if (lignes.isNotEmpty) {
-        await _sb.from('app_config').upsert(lignes, onConflict: 'key');
+      for (final cle in cles) {
+        await _sb.rpc(
+          'admin_set_config',
+          params: {
+            'p_key': cle.key,
+            'p_value_int': cle.value,
+            'p_note': null,
+          },
+        );
       }
       if (!mounted) return;
       setState(() => _enregistrement = false);

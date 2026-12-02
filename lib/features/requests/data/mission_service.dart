@@ -448,7 +448,10 @@ class MissionService {
   Future<void> definirDisponibilite(bool value) => _run(() async {
     final uid = currentUserId;
     if (uid == null) return;
-    await _sb.from('providers').update({'disponible': value}).eq('id', uid);
+    await _sb.rpc(
+      'definir_disponibilite',
+      params: {'p_disponible': value},
+    );
   });
 
   /// Écoute une mission précise (filtre serveur eq id) et signale
