@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/console_palette.dart';
 import '../../../../core/theme/totem_palette.dart';
 
 /// ═══════════════════════════════════════════════════════════════════════════
@@ -18,29 +19,25 @@ class AdminStyle {
   AdminStyle._();
 
   // ── Palette ─────────────────────────────────────────────────────────────
-  static const bg = Color(0xFF0A0E14);
-  static const surface = Color(0xFF11161E);
-  static const panel = Color(0xFF161C26);
-  static const line = Color(0xFF26303D);
-  static const lineSoft = Color(0xFF1E2733);
-  static const ink = Color(0xFFE9EEF4);
-  static const inkDim = Color(0xFF8B96A6);
-  static const inkFaint = Color(0xFF4E5A6B);
+  static const bg = ConsolePalette.bg;
+  static const surface = ConsolePalette.surface;
+  static const panel = ConsolePalette.panel;
+  static const line = ConsolePalette.line;
+  static const lineSoft = ConsolePalette.lineSoft;
+  static const ink = ConsolePalette.ink;
+  static const inkDim = ConsolePalette.inkDim;
+  static const inkFaint = ConsolePalette.inkFaint;
   // Sous-système « Mission Control » ASSUMÉ : les 2 écrans temps réel
   // (tour de contrôle, finance) restent sombres pour la surveillance
   // prolongée ; les 13 autres écrans admin utilisent SpaceTheme admin
-  // (console claire). Les couleurs sémantiques « marque » ci-dessous sont
-  // re-pointées sur les sources uniques de Totem (valeurs quasi
-  // identiques, zéro rupture visuelle) ; danger/accent/purple restent
-  // locaux car adaptés au fond sombre de la console.
-  static const live = Totem.palme; // (ex 0xFF3DDC84)
-  static const warn = Totem.safran; // (ex 0xFFFFB020)
-  static const danger = Color(
-    0xFFFF4D5E,
-  ); // rouge console sombre — alerte uniquement
-  static const info = Totem.lagunePale; // (ex 0xFF4DD0E1)
-  static const accent = Color(0xFF5B9FFF);
-  static const purple = Color(0xFFB47CFF);
+  // (console claire). Toutes les valeurs passent par ConsolePalette
+  // (source unique dans core/theme).
+  static const live = ConsolePalette.live;
+  static const warn = ConsolePalette.warn;
+  static const danger = ConsolePalette.danger;
+  static const info = ConsolePalette.info;
+  static const accent = ConsolePalette.accent;
+  static const purple = ConsolePalette.purple;
 
   // ── Styles de texte ─────────────────────────────────────────────────────
   static const mono = TextStyle(

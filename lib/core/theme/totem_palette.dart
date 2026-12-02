@@ -38,6 +38,17 @@ class Totem {
   static const Color laterite = Color(0xFFD9542B); // décor uniquement
   static const Color sable = Color(0xFFFAF5EC);
 
+  // ── Encres sur aplats (source unique : ne plus écrire `Colors.white` sur
+  // un aplat de marque — utiliser l'encre documentée ici) ──────
+  /// Sur lagune #0B4F6C : 8,9:1 (AAA tout texte).
+  static const Color onLagune = Color(0xFFFFFFFF);
+
+  /// Sur palme foncée #1B7A54 : 5,3:1 (aplat / gros texte).
+  static const Color onPalmeFonce = Color(0xFFFFFFFF);
+
+  /// Sur latérite #D9542B : 4,0:1 (décor / gros texte uniquement).
+  static const Color onLaterite = Color(0xFFFFFFFF);
+
   // ── Urgence ─────────────────────────────────────────────────────────────
   static const Color urgence = Color(0xFFD32F2F); // gros texte blanc seulement
   static const Color urgenceProfond = Color(0xFFA31515); // blanc : 7,85:1

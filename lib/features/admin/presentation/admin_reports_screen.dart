@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/features/requests/domain/report_motifs.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
 
@@ -122,7 +123,10 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Annuler', style: TextStyle(color: Colors.grey)),
+            child: const Text(
+              'Annuler',
+              style: TextStyle(color: AppColors.textTertiaryLight),
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
@@ -250,7 +254,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
     final ouvert = statut == 'open' || statut == 'reviewing';
     final (couleur, libelle) = switch (statut) {
       'resolved' => (scheme.secondary, 'Résolu / Traité'),
-      'dismissed' => (Colors.grey, 'Classé sans suite'),
+      'dismissed' => (AppColors.textTertiaryLight, 'Classé sans suite'),
       'reviewing' => (scheme.tertiary, 'En examen'),
       _ => (scheme.error, 'Nouveau signalement'),
     };
@@ -284,7 +288,10 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
           const SizedBox(height: 2),
           Text(
             'Signalé par : ${_nomClient(r['reporter'])} • ${_dateFormatee(r['created_at'])}',
-            style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
+            style: TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textSecondaryLight,
+            ),
           ),
           if ('${r['details'] ?? ''}'.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -292,7 +299,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.grey.withValues(alpha: 0.08),
+                color: AppColors.navy.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -308,7 +315,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
               style: const TextStyle(
                 fontSize: 13.5,
                 fontStyle: FontStyle.italic,
-                color: Colors.blueGrey,
+                color: AppColors.textTertiaryLight,
               ),
             ),
           ],

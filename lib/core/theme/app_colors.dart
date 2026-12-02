@@ -54,6 +54,16 @@ class AppColors {
   /// Source unique du jaune : ne plus jamais écrire `Color(0xFFFFC400)`.
   static const Color brandYellow = Color(0xFFFFC400);
 
+  // ── Services de secours (SOS) : identité stable des services officiels.
+  /// Blanc dessus : 6,4:1 (gros texte et icônes).
+  static const Color secoursPolice = Color(0xFF1565C0);
+
+  /// Blanc dessus : 7,7:1 (AAA tout texte).
+  static const Color secoursFeu = Color(0xFFBF360C);
+
+  /// Rouge « accident de la route ». Blanc dessus : 6,6:1 (gros texte).
+  static const Color secoursAccident = Color(0xFFC62828);
+
   // ── Fonctionnelles : TEXTE (AAA) ─────────────────────────────────────────
   static const Color successText = Color(0xFF1B5E20); // 7,3:1 sur bgLight
   static const Color amberText = Color(0xFF6B4400); // 7,9:1 sur bgLight

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:montotem/core/theme/app_colors.dart';
+
 /// Fiabilité des numéros d'un pays.
 enum Confiance {
   officiel,
@@ -19,19 +21,19 @@ enum ServiceKind {
     'Police secours',
     'Commissariat / Police',
     Icons.local_police_rounded,
-    Color(0xFF1565C0),
+    AppColors.secoursPolice,
   ),
   fire(
     'Sapeurs-pompiers',
     'Caserne de sapeurs-pompiers',
     Icons.local_fire_department_rounded,
-    Color(0xFFBF360C),
+    AppColors.secoursFeu,
   ),
   ambulance(
     'Urgences / Ambulance',
     'Hôpital / Clinique',
     Icons.medical_services_rounded,
-    Color(0xFF2E7D32),
+    AppColors.success,
   );
 
   const ServiceKind(this.libelle, this.libelleLieu, this.icone, this.couleur);
@@ -55,25 +57,25 @@ enum EmergencyType {
     'Accident de la route',
     'Collision, véhicule renversé, blessés sur la route',
     Icons.car_crash_rounded,
-    Color(0xFFC62828),
+    AppColors.secoursAccident,
   ),
   fire(
     'Sapeurs-pompiers',
     'Incendie, fumée, fuite de gaz',
     Icons.local_fire_department_rounded,
-    Color(0xFFBF360C),
+    AppColors.secoursFeu,
   ),
   police(
     'Police secours',
     'Agression, vol, menace, danger',
     Icons.local_police_rounded,
-    Color(0xFF1565C0),
+    AppColors.secoursPolice,
   ),
   ambulance(
     'Urgences médicales',
     'Malaise, blessure, ambulance, hôpital',
     Icons.medical_services_rounded,
-    Color(0xFF2E7D32),
+    AppColors.success,
   );
 
   const EmergencyType(this.libelle, this.description, this.icone, this.couleur);

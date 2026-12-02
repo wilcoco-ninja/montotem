@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 
 class AdminRolesScreen extends StatefulWidget {
   const AdminRolesScreen({super.key});
@@ -216,7 +218,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text(
                 'Annuler',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: AppColors.textTertiaryLight),
               ),
             ),
             FilledButton(
@@ -440,9 +442,9 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     final couleurRole = switch (role) {
       'finance' => scheme.secondary,
       'validator' => scheme.primary,
-      'supervisor' => Colors.teal,
+      'supervisor' => Totem.palmeFonce,
       'super_admin' => AppColors.gold,
-      _ => Colors.blueGrey,
+      _ => AppColors.textTertiaryLight,
     };
 
     return SoftCard(
@@ -483,7 +485,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                   (admin['email'] as String?) ??
                       (admin['phone'] as String?) ??
                       '',
-                  style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.textSecondaryLight,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 StatusPill(label: libelleRole, color: couleurRole),
