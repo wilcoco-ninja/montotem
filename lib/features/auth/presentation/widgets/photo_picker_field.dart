@@ -1,12 +1,17 @@
-import 'dart:developer' as developer;
-import 'dart:typed_data';
+import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:material_ui/material_ui.dart';
-import 'package:image_picker/image_picker.dart';
+
+import 'package:montotem/core/services/photo_service.dart';
+import 'package:montotem/core/utils/app_logger.dart';
+import 'package:montotem/core/widgets/explication_permission.dart';
 
 /// Sélecteur de photo — le parent est la source de vérité via [bytes].
 /// Le widget ne conserve en interne que l'état "en cours de sélection".
+///
+/// Toute la mécanique (permission au moment de l'usage, caméra absente,
+/// compression, suppression des métadonnées) est déléguée à [PhotoService].
 class PhotoPickerField extends StatefulWidget {
   const PhotoPickerField({
     super.key,
@@ -34,10 +39,10 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
     await _pick(source);
   }
 
-  Future<ImageSource?> _afficherMenuSource() {
+  Future<SourcePhoto?> _afficherMenuSource() {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return showModalBottomSheet<ImageSource>(
+    return showModalBottomSheet<SourcePhoto>(
       context: context,
       builder: (context) => SafeArea(
         child: Container(
@@ -61,7 +66,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                 subtitle: kIsWeb
                     ? 'Utiliser la caméra du navigateur'
                     : 'Prendre une nouvelle photo',
-                onTap: () => Navigator.pop(context, ImageSource.camera),
+                onTap: () => Navigator.pop(context, SourcePhoto.appareil),
               ),
               const SizedBox(height: 8),
               _optionTile(
@@ -71,7 +76,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                 subtitle: kIsWeb
                     ? 'Sélectionner un fichier'
                     : 'Choisir une photo existante',
-                onTap: () => Navigator.pop(context, ImageSource.gallery),
+                onTap: () => Navigator.pop(context, SourcePhoto.galerie),
               ),
               const SizedBox(height: 8),
             ],
@@ -125,48 +130,55 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
     );
   }
 
-  Future<void> _pick(ImageSource source) async {
+  Future<bool> _expliquerPermission() => afficherExplicationPermission(
+    context,
+    "Votre photo (profil, pièces d'identité) est prise ou choisie avec "
+    "l'appareil. MonTotem a besoin de votre autorisation pour y accéder. "
+    "Elle n'est utilisée que pour votre compte.",
+  );
+
+  Future<void> _pick(SourcePhoto source) async {
     setState(() => _isPicking = true);
+    PhotoPreparee? photo;
+    var message = '';
+    var reglages = false;
     try {
-      final picker = ImagePicker();
-      final xfile = await picker.pickImage(
+      photo = await PhotoService.instance.capturer(
         source: source,
-        imageQuality: 80,
-        maxWidth: 1600,
+        confirmerDemande: _expliquerPermission,
       );
-
-      if (xfile == null) {
-        if (mounted) setState(() => _isPicking = false);
-        return;
-      }
-
-      final bytes = await xfile.readAsBytes();
-      if (!mounted) return;
-      setState(() => _isPicking = false);
-
-      developer.log(
-        '${widget.label} → ${bytes.length} bytes',
-        name: 'PhotoPickerField',
-      );
-      widget.onChanged(bytes);
-    } catch (e, stackTrace) {
-      if (!mounted) return;
-      setState(() => _isPicking = false);
-
-      developer.log(
-        'Erreur lors de la sélection/lecture de la photo',
-        name: 'PhotoPickerField',
-        error: e,
-        stackTrace: stackTrace,
-      );
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Impossible de charger la photo. Veuillez réessayer.'),
-          duration: Duration(seconds: 4),
-        ),
-      );
+    } on PhotoPermissionException catch (e) {
+      message = e.etat == EtatPermissionPhoto.refusDefinitif
+          ? "L'accès est refusé définitivement. Autorisez-le dans les "
+                'réglages du téléphone pour continuer.'
+          : "L'accès est nécessaire pour choisir une photo. Réessayez.";
+      reglages = e.etat == EtatPermissionPhoto.refusDefinitif;
+    } on PhotoException catch (e) {
+      message = e.message;
+    } catch (e) {
+      AppLog.erreur('PhotoPickerField', 'Sélection photo impossible', e);
+      message = 'Impossible de charger la photo. Veuillez réessayer.';
     }
+    if (!mounted) return;
+    setState(() => _isPicking = false);
+    if (photo != null) {
+      widget.onChanged(photo.octets);
+      return;
+    }
+    if (message.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 4),
+        action: reglages
+            ? SnackBarAction(
+                label: 'Ouvrir les réglages',
+                onPressed: () =>
+                    unawaited(PhotoService.instance.ouvrirReglages()),
+              )
+            : null,
+      ),
+    );
   }
 
   void _supprimerPhoto() {
