@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:kkiapay_flutter_sdk/kkiapay_flutter_sdk.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 
 class PaymentResult {
   final bool success;
@@ -42,7 +42,7 @@ class PaymentService {
   static final RegExp _phoneRegex = RegExp(r'^229\d{8,10}$');
 
   void _log(String message) {
-    if (kDebugMode) debugPrint('[PaymentService] $message');
+    AppLog.info('PaymentService', message);
   }
 
   String _genererReference() =>

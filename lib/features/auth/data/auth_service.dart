@@ -1,13 +1,14 @@
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:supabase_flutter/supabase_flutter.dart' hide MultipartFile;
 
 import 'package:montotem/core/models/app_user.dart';
 import 'package:montotem/core/notifications/push_service.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/storage/local_cache.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 
 enum UploadKind { avatar, identity }
 
@@ -835,7 +836,7 @@ class AuthService {
     final code = _codeOf(e);
     final detail =
         'status=${e.statusCode} code=${code.isEmpty ? '-' : code} msg=${e.message}';
-    debugPrint('[AuthService] AuthException $detail');
+    AppLog.erreur('AuthService', 'AuthException $detail');
     return ApiException('${mapped.message}\n[debug]$detail');
   }
 

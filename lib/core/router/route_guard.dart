@@ -51,7 +51,7 @@ class AuthSnapshot {
 class RouteGuard {
   RouteGuard._();
 
-  /// Routes accessibles sans compte. `/debug` n'est ajouté qu'en development.
+  /// Routes accessibles sans compte.
   static List<String> publics({bool releaseMode = false}) => [
     '/',
     '/explore',
@@ -63,8 +63,6 @@ class RouteGuard {
     '/pro/register',
     '/driver/login',
     '/forgot-password',
-    // Route debug réservée au build development (jamais en release).
-    if (!releaseMode) '/debug',
     '/admin/login',
     '/sos',
     '/emergency',

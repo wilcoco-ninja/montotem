@@ -1,10 +1,10 @@
 import 'dart:developer' as developer;
 
-import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../tracking/domain/prestataire_model.dart';
+import '../../../core/utils/app_logger.dart';
 
 /// Erreur lisible renvoyée à l'interface (le détail technique va dans les logs).
 class MatchingException implements Exception {
@@ -140,7 +140,7 @@ class MatchingService {
   }
 
   void _journaliser(String texte, Object erreur, StackTrace pile) {
-    debugPrint('[MatchingService] $texte');
+    AppLog.erreur('MatchingService', texte, erreur);
     developer.log(
       texte,
       error: erreur.toString(),
