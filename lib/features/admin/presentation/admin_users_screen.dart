@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/models/app_user.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/console_palette.dart';
 import 'package:montotem/features/admin/data/admin_service.dart';
 
 /// Module d'administration pour la consultation et la recherche d'utilisateurs.
@@ -70,7 +72,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   Color _couleurRole(UserRole role) {
     final scheme = Theme.of(context).colorScheme;
     return switch (role) {
-      UserRole.admin => Colors.deepPurple,
+      UserRole.admin => ConsolePalette.purple,
       UserRole.provider => scheme.onSecondary,
       UserRole.client => scheme.primary,
     };
@@ -124,7 +126,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   '${_utilisateursFiltres.length} utilisateur(s) trouvé(s)',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondaryLight,
+                  ),
                 ),
               ),
             ),
@@ -228,7 +233,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                               u.phone,
                               style: TextStyle(
                                 fontSize: 13,
-                                color: Colors.grey.shade600,
+                                color: AppColors.textSecondaryLight,
                               ),
                             ),
                           ],

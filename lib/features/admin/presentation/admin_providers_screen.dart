@@ -269,8 +269,11 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
 
   Widget _avatar(String? url, {double size = 56}) {
     final placeholder = Container(
-      color: Colors.grey.shade200,
-      child: const Icon(Icons.person_outline, color: Colors.grey),
+      color: AppColors.bgLight,
+      child: const Icon(
+        Icons.person_outline,
+        color: AppColors.textTertiaryLight,
+      ),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(size / 2),
@@ -390,12 +393,12 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
         height: 64,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.grey.withValues(alpha: 0.1),
+          color: AppColors.navy.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
         ),
         child: const Text(
           'Aucun document fourni',
-          style: TextStyle(color: Colors.grey),
+          style: TextStyle(color: AppColors.textTertiaryLight),
         ),
       );
     }
@@ -418,10 +421,13 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
               const Icon(
                 Icons.broken_image_outlined,
                 size: 40,
-                color: Colors.grey,
+                color: AppColors.textTertiaryLight,
               ),
               const SizedBox(height: 8),
-              Text(messageErreur, style: const TextStyle(color: Colors.grey)),
+              Text(
+                messageErreur,
+                style: const TextStyle(color: AppColors.textTertiaryLight),
+              ),
             ],
           ),
         ),

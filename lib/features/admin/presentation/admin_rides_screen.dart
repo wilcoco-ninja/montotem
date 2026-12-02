@@ -493,9 +493,13 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
                 decoration: BoxDecoration(
                   color: r.status.couleur,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2.5),
+                  border: Border.all(color: AppColors.surfaceLight, width: 2.5),
                 ),
-                child: Icon(r.kind.icone, color: Colors.white, size: 20),
+                child: Icon(
+                  r.kind.icone,
+                  color: AppColors.surfaceLight,
+                  size: 20,
+                ),
               ),
             ),
           ),
@@ -536,7 +540,10 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(20),
               boxShadow: const [
-                BoxShadow(color: Colors.black12, blurRadius: 6),
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.12),
+                  blurRadius: 6,
+                ),
               ],
             ),
             child: Text(
