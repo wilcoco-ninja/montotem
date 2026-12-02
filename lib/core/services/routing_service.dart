@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:montotem/core/network/resilient_http.dart';
 
 /// Résultat d'un calcul d'itinéraire
 class RouteResult {
@@ -85,14 +86,12 @@ class RouteResult {
 class RoutingService {
   static const String _baseUrl = 'https://router.project-osrm.org/route/v1';
 
-  /// Client unique, timeouts courts : un itinéraire qui tarde n'est
-  /// plus un itinéraire — le fallback ligne droite prend le relais.
-  static final Dio _dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 15),
-      sendTimeout: const Duration(seconds: 8),
-    ),
+  /// Client unique résilient : timeouts stricts et reprise avec backoff
+  /// exponentiel sur les échecs transitoires (réseaux mobiles faibles).
+  /// Un itinéraire qui tarde trop reste abandonné : le fallback ligne
+  /// droite prend le relais.
+  static final ResilientHttp _http = ResilientHttp(
+    policy: const RetryPolicy(maxAttempts: 3),
   );
 
   /// Calcule un itinéraire entre deux points
@@ -116,7 +115,9 @@ class RoutingService {
         '$_baseUrl/$profile/${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}?overview=full&geometries=geojson&alternatives=${alternatives > 0 ? 'true' : 'false'}',
       );
 
-      final response = await _dio.getUri<Map<String, dynamic>>(url);
+      final response = await _http.request<Map<String, dynamic>>(
+        (Dio client) => client.getUri<Map<String, dynamic>>(url),
+      );
       final data = response.data;
       if (data == null) {
         throw Exception('Réponse OSRM vide');
