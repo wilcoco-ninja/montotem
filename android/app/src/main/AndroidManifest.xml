@@ -3,6 +3,14 @@
     <uses-permission android:name="android.permission.CALL_PHONE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
+    <!-- Appareil photo : enrôlement KYC (selfie, pièces), justificatifs, profil -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+
+    <!-- La caméra est optionnelle : la galerie reste utilisable sans elle -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false"/>
+
     <!-- Carte, matching des prestataires proches, suivi de mission -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
@@ -29,6 +37,12 @@
         <intent>
             <action android:name="android.intent.action.SENDTO"/>
             <data android:scheme="sms"/>
+        </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE"/>
+        </intent>
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA"/>
         </intent>
     </queries>
 
