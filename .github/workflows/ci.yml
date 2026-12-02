@@ -92,6 +92,24 @@ jobs:
             echouer "Mode sandbox codé en dur (utiliser l'environnement)"
           fi
 
+  hygiene-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fichiers supabase/scripts et supabase/tests référencés
+        run: |
+          echouer=0
+          while IFS= read -r fichier; do
+            nom=$(basename "$fichier")
+            if ! git grep -qF "$nom" -- ':!supabase/scripts' ':!supabase/tests'; then
+              echo "::error::Fichier non référencé dans le dépôt (à supprimer ou documenter) : $fichier"
+              echouer=1
+            fi
+          done < <(find supabase/scripts supabase/tests -type f 2>/dev/null)
+          exit $echouer
+
   gateway:
     runs-on: ubuntu-latest
     timeout-minutes: 10
