@@ -97,6 +97,28 @@ La confirmation par téléphone (SMS OTP) reste prête côté application
 un fournisseur SMS (Twilio ou Vonage) dans le dashboard Supabase, sans changer
 le code.
 
+## Attribuer le premier rôle admin
+
+Aucun compte admin n'est codé en dur dans les migrations (ni UUID ni e-mail :
+un `INSERT` avec un UUID fixe échouerait en clé étrangère sur un environnement
+neuf où `auth.users` est encore vide). Après avoir créé votre compte via
+l'application, exécutez dans le SQL Editor du dashboard Supabase :
+
+```sql
+insert into public.profiles (id, role, inscription_complete, email)
+select id, 'admin', true, email
+  from auth.users where email = 'VOTRE_EMAIL'
+on conflict (id) do update
+  set role = 'admin', inscription_complete = true;
+
+insert into public.admin_roles (user_id, level)
+select id, 'super_admin' from public.profiles where email = 'VOTRE_EMAIL'
+on conflict (user_id) do update set level = 'super_admin';
+```
+
+Le projet de production actuel a déjà son admin attribué : cette procédure ne
+concerne que les environnements neufs (staging, reconstruction).
+
 ## Lancement par flavor
 
 Chaque espace démarre directement dans son parcours grâce à son point

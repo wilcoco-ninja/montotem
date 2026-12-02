@@ -95,17 +95,9 @@ $$;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_super_admin() TO authenticated;
 
--- 4. Insertion/Mise à jour sécurisée du profil utilisateur et de son rôle admin
-INSERT INTO public.profiles (id, role, inscription_complete, updated_at)
-VALUES ('137fe33a-7a3d-4680-9e67-f25b403fa5ba', 'admin', true, NOW())
-ON CONFLICT (id) DO UPDATE 
-SET role = 'admin',
-    inscription_complete = true,
-    updated_at = NOW();
-
-INSERT INTO public.admin_roles (user_id, level)
-VALUES ('137fe33a-7a3d-4680-9e67-f25b403fa5ba', 'super_admin')
-ON CONFLICT (user_id) DO UPDATE 
-SET level = 'super_admin';
+-- Le rôle admin est attribué manuellement après création du compte dans
+-- l'application (procédure dans le README : « Attribuer le premier rôle
+-- admin »). Aucun UUID ni e-mail personnel en dur ici : sur un environnement
+-- neuf, l'INSERT avec un UUID fixe échouerait en clé étrangère.
 
 COMMIT;
