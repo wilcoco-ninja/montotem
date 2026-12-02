@@ -799,7 +799,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ],
             ),
           ),
-          Positioned(right: 16, bottom: 16, child: _sosFab(context)),
         ],
       ),
     );
@@ -1215,21 +1214,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  /// Bouton SOS : le SEUL élément de l'accueil autorisé à porter le rouge
-  /// d'urgence #D32F2F (règle de sécurité visuelle, blanc dessus 4,98:1 —
-  /// icône d'aplat, sans texte).
-  Widget _sosFab(BuildContext context) {
-    return FloatingActionButton(
-      heroTag: 'sos_client',
-      tooltip: "SOS dépannage d'urgence",
-      backgroundColor: AppColors.emergency,
-      foregroundColor: Colors.white,
-      shape: const CircleBorder(),
-      onPressed: () => context.push('/assistant/panne'),
-      child: const Icon(Icons.sos_rounded, size: 28),
     );
   }
 
