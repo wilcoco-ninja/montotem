@@ -11,12 +11,8 @@ CREATE TABLE IF NOT EXISTS public.admin_roles (
   level TEXT NOT NULL
 );
 
--- 3. Insérer le profil de l'utilisateur
-INSERT INTO public.profiles (id, email)
-VALUES ('137fe33a-7a3d-4680-9e67-f25b403fa5ba', 'wadam982@gmail.com')
-ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email;
-
--- 4. Attribuer le rôle admin
-INSERT INTO public.admin_roles (user_id, level)
-VALUES ('137fe33a-7a3d-4680-9e67-f25b403fa5ba', 'super_admin')
-ON CONFLICT (user_id) DO UPDATE SET level = 'super_admin';
+-- L'attribution du premier rôle admin est faite manuellement, après création
+-- du compte dans l'application (procédure dans le README : « Attribuer le
+-- premier rôle admin »). Aucune donnée personnelle n'est codée en dur ici : un
+-- INSERT avec un UUID fixe échouerait en clé étrangère sur un environnement
+-- neuf (auth.users vide à ce stade).

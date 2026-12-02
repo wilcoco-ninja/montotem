@@ -61,13 +61,8 @@ create trigger trg_profiles_updated_at
   before update on public.profiles
   for each row execute function public.set_updated_at();
 
--- Bootstrap admin initial (adaptez l'UUID à votre compte wadam982@gmail.com)
-insert into public.profiles (id, role, inscription_complete)
-select id, 'admin', true from auth.users where email = 'wadam982@gmail.com'
-on conflict (id) do update set role = 'admin', inscription_complete = true;
-
-insert into public.admin_roles (user_id, level)
-select id, 'super_admin' from auth.users where email = 'wadam982@gmail.com'
-on conflict (user_id) do update set level = 'super_admin';
+-- Le premier rôle admin est attribué manuellement, après création du compte
+-- via l'application (procédure dans le README : « Attribuer le premier rôle
+-- admin »). Aucun e-mail personnel en dur dans les migrations.
 
 commit;
