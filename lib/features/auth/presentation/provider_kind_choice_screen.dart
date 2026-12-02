@@ -83,14 +83,14 @@ class ProviderKindChoiceScreen extends StatelessWidget {
 
                 // ── Porte 1 : Conducteur ───────────────────────────────
                 _Porte(
-                  fond: const SpaceColors.driverBg,
+                  fond: SpaceColors.driverBg,
                   bord: AppColors.brandYellow,
                   titre: 'JE CONDUIS',
                   sous:
                       'Zémidjan (moto), Cloboto (passagers), '
                       'Kloboto (colis).\nRecevez des courses autour de vous.',
                   couleurTitre: AppColors.brandYellow,
-                  couleurTexte: const SpaceColors.driverInk,
+                  couleurTexte: SpaceColors.driverInk,
                   biseaute: true,
                   icones: const [
                     TotemIcon(

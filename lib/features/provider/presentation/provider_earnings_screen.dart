@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_space.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/utils/travel_fee.dart';
@@ -427,7 +428,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                   const Text(
                     'Mes gains',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: SpaceColors.proInk,
                       fontSize: 28,
                       fontWeight: FontWeight.w900,
                     ),
@@ -447,8 +448,8 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                     children: [
                       IconButton(
                         iconSize: 30,
-                        color: Colors.white,
-                        disabledColor: Colors.white24,
+                        color: SpaceColors.proInk,
+                        disabledColor: SpaceColors.proInkSoft,
                         tooltip: 'Période précédente',
                         icon: const Icon(Icons.chevron_left_rounded),
                         onPressed: _offset >= _maxOffset
@@ -469,8 +470,8 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                       ),
                       IconButton(
                         iconSize: 30,
-                        color: Colors.white,
-                        disabledColor: Colors.white24,
+                        color: SpaceColors.proInk,
+                        disabledColor: SpaceColors.proInkSoft,
                         tooltip: 'Période suivante',
                         icon: const Icon(Icons.chevron_right_rounded),
                         onPressed: _offset == 0 ? null : () => _decaler(-1),
@@ -483,7 +484,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                     child: Text(
                       TravelFee.fcfa(brut),
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: SpaceColors.proInk,
                         fontSize: 44,
                         fontWeight: FontWeight.w900,
                       ),
@@ -514,7 +515,9 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
       label: 'Période : ${f.libelle}',
       excludeSemantics: true,
       child: Material(
-        color: choisi ? Colors.white : Colors.white.withValues(alpha: 0.14),
+        color: choisi
+            ? SpaceColors.proInk
+            : SpaceColors.proInk.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(24),
         child: InkWell(
           borderRadius: BorderRadius.circular(24),
@@ -527,7 +530,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: choisi ? AppColors.navy : Colors.white,
+                color: choisi ? AppColors.navy : SpaceColors.proInk,
               ),
             ),
           ),

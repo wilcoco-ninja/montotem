@@ -107,7 +107,7 @@ PolylineLayer createPolylineLayer(List<LatLng> points) {
         points: points,
         color: AppColors.navy,
         strokeWidth: 5,
-        borderColor: Colors.white,
+        borderColor: AppColors.surfaceLight,
         borderStrokeWidth: 2,
       ),
     ],

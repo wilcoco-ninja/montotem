@@ -539,7 +539,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(20),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
                   color: AppColors.navy.withValues(alpha: 0.12),
                   blurRadius: 6,

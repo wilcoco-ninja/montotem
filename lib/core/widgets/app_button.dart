@@ -32,7 +32,7 @@ class AppButton extends StatelessWidget {
 
     final Color spinnerColor = switch (variant) {
       AppButtonVariant.primary => scheme.onPrimary,
-      AppButtonVariant.danger => Colors.white,
+      AppButtonVariant.danger => AppColors.surfaceLight,
       _ => scheme.primary,
     };
 
@@ -77,7 +77,7 @@ class AppButton extends StatelessWidget {
         onPressed: action,
         style: FilledButton.styleFrom(
           backgroundColor: context.readable(scheme.error),
-          foregroundColor: Colors.white,
+          foregroundColor: AppColors.surfaceLight,
           disabledBackgroundColor: scheme.error.withValues(alpha: 0.3),
         ),
         child: child,

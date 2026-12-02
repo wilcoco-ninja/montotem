@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
-import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 
 class AdminRolesScreen extends StatefulWidget {
@@ -485,7 +484,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                   (admin['email'] as String?) ??
                       (admin['phone'] as String?) ??
                       '',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13.5,
                     color: AppColors.textSecondaryLight,
                   ),

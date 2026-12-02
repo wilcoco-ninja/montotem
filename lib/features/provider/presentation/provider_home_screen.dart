@@ -11,6 +11,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/totem_palette.dart';
+import '../../../core/theme/app_space.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/utils/travel_fee.dart';
 import '../../../core/widgets/app_button.dart';
@@ -441,11 +442,11 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
             decoration: BoxDecoration(
               color: AppTheme.warningColor,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
+              border: Border.all(color: AppColors.surfaceLight, width: 3),
             ),
             child: const Icon(
               Icons.build_rounded,
-              color: Colors.white,
+              color: AppColors.surfaceLight,
               size: 24,
             ),
           ),
@@ -471,7 +472,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                 decoration: BoxDecoration(
                   color: Totem.lagune,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
+                  border: Border.all(color: AppColors.surfaceLight, width: 3),
                 ),
               ),
             ),
@@ -589,7 +590,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
+            color: Totem.nuit.withValues(alpha: 0.6),
             blurRadius: 24,
             offset: const Offset(0, -6),
           ),
@@ -740,14 +741,14 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                     height: 22,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.6,
-                      color: Colors.white,
+                      color: AppColors.surfaceLight,
                     ),
                   )
                 : const Icon(Icons.power_settings_new_rounded, size: 30),
             label: const Text('Passer en ligne'),
             style: FilledButton.styleFrom(
               backgroundColor: AppTheme.successColor,
-              foregroundColor: Colors.white,
+              foregroundColor: AppColors.surfaceLight,
               minimumSize: const Size.fromHeight(64),
               textStyle: const TextStyle(
                 fontSize: 20,
@@ -789,7 +790,9 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                     height: 14,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: on ? AppTheme.successColor : Colors.grey,
+                      color: on
+                          ? AppTheme.successColor
+                          : SpaceColors.proInkSoft,
                     ),
                   ),
                 ],
@@ -954,7 +957,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
               child: Material(
                 color: scheme.surface,
                 elevation: 14,
-                shadowColor: Colors.black54,
+                shadowColor: Totem.nuit.withValues(alpha: 0.54),
                 borderRadius: BorderRadius.circular(26),
                 child: Container(
                   padding: const EdgeInsets.all(18),
@@ -983,7 +986,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                             child: const Text(
                               'NOUVELLE DEMANDE',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: AppColors.surfaceLight,
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 1,
@@ -1208,7 +1211,7 @@ class _RondBouton extends StatelessWidget {
         child: Material(
           color: scheme.surface,
           elevation: 5,
-          shadowColor: Colors.black45,
+          shadowColor: Totem.nuit.withValues(alpha: 0.45),
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
@@ -1239,7 +1242,7 @@ class _PastilleGains extends StatelessWidget {
       child: Material(
         color: AppColors.navy,
         elevation: 5,
-        shadowColor: Colors.black54,
+        shadowColor: Totem.nuit.withValues(alpha: 0.54),
         borderRadius: BorderRadius.circular(30),
         child: InkWell(
           borderRadius: BorderRadius.circular(30),
@@ -1263,7 +1266,7 @@ class _PastilleGains extends StatelessWidget {
                   Text(
                     TravelFee.fcfa(montant),
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.surfaceLight,
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                     ),
