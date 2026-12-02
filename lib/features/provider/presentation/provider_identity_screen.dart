@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:montotem/core/flavor/app_flavor.dart';
+import 'package:montotem/core/security/protection_ecran.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
@@ -44,12 +47,14 @@ class _ProviderIdentityScreenState extends State<ProviderIdentityScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(ProtectionEcran.activer());
     _numero.addListener(() => setState(() {}));
     _charger();
   }
 
   @override
   void dispose() {
+    unawaited(ProtectionEcran.desactiver());
     _numero.dispose();
     _description.dispose();
     super.dispose();
