@@ -36,6 +36,7 @@ import 'package:montotem/features/auth/presentation/admin_login_screen.dart';
 import 'package:montotem/features/auth/presentation/client_auth_screen.dart';
 import 'package:montotem/features/auth/presentation/client_email_signup_screen.dart';
 import 'package:montotem/features/auth/presentation/client_registration_screen.dart';
+import 'package:montotem/features/auth/presentation/email_otp_verify_screen.dart';
 import 'package:montotem/features/atelier/presentation/atelier_etagere_screen.dart';
 import 'package:montotem/features/auth/presentation/otp_verify_screen.dart';
 import 'package:montotem/features/auth/presentation/password_setup_screen.dart';
@@ -148,10 +149,17 @@ class AppRouter {
       }
     }
     final admin = loc.startsWith('/admin') ? await _estAdmin() : false;
+    // 2.3 Compte vérifié : e-mail ou téléphone confirmé côté Supabase.
+    final user = client.auth.currentUser;
+    final verifie =
+        user == null ||
+        (user.emailConfirmedAt ?? '').isNotEmpty ||
+        (user.phoneConfirmedAt ?? '').isNotEmpty;
     return AuthSnapshot.utilisateur(
       role: role,
       inscriptionComplete: complete,
       isAdmin: admin,
+      compteVerifie: verifie,
     );
   }
 
@@ -272,6 +280,13 @@ class AppRouter {
       GoRoute(
         path: '/register/client/email',
         builder: (_, _) => const ClientEmailSignupScreen(),
+      ),
+      GoRoute(
+        path: '/register/verify/email',
+        builder: (_, s) => EmailOtpVerifyScreen(
+          email: s.uri.queryParameters['email'] ?? '',
+          destination: s.uri.queryParameters['next'] ?? '/register/client',
+        ),
       ),
       GoRoute(
         path: '/register/client',

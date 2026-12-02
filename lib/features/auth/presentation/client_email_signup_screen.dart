@@ -14,8 +14,9 @@ import 'package:montotem/features/auth/data/auth_service.dart'
 /// numero quand il sera active). Etapes :
 ///  1. creation du compte (signUp email + mot de passe) ;
 ///  2a. session ouverte -> /register/client (profil, photo facultative) ;
-///  2b. « Confirm email » actif cote Supabase -> ecran d'attente, l'utilisateur
-///      confirme par e-mail puis appuie sur « J'ai confirme mon e-mail ».
+///  2b. « Confirm email » actif cote Supabase -> ecran de saisie du code
+///      OTP à 6 chiffres (/register/verify/email), avec renvoi limite à
+///      60 s. La session n'est ouverte qu'après verification du code.
 /// Route : /register/client/email
 class ClientEmailSignupScreen extends StatefulWidget {
   const ClientEmailSignupScreen({super.key});
@@ -32,8 +33,6 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
   final _motDePasse = TextEditingController();
   final _confirmation = TextEditingController();
 
-  bool _attenteConfirmation = false;
-  bool _emailRenvoye = false;
   bool _chargement = false;
   String? _erreur;
 
@@ -67,10 +66,7 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
 
   Future<void> _soumettre() async {
     FocusScope.of(context).unfocus();
-    setState(() {
-      _erreur = null;
-      _emailRenvoye = false;
-    });
+    setState(() => _erreur = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() => _chargement = true);
     try {
@@ -80,69 +76,14 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
       );
       if (!mounted) return;
       if (etat == SignUpSansTelephone.emailAConfirmer) {
-        setState(() {
-          _attenteConfirmation = true;
-          _chargement = false;
-        });
-      } else {
-        context.go('/register/client');
+        context.go(
+          '/register/verify/email'
+          '?email=${Uri.encodeComponent(_email.text.trim().toLowerCase())}'
+          '&next=/register/client',
+        );
+        return;
       }
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _erreur = e.message;
-          _chargement = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _erreur = 'Erreur réseau. Réessayez dans un instant.';
-          _chargement = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _jAiConfirme() async {
-    setState(() => _erreur = null);
-    setState(() => _chargement = true);
-    try {
-      await _service.connecterApresConfirmationEmail(
-        email: _email.text,
-        password: _motDePasse.text,
-      );
-      if (!mounted) return;
       context.go('/register/client');
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _erreur = e.message;
-          _chargement = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _erreur = 'Erreur réseau. Réessayez dans un instant.';
-          _chargement = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _renvoyerEmail() async {
-    setState(() {
-      _erreur = null;
-      _chargement = true;
-    });
-    try {
-      await _service.resendSignupEmail(_email.text);
-      if (!mounted) return;
-      setState(() {
-        _emailRenvoye = true;
-        _chargement = false;
-      });
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
@@ -190,29 +131,13 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_attenteConfirmation) ...[
-              const AuthInfoBanner(
-                title: 'Confirmez votre e-mail',
-                message:
-                    'Un lien de confirmation vient de partir. Ouvrez-le, '
-                    'puis revenez ici et appuyez sur '
-                    '« J\'ai confirmé mon e-mail ».',
-              ),
-              const SizedBox(height: 14),
-              if (_emailRenvoye)
-                const AuthInfoBanner(
-                  title: 'E-mail renvoyé',
-                  message: 'Vérifiez vos messages (et vos indésirables).',
-                ),
-              const SizedBox(height: 14),
-            ],
             AppTextField(
               label: 'Adresse e-mail',
               hint: 'vous@exemple.com',
               icon: Icons.email_outlined,
               controller: _email,
-              enabled: !_chargement && !_attenteConfirmation,
-              autofocus: !_attenteConfirmation,
+              enabled: !_chargement,
+              autofocus: true,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
@@ -245,36 +170,19 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
               autofillHints: const [AutofillHints.newPassword],
               validator: _validerConfirmation,
               onSubmitted: (_) =>
-                  _chargement || _attenteConfirmation ? null : _soumettre(),
+                  _chargement ? null : _soumettre(),
             ),
             if (_erreur != null) ...[
               const SizedBox(height: 14),
               AuthErrorBanner(message: _erreur!),
             ],
             const SizedBox(height: 18),
-            if (!_attenteConfirmation)
-              AppButton(
-                label: 'Créer mon compte',
-                icon: Icons.check_rounded,
-                loading: _chargement,
-                onPressed: _soumettre,
-              )
-            else ...[
-              AppButton(
-                label: "J'ai confirmé mon e-mail",
-                icon: Icons.mark_email_read_outlined,
-                loading: _chargement,
-                onPressed: _jAiConfirme,
-              ),
-              const SizedBox(height: 10),
-              TextButton(
-                onPressed: _chargement ? null : _renvoyerEmail,
-                child: const Text(
-                  'Je n\'ai rien reçu : renvoyer l\'e-mail',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
+            AppButton(
+              label: 'Créer mon compte',
+              icon: Icons.check_rounded,
+              loading: _chargement,
+              onPressed: _soumettre,
+            ),
           ],
         ),
       ),
