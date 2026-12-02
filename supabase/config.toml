@@ -222,30 +222,35 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# Production : confirmation obligatoire (l'app gère l'attente de confirmation
+# sur l'écran d'inscription, cf. client_email_signup_screen).
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
-# Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "1s"
+# Anti spam : 60 s minimum entre deux e-mails de confirmation (compte à
+# rebours homologue côté app).
+max_frequency = "60s"
 # Number of characters used in the email OTP.
 otp_length = 6
-# Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+# Expiration courte du code : 10 minutes.
+otp_expiry = 600
 
-# Use a production-ready SMTP server
-# [auth.email.smtp]
-# enabled = true
-# host = "smtp.sendgrid.net"
-# port = 587
-# user = "apikey"
-# pass = "env(SENDGRID_API_KEY)"
-# admin_email = "admin@email.com"
-# sender_name = "Admin"
+# SMTP de production lu depuis l'environnement (fichier .env à la racine du
+# projet, jamais de valeur en dur dans le dépôt).
+[auth.email.smtp]
+enabled = true
+host = "env(SUPABASE_SMTP_HOST)"
+port = 587
+user = "env(SUPABASE_SMTP_USER)"
+pass = "env(SUPABASE_SMTP_PASS)"
+admin_email = "env(SUPABASE_SMTP_ADMIN_EMAIL)"
+sender_name = "MonTotem"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# Modèle de confirmation d'inscription en français, avec le code OTP à 6
+# chiffres ({{ .Token }}) et le lien de secours ({{ .ConfirmationURL }}).
+[auth.email.template.confirmation]
+subject = "MonTotem — votre code de confirmation"
+content_path = "./supabase/templates/confirmation_email.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
@@ -255,13 +260,15 @@ otp_expiry = 3600
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
-enable_signup = false
+# L'app crée le compte via signInWithOtp(shouldCreateUser: true).
+enable_signup = true
 # If enabled, users need to confirm their phone number before signing in.
-enable_confirmations = false
+# Production : confirmation obligatoire par code SMS (OtpType.sms).
+enable_confirmations = true
 # Template for sending OTP to users
-template = "Your code is {{ .Code }}"
-# Controls the minimum amount of time that must pass before sending another sms otp.
-max_frequency = "5s"
+template = "Votre code MonTotem est {{ .Code }}. Ne le partagez avec personne."
+# Anti spam : 60 s minimum entre deux SMS (compte à rebours homologue côté app).
+max_frequency = "60s"
 
 # Configure logged in session timeouts.
 # [auth.sessions]
