@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import 'package:montotem/core/constants/app_constants.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/requests/domain/report_motifs.dart';
@@ -64,7 +65,7 @@ class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
         if (mounted) _chargerDonnees(silencieux: true);
       }, nom: 'mc-tower-missions');
     } catch (e) {
-      debugPrint('Realtime Tour de contrôle : $e');
+      AppLog.erreur('ControlTower', 'Realtime Tour de contrôle', e);
     }
   }
 

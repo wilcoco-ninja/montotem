@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import 'package:montotem/core/accessibility/accessibility_controller.dart';
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
@@ -69,7 +70,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         if (mounted) _chargerDonnees(silencieux: true);
       }, nom: 'admin-dash-missions-prod');
     } catch (e) {
-      debugPrint("Erreur d'initialisation des canaux temps réel : $e");
+      AppLog.erreur(
+        'AdminDashboard',
+        "Erreur d'initialisation des canaux temps réel",
+        e,
+      );
     }
   }
 

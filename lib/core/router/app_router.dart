@@ -36,7 +36,6 @@ import 'package:montotem/features/auth/presentation/admin_login_screen.dart';
 import 'package:montotem/features/auth/presentation/client_auth_screen.dart';
 import 'package:montotem/features/auth/presentation/client_email_signup_screen.dart';
 import 'package:montotem/features/auth/presentation/client_registration_screen.dart';
-import 'package:montotem/features/auth/presentation/debug_login_screen.dart';
 import 'package:montotem/features/atelier/presentation/atelier_etagere_screen.dart';
 import 'package:montotem/features/auth/presentation/otp_verify_screen.dart';
 import 'package:montotem/features/auth/presentation/password_setup_screen.dart';
@@ -223,9 +222,6 @@ class AppRouter {
         path: '/forgot-password',
         builder: (_, _) => const PasswordSetupScreen(isReset: true),
       ),
-      // Ecran debug : uniquement en development, absent des builds release.
-      if (!kReleaseMode)
-        GoRoute(path: '/debug', builder: (_, _) => const DebugLoginScreen()),
       GoRoute(
         path: '/admin/login',
         builder: (_, _) => const AdminLoginScreen(),

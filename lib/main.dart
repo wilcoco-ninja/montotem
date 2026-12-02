@@ -22,6 +22,7 @@ import 'core/storage/local_cache.dart';
 import 'core/storage/session_securisee.dart';
 import 'core/tracking/suivi_premier_plan.dart';
 import 'core/theme/app_theme.dart';
+import 'core/utils/app_logger.dart';
 import 'core/widgets/sos_button.dart';
 import 'core/theme/space_scope.dart';
 import 'core/widgets/survival_shell.dart';
@@ -68,19 +69,19 @@ Future<void> runMonTotemApp() async {
 
       try {
         await dotenv.load(fileName: 'assets/.env');
-        debugPrint('✅ .env chargé depuis assets/');
+        AppLog.info('Main', '.env chargé depuis assets/');
         envLoaded = true;
       } catch (e) {
-        debugPrint('⚠️ Échec assets/.env : $e');
+        AppLog.erreur('Main', 'Échec assets/.env', e);
       }
 
       if (!envLoaded && kIsWeb) {
         try {
           await dotenv.load(fileName: '.env');
-          debugPrint('✅ .env chargé depuis web/');
+          AppLog.info('Main', '.env chargé depuis web/');
           envLoaded = true;
         } catch (e) {
-          debugPrint('⚠️ Échec web/.env : $e');
+          AppLog.erreur('Main', 'Échec web/.env', e);
         }
       }
 
@@ -112,7 +113,7 @@ Future<void> runMonTotemApp() async {
                 authFlowType: AuthFlowType.pkce,
               ),
             );
-            debugPrint('✅ Supabase initialisé : $url');
+            AppLog.info('Main', 'Supabase initialisé : $url');
           }
         } catch (e, stackTrace) {
           developer.log(
