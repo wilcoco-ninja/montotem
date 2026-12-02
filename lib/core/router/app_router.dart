@@ -37,6 +37,7 @@ import 'package:montotem/features/auth/presentation/client_auth_screen.dart';
 import 'package:montotem/features/auth/presentation/client_email_signup_screen.dart';
 import 'package:montotem/features/auth/presentation/client_registration_screen.dart';
 import 'package:montotem/features/auth/presentation/email_otp_verify_screen.dart';
+import 'package:montotem/features/auth/presentation/politique_confidentialite_screen.dart';
 import 'package:montotem/features/atelier/presentation/atelier_etagere_screen.dart';
 import 'package:montotem/features/auth/presentation/otp_verify_screen.dart';
 import 'package:montotem/features/auth/presentation/password_setup_screen.dart';
@@ -195,6 +196,13 @@ class AppRouter {
       GoRoute(path: '/explore', redirect: (_, _) => '/'),
       GoRoute(path: '/welcome', redirect: (_, _) => '/login'),
       GoRoute(path: '/login', builder: (_, _) => const ClientAuthScreen()),
+
+      // Politique de confidentialité : publique (consentement à l'inscription,
+      // exigences Google Play / App Store, mentions APDP).
+      GoRoute(
+        path: '/confidentialite',
+        builder: (_, _) => const PolitiqueConfidentialiteScreen(),
+      ),
 
       GoRoute(path: '/pro', redirect: (_, _) => '/pro/login'),
       GoRoute(path: '/pro/login', builder: (_, _) => const ProLoginScreen()),

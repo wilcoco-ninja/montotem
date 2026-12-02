@@ -80,6 +80,71 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
   String _date(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 
+  /// Suppression de compte : double confirmation explicite, puis RPC serveur
+  /// (anonymisation + révocation des sessions), puis sortie vers la carte.
+  Future<void> _supprimerCompte() async {
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer votre compte ?'),
+        content: const Text(
+          'Cette action est définitive. Votre nom, votre contact et votre '
+          'photo seront effacés, vos notifications et sessions supprimées. '
+          'Les écritures financières déjà réalisées sont conservées de façon '
+          'anonyme pour les obligations comptables.\n\n'
+          'Voulez-vous vraiment supprimer votre compte ?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            child: const Text('Supprimer définitivement'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirme != true) return;
+
+    setState(() => _loading = true);
+    try {
+      await _service.supprimerCompte();
+      if (!mounted) return;
+      context.go('/');
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            e.message.contains('COMPTE_ADMIN')
+                ? 'Un compte administrateur se retire via un autre '
+                      'administrateur.'
+                : "Suppression impossible pour l'instant. Réessayez dans un "
+                      'instant.',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Suppression impossible pour l\'instant. Réessayez dans un '
+            'instant.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -285,11 +350,30 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                   ClientGroup(
                     children: [
                       ClientListRow(
+                        icon: Icons.privacy_tip_outlined,
+                        title: 'Politique de confidentialité',
+                        subtitle: 'Données traitées, durée, vos droits (APDP)',
+                        onTap: () => context.push('/confidentialite'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ClientGroup(
+                    children: [
+                      ClientListRow(
                         icon: Icons.logout_rounded,
                         title: 'Se déconnecter',
                         destructive: true,
                         trailing: const SizedBox.shrink(),
                         onTap: _deconnecter,
+                      ),
+                      ClientListRow(
+                        icon: Icons.person_off_rounded,
+                        title: 'Supprimer mon compte',
+                        subtitle: 'Efface vos données personnelles (définitif)',
+                        destructive: true,
+                        trailing: const SizedBox.shrink(),
+                        onTap: _supprimerCompte,
                       ),
                     ],
                   ),
