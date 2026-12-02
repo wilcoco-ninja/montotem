@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import 'package:montotem/core/payments/payment_gateway.dart';
 
+import 'package:montotem/core/security/protection_ecran.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/utils/responsive.dart';
@@ -74,6 +75,7 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(ProtectionEcran.activer());
     _charger();
     _chargerComptes();
     _canal = _service.ecouter(_planifierRecharge);
@@ -81,6 +83,7 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
 
   @override
   void dispose() {
+    unawaited(ProtectionEcran.desactiver());
     _antiRebond?.cancel();
     final c = _canal;
     if (c != null) _service.arreter(c);
