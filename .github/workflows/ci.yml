@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   pull_request:
@@ -112,3 +112,42 @@ jobs:
 
       - name: Typecheck (svelte-check)
         run: npm run check
+
+  isolation-admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: features/admin réservé à la console (jamais compilé dans les apps client/driver/pro)
+        run: |
+          echouer() {
+            echo "::error::$1"
+            exit 1
+          }
+          # Seuls le routeur (consigne l'unique instance de la console, gardée
+          # par flavor + is_admin) et l'écran de connexion admin peuvent
+          # référencer features/admin. main_client/main_driver/main_pro sont
+          # couverts par ce contrôle (aucun import direct autorisé).
+          importations="$(
+            git grep -l -F "features/admin" -- lib \
+              | grep -v '^lib/features/admin/' \
+              | grep -v -E '^lib/(core/router/app_router|features/auth/presentation/admin_login_screen)\.dart$' \
+              || true
+          )"
+          if [ -n "$importations" ]; then
+            echouer "features/admin importé hors de la console admin : $importations"
+          fi
+
+  secrets-histoire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Gitleaks (historique complet)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
