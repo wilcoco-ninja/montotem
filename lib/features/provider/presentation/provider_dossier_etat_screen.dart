@@ -194,7 +194,7 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
               autofocus: true,
               decoration: const InputDecoration(
                 labelText: 'Code reçu',
-                hintText: '123456',
+                hintText: '••••••',
               ),
             ),
           ],
