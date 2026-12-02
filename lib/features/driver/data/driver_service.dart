@@ -121,10 +121,7 @@ class DriverService {
       );
     }
     try {
-      await _sb.rpc(
-        'definir_disponibilite',
-        params: {'p_disponible': value},
-      );
+      await _sb.rpc('definir_disponibilite', params: {'p_disponible': value});
     } catch (e) {
       developer.log(
         'Disponibilité conducteur',

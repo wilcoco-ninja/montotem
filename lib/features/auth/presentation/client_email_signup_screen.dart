@@ -169,8 +169,7 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.newPassword],
               validator: _validerConfirmation,
-              onSubmitted: (_) =>
-                  _chargement ? null : _soumettre(),
+              onSubmitted: (_) => _chargement ? null : _soumettre(),
             ),
             if (_erreur != null) ...[
               const SizedBox(height: 14),
