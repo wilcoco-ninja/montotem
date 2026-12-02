@@ -62,6 +62,41 @@ secrète KKiaPay ou d'identifiant R2 dedans. Les secrets serveur vivent dans les
 Edge Functions (Supabase secrets) et la configuration Supabase, pas dans le
 dépôt.
 
+## Configuration SMTP (e-mails de confirmation)
+
+Les e-mails d'inscription (code OTP à 6 chiffres) partent via **Brevo**
+(plan gratuit, 300 e-mails/jour). Les valeurs non sensibles sont dans
+`.env.example` ; la clé SMTP (`SUPABASE_SMTP_PASS`) ne doit **jamais** être
+committée : elle vit uniquement dans le `.env` local et dans le dashboard
+Supabase hébergé.
+
+- Host : `smtp-relay.brevo.com` (port 587, STARTTLS) ;
+- User : identifiant SMTP Brevo (voir `.env.example`) ;
+- Pass : clé générée dans Brevo → Paramètres → SMTP et API ;
+- Expéditeur temporaire de test : `wadam982@gmail.com` (adresse Gmail,
+  validée dans Brevo), en attendant l'acquisition du domaine `montotem.bj`.
+  Quand le domaine sera acheté : créer l'expéditeur `no-reply@montotem.bj`,
+  authentifier le domaine dans Brevo (SPF, DKIM, DMARC) puis basculer
+  `SUPABASE_SMTP_ADMIN_EMAIL` (local) et l'expéditeur du dashboard hébergé.
+
+Deux endroits à configurer, avec les mêmes valeurs :
+
+1. **Supabase local/CLI** : `supabase/config.toml` lit
+   `env(SUPABASE_SMTP_HOST/USER/PASS/ADMIN_EMAIL)` depuis le `.env` à la racine
+   du projet.
+2. **Supabase hébergé** : Authentication → Emails → SMTP Settings (le
+   `config.toml` ne configure pas le projet cloud). Y copier aussi le template
+   de confirmation (`supabase/templates/confirmation_email.html`, code
+   `{{ .Token }}` en français), l'expiration OTP (10 min) et la fréquence de
+   renvoi (60 s). Authentication → URL Configuration : Site URL
+   `https://montotem.vercel.app` + redirect URLs (dont le deep link mobile
+   `io.montotem.bj://login-callback/`).
+
+La confirmation par téléphone (SMS OTP) reste prête côté application
+(`QuickAuthService`, `OtpChannel.sms`) pour la phase 2 : il suffira d'activer
+un fournisseur SMS (Twilio ou Vonage) dans le dashboard Supabase, sans changer
+le code.
+
 ## Lancement par flavor
 
 Chaque espace démarre directement dans son parcours grâce à son point
