@@ -1,10 +1,14 @@
-import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
-import 'package:material_ui/material_ui.dart';
-import 'package:image_picker/image_picker.dart';
+import 'dart:async';
 
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
+import 'package:image_picker/image_picker.dart' show CameraDevice;
+import 'package:material_ui/material_ui.dart';
+
+import 'package:montotem/core/services/photo_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/explication_permission.dart';
 import 'package:montotem/features/provider/data/image_quality_service.dart';
 
 /// Photo avec contrôle de qualité immédiat et consignes en gros caractères.
@@ -39,34 +43,59 @@ class VerifiedPhotoField extends StatefulWidget {
 class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
   bool _analyse = false;
 
-  Future<void> _prendre(ImageSource source) async {
+  Future<bool> _expliquerPermission() => afficherExplicationPermission(
+    context,
+    'MonTotem photographie votre visage et vos pièces pour vérifier votre '
+    'identité de prestataire. Autorisez la caméra pour continuer ; les '
+    'photos ne sont visibles que par vous et notre équipe de vérification.',
+  );
+
+  Future<void> _prendre(SourcePhoto source) async {
     if (_analyse) return;
     setState(() => _analyse = true);
+    PhotoPreparee? photo;
+    var message = '';
+    var reglages = false;
     try {
-      final x = await ImagePicker().pickImage(
+      photo = await PhotoService.instance.capturer(
         source: source,
-        preferredCameraDevice: widget.frontCamera
-            ? CameraDevice.front
-            : CameraDevice.rear,
-        imageQuality: 90,
-        maxWidth: 2000,
+        appareil: widget.frontCamera ? CameraDevice.front : CameraDevice.rear,
+        confirmerDemande: _expliquerPermission,
       );
-      if (x == null) return;
-      final bytes = await x.readAsBytes();
-      final check = await widget.analyser(bytes);
-      if (!mounted) return;
-      widget.onChanged(VerifiedPhoto(bytes: bytes, check: check));
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Impossible de charger la photo. Réessayez.'),
-          ),
-        );
+      if (photo != null) {
+        final check = await widget.analyser(photo.octets);
+        if (!mounted) return;
+        widget.onChanged(VerifiedPhoto(bytes: photo.octets, check: check));
+        return;
       }
+    } on PhotoPermissionException catch (e) {
+      message = e.etat == EtatPermissionPhoto.refusDefinitif
+          ? "L'accès à la caméra est refusé définitivement. Autorisez-le dans "
+                'les réglages du téléphone pour continuer.'
+          : "L'accès à la caméra est nécessaire pour vérifier votre "
+                'identité. Réessayez.';
+      reglages = e.etat == EtatPermissionPhoto.refusDefinitif;
+    } on PhotoException catch (e) {
+      message = e.message;
+    } catch (e) {
+      message = 'Impossible de charger la photo. Réessayez.';
     } finally {
       if (mounted) setState(() => _analyse = false);
     }
+    if (!mounted || message.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 4),
+        action: reglages
+            ? SnackBarAction(
+                label: 'Ouvrir les réglages',
+                onPressed: () =>
+                    unawaited(PhotoService.instance.ouvrirReglages()),
+              )
+            : null,
+      ),
+    );
   }
 
   @override
@@ -139,7 +168,7 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
             AppButton(
               label: photo == null ? 'Prendre la photo' : 'Reprendre la photo',
               icon: Icons.photo_camera_rounded,
-              onPressed: _analyse ? null : () => _prendre(ImageSource.camera),
+              onPressed: _analyse ? null : () => _prendre(SourcePhoto.appareil),
             )
           else
             Row(
@@ -150,7 +179,7 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
                     icon: Icons.photo_camera_rounded,
                     onPressed: _analyse
                         ? null
-                        : () => _prendre(ImageSource.camera),
+                        : () => _prendre(SourcePhoto.appareil),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -161,7 +190,7 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
                     variant: AppButtonVariant.secondary,
                     onPressed: _analyse
                         ? null
-                        : () => _prendre(ImageSource.gallery),
+                        : () => _prendre(SourcePhoto.galerie),
                   ),
                 ),
               ],
