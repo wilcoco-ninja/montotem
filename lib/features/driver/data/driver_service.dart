@@ -121,7 +121,10 @@ class DriverService {
       );
     }
     try {
-      await _sb.from('providers').update({'disponible': value}).eq('id', uid);
+      await _sb.rpc(
+        'definir_disponibilite',
+        params: {'p_disponible': value},
+      );
     } catch (e) {
       developer.log(
         'Disponibilité conducteur',
