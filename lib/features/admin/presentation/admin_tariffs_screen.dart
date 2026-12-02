@@ -174,11 +174,7 @@ class _AdminTariffsScreenState extends State<AdminTariffsScreen> {
       for (final cle in cles) {
         await _sb.rpc(
           'admin_set_config',
-          params: {
-            'p_key': cle.key,
-            'p_value_int': cle.value,
-            'p_note': null,
-          },
+          params: {'p_key': cle.key, 'p_value_int': cle.value, 'p_note': null},
         );
       }
       if (!mounted) return;
