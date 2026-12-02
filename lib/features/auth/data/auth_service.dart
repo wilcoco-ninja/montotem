@@ -1,13 +1,14 @@
 import 'dart:developer' as developer;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:supabase_flutter/supabase_flutter.dart' hide MultipartFile;
 
 import 'package:montotem/core/models/app_user.dart';
 import 'package:montotem/core/notifications/push_service.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/storage/local_cache.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 
 enum UploadKind { avatar, identity }
 
@@ -148,7 +149,8 @@ class AuthService {
   /// Inscription email + mot de passe SANS telephone (SMS differe).
   /// - [SignUpSansTelephone.connecte] : session ouverte, profil a completer ;
   /// - [SignUpSansTelephone.emailAConfirmer] : « Confirm email » actif cote
-  ///   Supabase ; appeler ensuite [connecterApresConfirmationEmail].
+  ///   Supabase ; appeler ensuite [verifyEmailOtp] avec le code a 6 chiffres
+  ///   saisi sur /register/verify/email.
   Future<SignUpSansTelephone> inscrireSansTelephone({
     required String email,
     required String password,
@@ -186,52 +188,6 @@ class AuthService {
     }
   }
 
-  /// Ouvre la session une fois l'e-mail confirme (aucun telephone requis :
-  /// le profil se complete ensuite via /register/client).
-  Future<void> connecterApresConfirmationEmail({
-    required String email,
-    required String password,
-  }) async {
-    try {
-      final res = await _sb.auth.signInWithPassword(
-        email: email.trim().toLowerCase(),
-        password: password,
-      );
-      if (res.session == null) {
-        throw const ApiException(
-          'Votre e-mail n\'est pas encore confirmé. Ouvrez le lien reçu par '
-          'e-mail, puis réessayez.',
-        );
-      }
-    } on AuthException catch (e) {
-      final raw = e.message.toLowerCase();
-      if (raw.contains('not confirmed') || e.code == 'email_not_confirmed') {
-        throw const ApiException(
-          'Votre e-mail n\'est pas encore confirmé. Ouvrez le lien reçu par '
-          'e-mail, puis réessayez.',
-        );
-      }
-      if (raw.contains('invalid login')) {
-        throw const ApiException(
-          'Impossible de vous connecter. Vérifiez votre e-mail et votre '
-          'mot de passe.',
-        );
-      }
-      throw _mapAuthError(e);
-    } on ApiException {
-      rethrow;
-    } catch (e) {
-      developer.log(
-        'Erreur connecterApresConfirmationEmail',
-        error: e,
-        name: 'AuthService',
-      );
-      throw const ApiException(
-        'Erreur lors de la connexion. Veuillez réessayer.',
-      );
-    }
-  }
-
   /// Renvoie l'e-mail de confirmation d'inscription.
   Future<void> resendSignupEmail(String email) async {
     try {
@@ -249,26 +205,38 @@ class AuthService {
     }
   }
 
-  /// Vérifie le code OTP reçu par E-MAIL (confirmation d'inscription).
-  /// Doit utiliser le même `OtpType` que [resendSignupEmail].
-  Future<bool> verifyEmailOtp(String email, String otp) async {
+  /// Vérifie le code OTP à 6 chiffres reçu par E-MAIL (confirmation
+  /// d'inscription). Doit utiliser le même `OtpType` que [resendSignupEmail].
+  ///
+  /// Lève [ApiException] avec un message clair en français en cas d'échec
+  /// (code invalide, expiré, trop de tentatives, réseau) — jamais le détail
+  /// technique. Le code n'est jamais journalisé.
+  Future<void> verifyEmailOtp(String email, String otp) async {
     try {
       final res = await _sb.auth.verifyOTP(
         email: email.trim().toLowerCase(),
         token: otp.trim(),
         type: OtpType.signup,
       );
-      return res.session != null;
+      if (res.session == null) {
+        throw const ApiException(
+          'Code invalide ou expiré. Demandez un nouveau code.',
+        );
+      }
     } on AuthException catch (e) {
       developer.log('Échec verifyEmailOtp', error: e, name: 'AuthService');
-      return false;
+      throw _mapAuthError(e);
+    } on ApiException {
+      rethrow;
     } catch (e) {
       developer.log(
         'Erreur inattendue verifyEmailOtp',
         error: e,
         name: 'AuthService',
       );
-      return false;
+      throw const ApiException(
+        'Vérification impossible. Vérifiez votre connexion.',
+      );
     }
   }
 
@@ -835,7 +803,7 @@ class AuthService {
     final code = _codeOf(e);
     final detail =
         'status=${e.statusCode} code=${code.isEmpty ? '-' : code} msg=${e.message}';
-    debugPrint('[AuthService] AuthException $detail');
+    AppLog.erreur('AuthService', 'AuthException $detail');
     return ApiException('${mapped.message}\n[debug]$detail');
   }
 
@@ -845,6 +813,9 @@ class AuthService {
       return const ApiException(
         'Trop de tentatives. Veuillez réessayer dans quelques minutes.',
       );
+    }
+    if (lower.contains('expired') || e.code == 'otp_expired') {
+      return const ApiException('Code expiré. Demandez un nouveau code.');
     }
     if (lower.contains('invalid')) {
       return const ApiException('Informations fournies invalides.');
@@ -866,7 +837,11 @@ class AuthService {
         'Numéro de téléphone invalide ou déjà associé à un autre compte.',
       );
     }
-    return ApiException(e.message);
+    // Message générique : ne pas exposer le détail technique de Supabase
+    // (le détail reste visible en debug via le bloc ci-dessus).
+    return const ApiException(
+      'Une erreur est survenue. Veuillez réessayer dans un instant.',
+    );
   }
 
   String _codeOf(AuthException e) {

@@ -46,3 +46,69 @@ jobs:
             echo "::error::Fichier d'environnement suivi par Git"
             exit 1
           fi
+          if git grep -n -I -E "(SECRET|SERVICE_ROLE|PRIVATE_KEY|API_KEY|WEBHOOK_SECRET)[A-Z_]*['\"]?[[:space:]]*[:=][[:space:]]*['\"][A-Za-z0-9+/_=-]{20,}['\"]" -- . ':(exclude)*.md' ':(exclude)*.lock' ':(exclude)package-lock.json' ':(exclude).env.example' ':(exclude).github/workflows/ci.yml'; then
+            echo "::error::Valeur de secret en dur détectée"
+            exit 1
+          fi
+
+      - name: Motifs de test/debug interdits (lib, supabase, gateway)
+        run: |
+          echouer() {
+            echo "::error::$1"
+            exit 1
+          }
+          # 1. Identifiants de test (comptes *_test@example.com, mot de passe figé).
+          if git grep -n -I -E "[A-Za-z0-9._%+-]+_test@example\\.com|TestPassword" -- lib supabase montotem-gateway/src montotem-gateway/static; then
+            echouer "Identifiant de test détecté"
+          fi
+          # 2. OTP fixe ou contournement des confirmations.
+          if git grep -n -I "test_otp" -- supabase; then
+            echouer "OTP de test détecté dans la configuration Supabase"
+          fi
+          if grep -n -E "enable_confirmations[[:space:]]*=[[:space:]]*false" supabase/config.toml; then
+            echouer "Confirmation email/SMS désactivée dans config.toml"
+          fi
+          # 3. Écran ou route de débogage supprimés (réapparition interdite).
+          if git grep -n -I -E "debug_login_screen|['\"]/debug" -- lib montotem-gateway/src; then
+            echouer "Route ou écran de débogage détecté"
+          fi
+          # 4. kDebugMode limité aux 2 fichiers autorisés (journalisation debug
+          #    uniquement, jamais de contournement auth/paiement/KYC/localisation).
+          if git grep -n -I "kDebugMode" -- lib | grep -vE "^lib/(core/config/api_config|features/auth/data/auth_service)\\.dart:"; then
+            echouer "kDebugMode hors des fichiers autorisés"
+          fi
+          # 5. Mocks/fakes/dummy en runtime (test/ exclu : fixtures légitimes).
+          #    Exception justifiée : @phone.fake = marqueur historique des
+          #    e-mails de substitution des comptes créés par téléphone.
+          if git grep -n -i -I -E "mock|fake|dummy" -- lib supabase/functions montotem-gateway/src | grep -v "phone\\.fake"; then
+            echouer "Mock/fake/dummy en runtime détecté"
+          fi
+          # 6. Code OTP figé (chaîne littérale de 6 chiffres connue).
+          if git grep -n -I -E "['\"](123456|000000)['\"]" -- lib supabase montotem-gateway/src; then
+            echouer "Code OTP figé détecté"
+          fi
+          # 7. Mode sandbox codé en dur (doit rester lu depuis l'environnement).
+          if git grep -n -I -i -E "sandbox[[:space:]]*[:=][[:space:]]*(true|false)" -- lib montotem-gateway/src supabase/functions; then
+            echouer "Mode sandbox codé en dur (utiliser l'environnement)"
+          fi
+
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: montotem-gateway
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: montotem-gateway/package-lock.json
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Typecheck (svelte-check)
+        run: npm run check

@@ -1,0 +1,8 @@
+-- ============================================================================
+-- Seed Supabase (développement local uniquement).
+--
+-- Vide volontairement : les référentiels (app_config, véhicules, pannes,
+-- numéros d'urgence, …) sont créés et peuplés par les migrations versionnées
+-- de supabase/migrations/, appliquées automatiquement par `supabase db push`
+-- et `supabase db reset` AVANT ce fichier.
+-- ============================================================================
