@@ -12,6 +12,7 @@ class AuthSnapshot {
     this.role,
     this.inscriptionComplete = false,
     this.isAdmin = false,
+    this.compteVerifie = true,
   });
 
   /// Visiteur non connecté.
@@ -23,6 +24,7 @@ class AuthSnapshot {
     required this.role,
     required this.inscriptionComplete,
     this.isAdmin = false,
+    this.compteVerifie = true,
   }) : connected = true;
 
   final bool connected;
@@ -35,6 +37,11 @@ class AuthSnapshot {
 
   /// Résultat de la RPC `is_admin` (seulement calculé pour les routes /admin).
   final bool isAdmin;
+
+  /// E-mail ou téléphone confirmé côté Supabase. Un compte dont la session
+  /// est ouverte mais non vérifiée n'accède à aucun écran, pas même à la
+  /// création de profil (/register/*).
+  final bool compteVerifie;
 }
 
 /// Garde de routage pure : décide, sans effet de bord, si un emplacement est
@@ -48,10 +55,13 @@ class AuthSnapshot {
 ///  3. Profil incomplet → le formulaire d'inscription de son application.
 ///  4. La carte '/' est publique pour l'app client ; les autres applications
 ///     y sont renvoyées à leur porte ou leur espace.
+///  5. Session ouverte mais compte non vérifié (OTP non confirmé) → la porte :
+///     aucun écran protégé ni création de profil tant que le code n'est pas
+///     confirmé.
 class RouteGuard {
   RouteGuard._();
 
-  /// Routes accessibles sans compte. `/debug` n'est ajouté qu'en development.
+  /// Routes accessibles sans compte.
   static List<String> publics({bool releaseMode = false}) => [
     '/',
     '/explore',
@@ -63,8 +73,6 @@ class RouteGuard {
     '/pro/register',
     '/driver/login',
     '/forgot-password',
-    // Route debug réservée au build development (jamais en release).
-    if (!releaseMode) '/debug',
     '/admin/login',
     '/sos',
     '/emergency',
@@ -116,6 +124,15 @@ class RouteGuard {
   }) {
     if (location == '/explore') return '/';
     if (location == '/') return _racine(flavor, auth, isWeb);
+
+    // 2.3 Compte non vérifié : tout renvoyer à la porte (y compris /register/*,
+    // normalement public). Si l'emplacement est déjà la porte, ne pas
+    // rediriger (éviter une boucle de redirection).
+    if (!auth.compteVerifie) {
+      final porte = _porte(location, flavor);
+      if (porte != location) return porte;
+    }
+
     if (estPublic(location, releaseMode: releaseMode)) return null;
 
     if (!auth.connected) return _porte(location, flavor);

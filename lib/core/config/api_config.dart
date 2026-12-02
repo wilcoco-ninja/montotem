@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 
 /// Configuration centralisée des services externes MONTOTEM
 /// (Supabase + KKiaPay). Plus aucun backend Django.
@@ -40,7 +41,7 @@ class ApiConfig {
     }
 
     if (missing.isNotEmpty) {
-      debugPrint('⚠️ Configuration manquante : ${missing.join(', ')}');
+      AppLog.erreur('ApiConfig', 'Configuration manquante', missing.join(', '));
       return false;
     }
     return true;
@@ -56,12 +57,11 @@ class ApiConfig {
 
   static void logConfig() {
     if (!kDebugMode) return;
-    debugPrint('╔══════════════════════════════════════════╗');
-    debugPrint('║         MONTOTEM Configuration           ║');
-    debugPrint('╠══════════════════════════════════════════╣');
-    debugPrint('║ Environment: ${isProduction ? 'PRODUCTION' : 'DEVELOPMENT'}');
-    debugPrint('║ KKiaPay: ${isKkiapaySandbox ? 'Sandbox' : 'Production'}');
-    debugPrint('║ Supabase: ${supabaseUrl.isNotEmpty ? 'OK' : 'Missing'}');
-    debugPrint('╚══════════════════════════════════════════╝');
+    AppLog.info(
+      'ApiConfig',
+      'Environment: ${isProduction ? 'PRODUCTION' : 'DEVELOPMENT'} — '
+          'KKiaPay: ${isKkiapaySandbox ? 'Sandbox' : 'Production'} — '
+          'Supabase: ${supabaseUrl.isNotEmpty ? 'OK' : 'Missing'}',
+    );
   }
 }
