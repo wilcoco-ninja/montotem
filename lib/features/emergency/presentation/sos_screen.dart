@@ -137,12 +137,9 @@ class _SosScreenState extends State<SosScreen> {
       WakelockPlus.enable();
     } catch (_) {}
     setState(() {});
-    _partageSub = gps.demarrer().listen(
-      (p) {
-        if (mounted) setState(() => _pos = p);
-      },
-      onError: (_) {},
-    );
+    _partageSub = gps.demarrer().listen((p) {
+      if (mounted) setState(() => _pos = p);
+    }, onError: (_) {});
     _chronoPartage = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
