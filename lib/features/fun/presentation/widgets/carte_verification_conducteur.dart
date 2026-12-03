@@ -164,7 +164,7 @@ class CarteVerificationConducteur extends StatelessWidget {
         child: Image.network(
           url,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => CircleAvatar(
+          errorBuilder: (_, _, _) => CircleAvatar(
             radius: 30,
             backgroundColor: scheme.primary.withValues(alpha: 0.12),
             child: Icon(Icons.person_rounded, size: 30, color: scheme.primary),
