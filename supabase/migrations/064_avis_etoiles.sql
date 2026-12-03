@@ -326,6 +326,13 @@ end;
 $$;
 
 -- 9. Cartes de la carte/liste : nombre d'avis à côté de la note -----------------
+-- Le type de retour gagne la colonne nb_avis : PostgreSQL refuse de
+-- changer le type d'une fonction existante (SQLSTATE 42P13). On supprime
+-- donc la version antérieure (045/08/16) avant de la recréer, puis on
+-- rétablit les droits posés par 045.
+drop function if exists public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+);
 create or replace function public.providers_in_bounds(
   p_min_lat double precision,
   p_min_lng double precision,
@@ -390,7 +397,15 @@ as $$
    order by (pv.palier = 'premium') desc nulls last, pv.note_moyenne desc
    limit least(greatest(coalesce(p_limit, 400), 1), 2000);
 $$;
+revoke all on function public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+) from public, anon;
+grant execute on function public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+) to authenticated;
 
+-- Même cause : providers_nearby gagne nb_avis dans son type de retour.
+drop function if exists public.providers_nearby();
 create or replace function public.providers_nearby()
 returns table (
   id                   uuid,
