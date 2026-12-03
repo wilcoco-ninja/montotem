@@ -923,6 +923,29 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               style: TextStyle(fontSize: 13, color: context.textSecondary),
             ),
           ],
+          const SizedBox(height: 8),
+          // Réponse QCM du client « Comment payez-vous ? » : visible AVANT
+          // d'accepter, pour éviter toute surprise à la fin de la course.
+          Row(
+            children: [
+              Icon(
+                n.payment.mobileMoney
+                    ? Icons.phone_android_rounded
+                    : Icons.payments_outlined,
+                size: 16,
+                color: context.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                n.payment.libelle,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: context.textSecondary,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
           Row(
             children: [
