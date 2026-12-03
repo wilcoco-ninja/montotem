@@ -183,32 +183,35 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
     // 10 s d'inactivité, thème inchangé.
     return EcranSuiviActif(
       child: Scaffold(
-      appBar: AppBar(title: const Text('Aller vers les secours')),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final lateral =
-              constraints.maxWidth >= 720 ||
-              constraints.maxWidth > constraints.maxHeight;
-          final carte = _carte(moi, lignes);
-          final panneau = _panneau(moi, pays, lateral: lateral);
-          if (lateral) {
-            final largeurPanneau = math.min(constraints.maxWidth * 0.42, 460.0);
-            return Row(
+        appBar: AppBar(title: const Text('Aller vers les secours')),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final lateral =
+                constraints.maxWidth >= 720 ||
+                constraints.maxWidth > constraints.maxHeight;
+            final carte = _carte(moi, lignes);
+            final panneau = _panneau(moi, pays, lateral: lateral);
+            if (lateral) {
+              final largeurPanneau = math.min(
+                constraints.maxWidth * 0.42,
+                460.0,
+              );
+              return Row(
+                children: [
+                  Expanded(child: carte),
+                  SizedBox(width: largeurPanneau, child: panneau),
+                ],
+              );
+            }
+            return Column(
               children: [
-                Expanded(child: carte),
-                SizedBox(width: largeurPanneau, child: panneau),
+                Expanded(flex: 4, child: carte),
+                Expanded(flex: 5, child: panneau),
               ],
             );
-          }
-          return Column(
-            children: [
-              Expanded(flex: 4, child: carte),
-              Expanded(flex: 5, child: panneau),
-            ],
-          );
-        },
+          },
+        ),
       ),
-    ),
     );
   }
 

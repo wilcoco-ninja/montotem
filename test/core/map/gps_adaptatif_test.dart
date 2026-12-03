@@ -39,16 +39,19 @@ void main() {
       expect(v, 0);
     });
 
-    test('les réglages par défaut couvrent 1 s en mouvement et 5-10 s à l\'arrêt', () {
-      final gps = GpsAdaptatif();
-      // Haute précision, filtre fin : position fraîche ≈ chaque seconde.
-      expect(gps.filtreRapide, lessThanOrEqualTo(10));
-      // À l'arrêt : battement dans la fourchette 5-10 s demandée.
-      expect(gps.coeurArret.inSeconds, greaterThanOrEqualTo(5));
-      expect(gps.coeurArret.inSeconds, lessThanOrEqualTo(10));
-      // Hystérésis : on ne bascule pas en éco avant ~20 s d'arrêt.
-      expect(gps.dureeArret.inSeconds, greaterThanOrEqualTo(15));
-      expect(gps.seuilMouvement, greaterThan(gps.seuilArret));
-    });
+    test(
+      'les réglages par défaut couvrent 1 s en mouvement et 5-10 s à l\'arrêt',
+      () {
+        final gps = GpsAdaptatif();
+        // Haute précision, filtre fin : position fraîche ≈ chaque seconde.
+        expect(gps.filtreRapide, lessThanOrEqualTo(10));
+        // À l'arrêt : battement dans la fourchette 5-10 s demandée.
+        expect(gps.coeurArret.inSeconds, greaterThanOrEqualTo(5));
+        expect(gps.coeurArret.inSeconds, lessThanOrEqualTo(10));
+        // Hystérésis : on ne bascule pas en éco avant ~20 s d'arrêt.
+        expect(gps.dureeArret.inSeconds, greaterThanOrEqualTo(15));
+        expect(gps.seuilMouvement, greaterThan(gps.seuilArret));
+      },
+    );
   });
 }

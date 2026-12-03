@@ -312,40 +312,40 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
     // tamisé après 10 s d'inactivité), thème inchangé.
     return EcranSuiviActif(
       child: Scaffold(
-      appBar: AppBar(title: const Text('Course')),
-      body: _loading && r == null
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null && r == null
-          ? Center(
-              child: SingleChildScrollView(
-                child: ErrorState(message: _error!, onRetry: _charger),
-              ),
-            )
-          : r == null
-          ? const SizedBox.shrink()
-          : LayoutBuilder(
-              builder: (context, c) {
-                final lateral = c.maxWidth >= 720 || c.maxWidth > c.maxHeight;
-                if (lateral) {
-                  return Row(
+        appBar: AppBar(title: const Text('Course')),
+        body: _loading && r == null
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null && r == null
+            ? Center(
+                child: SingleChildScrollView(
+                  child: ErrorState(message: _error!, onRetry: _charger),
+                ),
+              )
+            : r == null
+            ? const SizedBox.shrink()
+            : LayoutBuilder(
+                builder: (context, c) {
+                  final lateral = c.maxWidth >= 720 || c.maxWidth > c.maxHeight;
+                  if (lateral) {
+                    return Row(
+                      children: [
+                        Expanded(child: _carte(r)),
+                        SizedBox(
+                          width: math.min(c.maxWidth * 0.42, 460.0),
+                          child: _panneau(r, lateral: true),
+                        ),
+                      ],
+                    );
+                  }
+                  return Column(
                     children: [
-                      Expanded(child: _carte(r)),
-                      SizedBox(
-                        width: math.min(c.maxWidth * 0.42, 460.0),
-                        child: _panneau(r, lateral: true),
-                      ),
+                      Expanded(flex: 4, child: _carte(r)),
+                      Expanded(flex: 5, child: _panneau(r)),
                     ],
                   );
-                }
-                return Column(
-                  children: [
-                    Expanded(flex: 4, child: _carte(r)),
-                    Expanded(flex: 5, child: _panneau(r)),
-                  ],
-                );
-              },
-            ),
-    ),
+                },
+              ),
+      ),
     );
   }
 

@@ -151,9 +151,7 @@ class RideService {
       // Hors ligne ou réseau instable : rendu depuis le dernier état connu.
       final brut = LocalCache.instance.lire(cle);
       if (brut == null) rethrow;
-      return Ride.fromJson(
-        Map<String, dynamic>.from(jsonDecode(brut) as Map),
-      );
+      return Ride.fromJson(Map<String, dynamic>.from(jsonDecode(brut) as Map));
     }
   });
 
