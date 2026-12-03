@@ -7,9 +7,9 @@ void main() {
     'EcranSuiviActif : voile tamisé après inactivité, levé au moindre contact',
     (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: Scaffold(
-            body: EcranSuiviActif(child: const Center(child: Text('carte'))),
+            body: EcranSuiviActif(child: Center(child: Text('carte'))),
           ),
         ),
       );
@@ -39,9 +39,9 @@ void main() {
     'EcranSuiviActif : pas de voile si l\'utilisateur touche l\'écran souvent',
     (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: Scaffold(
-            body: EcranSuiviActif(child: const Center(child: Text('carte'))),
+            body: EcranSuiviActif(child: Center(child: Text('carte'))),
           ),
         ),
       );
