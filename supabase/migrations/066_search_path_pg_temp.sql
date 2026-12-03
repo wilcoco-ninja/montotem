@@ -22,12 +22,16 @@
 
 begin;
 
+-- NB : proconfig stocke la valeur de search_path telle quelle — un chemin
+-- vide (`set search_path = ''`) est stocké `search_path=""` (avec guillemets).
+-- On traite donc `""` comme « chemin vide » (→ convention du dépôt + pg_temp),
+-- on ignore les guillemets pour détecter un pg_temp déjà présent, et on
+-- réinjecte le chemin ORIGINAL (guillemets préservés) en y ajoutant pg_temp.
 do $$
 declare
-  r            record;
-  chemin       text;
-  elements     text[];
-  nouveau      text;
+  r      record;
+  chemin text;
+  nouveau text;
 begin
   for r in
     select p.oid,
@@ -50,22 +54,25 @@ begin
        limit 1;
     end if;
 
-    if chemin is null then
-      -- Aucun search_path figé : adopter la convention du dépôt + pg_temp.
+    if chemin is null or not exists (
+      select 1
+        from unnest(string_to_array(chemin, ',')) as x
+       where btrim(x) not in ('', '""')
+    ) then
+      -- Aucun search_path figé (ou vide) : convention du dépôt + pg_temp.
       execute format(
         'alter function %I.%I(%s) set search_path = public, extensions, pg_temp',
         r.schema, r.proname, r.identite
       );
+    elsif exists (
+      select 1
+        from unnest(string_to_array(chemin, ',')) as x
+       where replace(btrim(x), '"', '') = 'pg_temp'
+    ) then
+      -- pg_temp déjà présent : rien à faire.
+      continue;
     else
-      elements := array(
-        select btrim(x)
-          from unnest(string_to_array(chemin, ',')) as x
-         where btrim(x) <> ''
-      );
-      if 'pg_temp' = any(elements) then
-        continue;
-      end if;
-      nouveau := array_to_string(array_append(elements, 'pg_temp'), ', ');
+      nouveau := btrim(chemin) || ', pg_temp';
       execute format(
         'alter function %I.%I(%s) set search_path = %s',
         r.schema, r.proname, r.identite, nouveau
