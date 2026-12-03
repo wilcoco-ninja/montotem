@@ -62,7 +62,11 @@ class _EcranSuiviActifState extends State<EcranSuiviActif>
       unawaited(
         WakelockPlus.disable().catchError((Object e) {
           // Web ou plateforme sans support : l'écran s'éteint normalement.
-          developer.log('Libération wakelock', error: e, name: 'EcranSuiviActif');
+          developer.log(
+            'Libération wakelock',
+            error: e,
+            name: 'EcranSuiviActif',
+          );
         }),
       );
     } catch (e) {
@@ -90,7 +94,11 @@ class _EcranSuiviActifState extends State<EcranSuiviActif>
       unawaited(
         WakelockPlus.enable().catchError((Object e) {
           // Web, émulateur, plugin indisponible : on continue sans verrou.
-          developer.log('Activation wakelock', error: e, name: 'EcranSuiviActif');
+          developer.log(
+            'Activation wakelock',
+            error: e,
+            name: 'EcranSuiviActif',
+          );
         }),
       );
     } catch (e) {

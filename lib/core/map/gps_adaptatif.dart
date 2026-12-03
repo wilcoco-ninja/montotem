@@ -64,9 +64,7 @@ class GpsAdaptatif {
     required double distanceMetres,
     required Duration duree,
   }) {
-    if (!vitesseCapteur.isNaN &&
-        vitesseCapteur > 0.05 &&
-        vitesseCapteur < 70) {
+    if (!vitesseCapteur.isNaN && vitesseCapteur > 0.05 && vitesseCapteur < 70) {
       return vitesseCapteur;
     }
     if (duree.inMilliseconds <= 0) return 0;
@@ -115,21 +113,18 @@ class GpsAdaptatif {
             distanceFilter: filtreRapide,
           );
     try {
-      _abonnement = Geolocator.getPositionStream(
-        locationSettings: reglages,
-      ).listen(
-        _surPosition,
-        onError: (Object e) {
-          developer.log('Flux GPS', error: e, name: 'GpsAdaptatif');
-        },
-      );
+      _abonnement = Geolocator.getPositionStream(locationSettings: reglages)
+          .listen(
+            _surPosition,
+            onError: (Object e) {
+              developer.log('Flux GPS', error: e, name: 'GpsAdaptatif');
+            },
+          );
     } catch (e) {
       developer.log('GPS indisponible', error: e, name: 'GpsAdaptatif');
     }
     _coeur?.cancel();
-    _coeur = _eco
-        ? Timer.periodic(coeurArret, (_) => _battement())
-        : null;
+    _coeur = _eco ? Timer.periodic(coeurArret, (_) => _battement()) : null;
   }
 
   void _surPosition(Position p) {
