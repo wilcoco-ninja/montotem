@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import 'package:montotem/core/constants/app_constants.dart';
+import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
@@ -624,7 +625,7 @@ class _MapTab extends StatelessWidget {
               decoration: BoxDecoration(
                 color: _MC.danger,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
+                border: Border.all(color: AppColors.surfaceLight, width: 2),
                 boxShadow: [
                   BoxShadow(
                     color: _MC.danger.withValues(alpha: 0.6),
@@ -635,7 +636,7 @@ class _MapTab extends StatelessWidget {
               child: const Icon(
                 Icons.location_on_rounded,
                 size: 18,
-                color: Colors.white,
+                color: AppColors.surfaceLight,
               ),
             ),
           ),
@@ -664,7 +665,7 @@ class _MapTab extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: couleur,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(color: AppColors.surfaceLight, width: 2),
                   boxShadow: [
                     BoxShadow(
                       color: couleur.withValues(alpha: 0.65),
@@ -675,7 +676,7 @@ class _MapTab extends StatelessWidget {
                 child: const Icon(
                   Icons.build_rounded,
                   size: 16,
-                  color: Colors.white,
+                  color: AppColors.surfaceLight,
                 ),
               ),
             ),

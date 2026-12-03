@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/theme/console_palette.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
@@ -161,13 +163,13 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen>
   Color _couleurStatut(Prestataire p, MissionStatus? etat) {
     if (etat != null) {
       return switch (etat) {
-        MissionStatus.accepted => Colors.blue,
-        MissionStatus.arrived => Colors.orange,
-        MissionStatus.working => Colors.deepOrange,
-        _ => p.disponible ? Colors.teal : Colors.grey,
+        MissionStatus.accepted => ConsolePalette.accent,
+        MissionStatus.arrived => ConsolePalette.warn,
+        MissionStatus.working => ConsolePalette.danger,
+        _ => p.disponible ? ConsolePalette.live : ConsolePalette.inkFaint,
       };
     }
-    return p.disponible ? Colors.teal : Colors.grey;
+    return p.disponible ? ConsolePalette.live : ConsolePalette.inkFaint;
   }
 
   String _libelleStatut(Prestataire p, MissionStatus? etat) {
@@ -240,7 +242,7 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen>
           if (_errorMessage != null)
             Positioned.fill(
               child: ColoredBox(
-                color: Colors.black45,
+                color: Totem.nuit.withValues(alpha: 0.6),
                 child: Center(
                   child: ContentWidth(
                     maxWidth: 420,
@@ -313,7 +315,7 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen>
                 children: [
                   StatusPill(
                     label: '${p.noteMoyenne.toStringAsFixed(1)} / 5',
-                    color: Colors.amber.shade800,
+                    color: ConsolePalette.warn,
                     icon: Icons.star_rounded,
                   ),
                   StatusPill(
@@ -346,7 +348,7 @@ class _StatutMarker extends StatelessWidget {
       Icons.location_on,
       size: 40,
       color: couleur,
-      shadows: const [Shadow(blurRadius: 4, color: Colors.black38)],
+      shadows: const [Shadow(blurRadius: 4, color: Totem.nuit)],
     );
   }
 }
@@ -365,7 +367,7 @@ class StatusPillOnMap extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
+            color: Totem.nuit.withValues(alpha: 0.6),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -385,11 +387,11 @@ class _Legende extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const entries = <String, Color>{
-      'Disponible': Colors.teal,
-      'En route': Colors.blue,
-      'Sur place': Colors.orange,
-      'En travail': Colors.deepOrange,
-      'Hors ligne': Colors.grey,
+      'Disponible': ConsolePalette.live,
+      'En route': ConsolePalette.accent,
+      'Sur place': ConsolePalette.warn,
+      'En travail': ConsolePalette.danger,
+      'Hors ligne': ConsolePalette.inkFaint,
     };
     return Container(
       padding: const EdgeInsets.all(12),
@@ -398,7 +400,7 @@ class _Legende extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
+            color: Totem.nuit.withValues(alpha: 0.6),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),

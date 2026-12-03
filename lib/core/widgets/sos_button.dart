@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 
 /// Surface de frappe minimale des boutons SOS (dp).
 const double _sosMinTap = 52;
@@ -40,7 +41,7 @@ class SosAppBarButton extends StatelessWidget {
             label: const Text('SOS'),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.emergency,
-              foregroundColor: Colors.white,
+              foregroundColor: AppColors.surfaceLight,
               minimumSize: const Size(96, _sosMinTap),
               padding: const EdgeInsets.symmetric(horizontal: 16),
               shape: _sosShape,
@@ -83,7 +84,11 @@ class SosBanner extends StatelessWidget {
             padding: EdgeInsets.all(18),
             child: Row(
               children: [
-                Icon(Icons.emergency_rounded, color: Colors.white, size: 44),
+                Icon(
+                  Icons.emergency_rounded,
+                  color: AppColors.surfaceLight,
+                  size: 44,
+                ),
                 SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -92,7 +97,7 @@ class SosBanner extends StatelessWidget {
                       Text(
                         'Urgence vitale ?',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppColors.surfaceLight,
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
                         ),
@@ -101,7 +106,7 @@ class SosBanner extends StatelessWidget {
                       Text(
                         'Accident, pompiers, police, ambulance : appuyez ici',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppColors.surfaceLight,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           height: 1.3,
@@ -112,7 +117,7 @@ class SosBanner extends StatelessWidget {
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color: Colors.white,
+                  color: AppColors.surfaceLight,
                   size: 32,
                 ),
               ],
@@ -267,9 +272,9 @@ class _SosFab extends StatelessWidget {
           child: Material(
             color: AppColors.emergency,
             elevation: 8,
-            shadowColor: Colors.black.withValues(alpha: 0.5),
+            shadowColor: Totem.nuit.withValues(alpha: 0.5),
             shape: const CircleBorder(
-              side: BorderSide(color: Colors.white, width: 3),
+              side: BorderSide(color: AppColors.surfaceLight, width: 3),
             ),
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -284,7 +289,7 @@ class _SosFab extends StatelessWidget {
                   child: Text(
                     'SOS',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: AppColors.surfaceLight,
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.5,

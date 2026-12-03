@@ -91,7 +91,8 @@ class _PropositionFormState extends State<_PropositionForm> {
     return SafeArea(
       child: ContentWidth(
         maxWidth: 560,
-        child: Padding(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -10,6 +10,7 @@ import 'package:montotem/core/map/gps_adaptatif.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
@@ -241,7 +242,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
                     ? AppTheme.primaryColor
                     : AppTheme.warningColor,
                 strokeWidth: 6,
-                borderColor: Colors.white,
+                borderColor: AppColors.surfaceLight,
                 borderStrokeWidth: 2,
               ),
             ],
@@ -254,7 +255,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
               height: 52,
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceLight,
                   shape: BoxShape.circle,
                   border: Border.all(color: _lieu.kind.couleur, width: 3.5),
                 ),
@@ -272,9 +273,9 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
                 height: 32,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.blue,
+                    color: Totem.lagunePale,
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
+                    border: Border.all(color: AppColors.surfaceLight, width: 3),
                   ),
                 ),
               ),
@@ -309,7 +310,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
             : const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
+            color: Totem.nuit.withValues(alpha: 0.35),
             blurRadius: 20,
             offset: lateral ? const Offset(-4, 0) : const Offset(0, -4),
           ),

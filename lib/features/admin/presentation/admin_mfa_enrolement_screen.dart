@@ -218,7 +218,7 @@ class _AdminMfaEnrolementScreenState extends State<AdminMfaEnrolementScreen> {
                             QrImageView(
                               data: _enrolement!.uri,
                               size: 200,
-                              backgroundColor: Colors.white,
+                              backgroundColor: AppColors.surfaceLight,
                             ),
                             const SizedBox(height: 12),
                             Text(

@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import 'package:montotem/core/accessibility/accessibility_controller.dart';
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/console_palette.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
@@ -363,13 +365,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     QuickTile(
                       icon: Icons.currency_exchange_rounded,
                       label: 'Finance & commissions',
-                      color: Colors.indigo,
+                      color: AppColors.navy,
                       onTap: () => context.push('/admin/finance'),
                     ),
                     QuickTile(
                       icon: Icons.map_outlined,
                       label: 'Suivi live',
-                      color: Colors.teal,
+                      color: Totem.palmeFonce,
                       onTap: () => context.push('/admin/tracking'),
                     ),
                     QuickTile(
@@ -381,19 +383,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     QuickTile(
                       icon: Icons.people_outline_rounded,
                       label: 'Utilisateurs',
-                      color: Colors.deepPurple,
+                      color: ConsolePalette.purple,
                       onTap: () => context.push('/admin/users'),
                     ),
                     QuickTile(
                       icon: Icons.sell_outlined,
                       label: 'Tarifs & prix',
-                      color: Colors.green,
+                      color: AppColors.success,
                       onTap: () => context.push('/admin/tariffs'),
                     ),
                     QuickTile(
                       icon: Icons.settings_outlined,
                       label: 'Paramètres admin',
-                      color: Colors.blueGrey,
+                      color: AppColors.textTertiaryLight,
                       onTap: () => context.push('/admin/settings'),
                     ),
                     QuickTile(
@@ -405,7 +407,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     QuickTile(
                       icon: Icons.admin_panel_settings_outlined,
                       label: 'Rôles & postes',
-                      color: Colors.deepPurple,
+                      color: ConsolePalette.purple,
                       onTap: () => context.push('/admin/roles'),
                     ),
                     QuickTile(
@@ -455,11 +457,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 children: [
                   const PulseDot(color: AppColors.success),
                   const SizedBox(width: 8),
-                  Expanded(
+                  const Expanded(
                     child: Text(
                       'MON-TOTEM • PRODUCTION CONTROL',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.9),
+                        color: ConsolePalette.onHero90,
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 2.2,
@@ -468,7 +470,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   IconButton(
                     iconSize: 24,
-                    color: Colors.white,
+                    color: ConsolePalette.onHero,
                     tooltip: 'Accessibilité',
                     icon: const Icon(Icons.text_increase_rounded),
                     onPressed: () => showAccessibilitySheet(context),
@@ -476,7 +478,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   const SizedBox(width: 4),
                   IconButton(
                     iconSize: 24,
-                    color: Colors.white,
+                    color: ConsolePalette.onHero,
                     tooltip: 'Actualiser',
                     icon: const Icon(Icons.refresh_rounded),
                     onPressed: () => _chargerDonnees(),
@@ -487,7 +489,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const Text(
                 'Tableau de bord central',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: ConsolePalette.onHero,
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                 ),
@@ -495,8 +497,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const SizedBox(height: 4),
               Text(
                 _dateLongue(),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
+                style: const TextStyle(
+                  color: ConsolePalette.onHero85,
                   fontSize: 15,
                 ),
               ),
@@ -521,11 +523,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF1E40AF), Color(0xFF2563EB)],
+              colors: [
+                ConsolePalette.serieFroideProfond,
+                ConsolePalette.serieFroide,
+              ],
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.blue.withValues(alpha: 0.25),
+                color: ConsolePalette.serieFroide.withValues(alpha: 0.25),
                 blurRadius: 18,
                 offset: const Offset(0, 6),
               ),
@@ -537,12 +542,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
+                  color: ConsolePalette.onHero18,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
                   Icons.radar_rounded,
-                  color: Colors.white,
+                  color: ConsolePalette.onHero,
                   size: 32,
                 ),
               ),
@@ -554,7 +559,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     Text(
                       'Ouvrir la Tour de Contrôle',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: ConsolePalette.onHero,
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
@@ -563,7 +568,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     Text(
                       'Supervision géolocalisée en direct, gestion financière et arbitrage',
                       style: TextStyle(
-                        color: Colors.white70,
+                        color: ConsolePalette.onHero70,
                         fontSize: 14,
                         height: 1.3,
                       ),
@@ -573,7 +578,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               const Icon(
                 Icons.arrow_forward_ios_rounded,
-                color: Colors.white,
+                color: ConsolePalette.onHero,
                 size: 20,
               ),
             ],
@@ -753,7 +758,7 @@ class _ActionCard extends StatelessWidget {
                 child: Text(
                   '$count',
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: ConsolePalette.onHero,
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),

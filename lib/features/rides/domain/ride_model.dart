@@ -105,7 +105,7 @@ enum RideStatus {
   };
 
   Color get couleur => switch (this) {
-    RideStatus.requested => Colors.blueGrey,
+    RideStatus.requested => AppColors.textTertiaryLight,
     RideStatus.accepted => AppColors.navy,
     RideStatus.arrived => AppColors.amber,
     RideStatus.inProgress => AppColors.amber,

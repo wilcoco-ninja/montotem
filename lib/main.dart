@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart'; // ✅ corrigé
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +22,7 @@ import 'core/router/app_router.dart';
 import 'core/storage/local_cache.dart';
 import 'core/storage/session_securisee.dart';
 import 'core/tracking/suivi_premier_plan.dart';
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/app_logger.dart';
 import 'core/widgets/sos_button.dart';
@@ -48,6 +50,17 @@ Future<void> runMonTotemApp() async {
   await runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+
+      // Portrait verrouillé sur toute l'application : les écrans MonTotem
+      // sont conçus en vertical (aucun besoin explicite de paysage). Evite
+      // les mises en page cassées en rotation sur téléphones et pliables.
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+      // Edge-to-edge Android : l'app dessine sous la barre d'état et la
+      // barre de gestes (encoches gérées par SafeArea dans les écrans).
+      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
       ErrorWidget.builder = (FlutterErrorDetails details) {
         if (kReleaseMode) return const SizedBox.shrink();
@@ -293,6 +306,7 @@ class MonTotemApp extends StatelessWidget {
       builder: (context, child) {
         final media = MediaQuery.of(context);
         final power = context.watch<PowerModeController>();
+        final a11y = context.watch<AccessibilityController>();
         final router = AppRouter.router;
 
         // Le thème suit l'espace de la route affichée : client (lagune),
@@ -312,6 +326,7 @@ class MonTotemApp extends StatelessWidget {
         return MediaQuery(
           data: media.copyWith(
             disableAnimations: media.disableAnimations || power.ecoActive,
+            textScaler: scalerContraint(media.textScaler, a11y.factor),
           ),
           child: sosVisible
               ? SosOverlay(
@@ -359,7 +374,7 @@ class _StartupErrorApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Scaffold(
-        backgroundColor: const Color(0xFFFFF3F3),
+        backgroundColor: AppColors.erreurFond,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(32),
@@ -370,7 +385,7 @@ class _StartupErrorApp extends StatelessWidget {
                   const Icon(
                     Icons.error_outline,
                     size: 64,
-                    color: Color(0xFFE53935),
+                    color: AppColors.emergency,
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -402,19 +417,19 @@ class _InlineErrorBox extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
-      color: const Color(0xFFFFF3F3),
+      color: AppColors.erreurFond,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.error_outline, color: Color(0xFFE53935), size: 18),
+              Icon(Icons.error_outline, color: AppColors.emergency, size: 18),
               SizedBox(width: 6),
               Text(
                 'Erreur d\'affichage',
                 style: TextStyle(
-                  color: Color(0xFFE53935),
+                  color: AppColors.emergency,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -423,7 +438,10 @@ class _InlineErrorBox extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             details.exceptionAsString(),
-            style: const TextStyle(fontSize: 11, color: Colors.black87),
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondaryLight,
+            ),
           ),
         ],
       ),
