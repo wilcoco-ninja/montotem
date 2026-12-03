@@ -18,17 +18,34 @@ create table if not exists public.notifications (
   created_at   timestamptz not null default now()
 );
 
--- 2. Création de la fonction notify_user si elle manque
-create or replace function public.notify_user(
-  p_user uuid, p_type text, p_title text, p_body text, p_data jsonb default '{}'::jsonb
-) returns void
-language sql
-security definer
-set search_path = ''
-as $$
-  insert into public.notifications (recipient_id, admins_only, type, title, body, payload)
-  values (p_user, false, p_type, p_title, p_body, coalesce(p_data, '{}'::jsonb));
-$$;
+-- 2. La fonction notify_user est déjà créée par la migration 011 (avec
+--    p_body default null). Ne jamais faire create or replace avec une
+--    signature différente : PostgreSQL refuse de retirer un DEFAULT
+--    existant (SQLSTATE 42P13). On ne crée que si elle manque, avec la
+--    même signature que 011.
+do $do$
+begin
+  if not exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'notify_user'
+  ) then
+    create function public.notify_user(
+      p_user uuid, p_type text, p_title text,
+      p_body text default null, p_data jsonb default '{}'::jsonb
+    ) returns void
+    language sql
+    security definer
+    set search_path = ''
+    as $fn$
+      insert into public.notifications (recipient_id, admins_only, type, title, body, payload)
+      values (p_user, false, p_type, p_title, p_body, coalesce(p_data, '{}'::jsonb));
+    $fn$;
+  end if;
+end
+$do$;
 
 commit;
 
