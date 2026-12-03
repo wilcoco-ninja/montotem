@@ -167,6 +167,8 @@ class Ride {
     this.clientPhone,
     this.providerPhone,
     this.providerMomo,
+    this.providerPhoto,
+    this.providerPlaque,
     this.reviewed = false,
   });
 
@@ -209,6 +211,8 @@ class Ride {
       providerName: j['provider_name'] as String?,
       clientPhone: j['client_phone'] as String?,
       providerPhone: j['provider_phone'] as String?,
+      providerPhoto: j['provider_photo'] as String?,
+      providerPlaque: j['provider_plaque'] as String?,
       providerMomo: j['provider_momo'] is Map
           ? MomoAccount.fromJson(
               Map<String, dynamic>.from(j['provider_momo'] as Map),
@@ -252,6 +256,11 @@ class Ride {
   final String? clientPhone;
   final String? providerPhone;
   final MomoAccount? providerMomo;
+
+  /// Vérification (item 4) : photo de profil et plaque du conducteur,
+  /// révélées au client après acceptation (ride_build_json, F-32).
+  final String? providerPhoto;
+  final String? providerPlaque;
 
   /// Avis déjà envoyé par le client pour cette course terminée.
   final bool reviewed;

@@ -20,8 +20,21 @@
 
 begin;
 
--- 1. Plans d'abonnement : gestion admin uniquement (via RPC/console service_role)
-revoke insert, update, delete, truncate on public.subscription_plans from anon, authenticated;
+-- 1. Plans d'abonnement : gestion admin uniquement (via RPC/console
+--    service_role). La table est créée par la migration 10_ qui s'applique
+--    APRÈS 062 dans l'ordre lexicographique des fichiers : on ne révoque
+--    que si la table existe déjà (base fraîche).
+do $do$
+begin
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public' and table_name = 'subscription_plans'
+  ) then
+    revoke insert, update, delete, truncate
+      on public.subscription_plans from anon, authenticated;
+  end if;
+end
+$do$;
 
 -- 2. Grand livre : append-only côté serveur uniquement
 revoke insert, update, delete, truncate on public.ledger_entries from anon, authenticated;
