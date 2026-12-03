@@ -154,9 +154,7 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
       }
       final l = Map<String, dynamic>.from(lignes.first);
       final opts = (l['options'] as List? ?? const [])
-          .map(
-          (o) => '${Map<String, dynamic>.from(o as Map)['libelle'] ?? ''}',
-        )
+          .map((o) => '${Map<String, dynamic>.from(o as Map)['libelle'] ?? ''}')
           .where((s) => s.isNotEmpty)
           .toList();
       setState(() {
