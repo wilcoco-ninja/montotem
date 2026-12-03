@@ -44,7 +44,23 @@ insert into public.metier (code, libelle, source, actif) values
 on conflict (code) do nothing;
 
 -- -----------------------------------------------------------------------------
--- 2. competence_metier — correspondance métier ↔ compétence SOS, extraite
+-- 2. Rattrapage des compétences ajoutées par les scripts manuels F-22/F-23 :
+--    en base FRAÎCHE (ci.yml, supabase db reset) seules les 13 compétences de
+--    20260415000001 existent ; l'insertion de competence_metier ci-dessous
+--    référence 6 codes supplémentaires (SQLSTATE 23503 sinon). Insertion
+--    verbatim, idempotente (no-op si F-22/F-23 déjà passés).
+-- -----------------------------------------------------------------------------
+insert into sos_competences (code, libelle) values
+  ('LIVRAISON_CARBURANT', 'Livraison de carburant express (panne sèche)'),
+  ('SOUDURE_CHASSIS',     'Soudeur / réparation châssis & benne (tricycles)'),
+  ('DIAG_ELECTRONIQUE',   'Mécatronicien : diagnostic électronique OBD2 / ECU'),
+  ('INJECTION_DIESEL',    'Diéséliste : pompes & injecteurs haute pression'),
+  ('HYDRAULIQUE_PL',      'Hydraulicien PL : vérins, flexibles, bennes, hayons'),
+  ('CARROSSERIE_TOLE',    'Tôlier-peintre : carrosserie & peinture')
+on conflict (code) do update set libelle = excluded.libelle;
+
+-- -----------------------------------------------------------------------------
+-- 3. competence_metier — correspondance métier ↔ compétence SOS, extraite
 --    VERBATIM des dérivations existantes (F-22 puis F-23). Les métiers
 --    experts reprennent la famille 'garage' (provider_kind_from_metier, F-23) ;
 --    le libellé exact d'origine est conservé dans metier_libelle.
@@ -84,14 +100,14 @@ cross join lateral unnest(m.skills) as s(skill_code)
 on conflict (metier_code, competence_code) do nothing;
 
 -- -----------------------------------------------------------------------------
--- 3. Extension additive de sos_competences (traçabilité).
+-- 4. Extension additive de sos_competences (traçabilité).
 -- -----------------------------------------------------------------------------
 alter table public.sos_competences add column if not exists source text;
 alter table public.sos_competences add column if not exists a_verifier boolean;
 alter table public.sos_competences add column if not exists actif boolean;
 
 -- -----------------------------------------------------------------------------
--- 4. RLS + grants + admin + audit (r4/r6).
+-- 5. RLS + grants + admin + audit (r4/r6).
 -- -----------------------------------------------------------------------------
 alter table public.metier            enable row level security;
 alter table public.competence_metier enable row level security;
