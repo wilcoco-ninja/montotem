@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/core/power/ecran_suivi_actif.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/tracking/suivi_premier_plan.dart';
@@ -307,7 +308,10 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
   @override
   Widget build(BuildContext context) {
     final r = _r;
-    return Scaffold(
+    // Conducteur en course : écran maintenu allumé (wakelock + voile
+    // tamisé après 10 s d'inactivité), thème inchangé.
+    return EcranSuiviActif(
+      child: Scaffold(
       appBar: AppBar(title: const Text('Course')),
       body: _loading && r == null
           ? const Center(child: CircularProgressIndicator())
@@ -341,6 +345,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
                 );
               },
             ),
+    ),
     );
   }
 
