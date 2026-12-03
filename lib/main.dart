@@ -19,6 +19,7 @@ import 'core/payments/moneroo_gateway.dart';
 import 'core/payments/payment_gateway.dart';
 import 'core/power/power_mode_controller.dart';
 import 'core/router/app_router.dart';
+import 'core/state/machine_etats.dart';
 import 'core/storage/local_cache.dart';
 import 'core/storage/session_securisee.dart';
 import 'core/tracking/suivi_premier_plan.dart';
@@ -42,6 +43,29 @@ import 'features/rides/data/ride_service.dart';
 Future<void> bootstrap(AppFlavor flavor) async {
   AppFlavor.current = flavor;
   await runMonTotemApp();
+}
+
+/// Règles du protocole nuit définies dans le backoffice (app_config :
+/// `nuit_debut_heure` / `nuit_fin_heure`). Jamais bloquante : hors ligne ou
+/// en cas d'erreur, la fenêtre par défaut 21 h – 5 h reste active.
+Future<void> _chargerReglesNuit() async {
+  try {
+    final lignes = await Supabase.instance.client
+        .from('app_config')
+        .select('key, value_int')
+        .inFilter('key', ['nuit_debut_heure', 'nuit_fin_heure']);
+    int? debut;
+    int? fin;
+    for (final l in lignes) {
+      final v = (l['value_int'] as num?)?.toInt();
+      if (v == null) continue;
+      if (l['key'] == 'nuit_debut_heure') debut = v;
+      if (l['key'] == 'nuit_fin_heure') fin = v;
+    }
+    if (debut != null && fin != null) ModeNuit.regler(debut, fin);
+  } catch (_) {
+    // Silencieux : le protocole par défaut reste actif.
+  }
 }
 
 /// Ancien `main()` renommé pour éviter le conflit avec les fichiers
@@ -228,6 +252,10 @@ Future<void> runMonTotemApp() async {
               ProCompteService.rejouerDossier,
             );
           OutboxService.instance.demarrer();
+          // Règles du protocole nuit pilotables depuis le backoffice
+          // (app_config : nuit_debut_heure / nuit_fin_heure). Silencieux :
+          // le défaut 21 h – 5 h reste actif si la lecture échoue.
+          await _chargerReglesNuit();
         } catch (e, stackTrace) {
           developer.log(
             'Erreur initialisation stockage local / outbox',

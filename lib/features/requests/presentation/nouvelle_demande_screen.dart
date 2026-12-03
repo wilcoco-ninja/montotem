@@ -6,6 +6,7 @@ import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/glissiere_confirmation.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/provider/data/provider_catalog_service.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart'
@@ -112,6 +113,24 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
         km != null &&
         f.rayonMaxKm > 0 &&
         km * _facteurRoute > f.rayonMaxKm;
+  }
+
+  /// Délai d'approche estimé du dépanneur (distance route à 25 km/h),
+  /// même formule que le suivi de demande. Null : position inconnue.
+  int? get _delaiApprocheMinutes {
+    final km = _distanceKm;
+    if (km == null) return null;
+    return (km * _facteurRoute / 25 * 60).ceil();
+  }
+
+  /// Ligne récapitulative au-dessus de la glissière : tarif total + délai
+  /// d'approche estimé (le prix reste le même que le récapitulatif).
+
+  String get _ligneTotal {
+    final total = _totalPrestations + (_fraisDeplacement ?? 0);
+    final delai = _delaiApprocheMinutes;
+    final suffixe = delai == null ? '' : ' · ≈ $delai min d\'approche';
+    return 'Total : ${TravelFee.fcfa(total)}$suffixe';
   }
 
   void _basculer(ServiceTarif s) {
@@ -222,17 +241,34 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
                         const SizedBox(height: 8),
                         _recapitulatif(fiche, scheme),
                         const SizedBox(height: 16),
-                        AppButton(
-                          label: 'Commander et payer le déplacement',
-                          icon: Icons.lock_outline_rounded,
-                          loading: _envoi,
-                          onPressed:
-                              (_choix.isEmpty ||
-                                  !fiche.accepteMobileMoney ||
-                                  _horsRayon)
-                              ? null
-                              : _envoyer,
-                        ),
+                        if (_choix.isEmpty ||
+                            !fiche.accepteMobileMoney ||
+                            _horsRayon)
+                          AppButton(
+                            label: 'Commander et payer le déplacement',
+                            icon: Icons.lock_outline_rounded,
+                            loading: _envoi,
+                            onPressed: null,
+                          )
+                        else ...[
+                          // Validation sécurisée (même geste que la course) :
+                          // tarif total + délai d'approche estimés affichés,
+                          // puis un glissement délibéré au lieu d'un tap.
+                          Text(
+                            _ligneTotal,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          GlissiereConfirmation(
+                            libelle: 'Glisser pour commander le dépannage',
+                            chargee: _envoi,
+                            onConfirm: _envoyer,
+                          ),
+                        ],
                         const SizedBox(height: 10),
                         Text(
                           'Prix fixes, sans négociation. Le déplacement se '

@@ -162,13 +162,40 @@ abstract final class MachineEtats {
       de == vers || de.transitions.contains(vers);
 }
 
-/// Protocole nuit (21 h 00 – 05 h 00) : référence unique pour le bandeau
-/// de sécurité, le partage de position en direct et la priorisation des
-/// prestataires vérifiés.
+/// Protocole nuit (21 h 00 – 05 h 00 par défaut) : référence unique pour le
+/// bandeau de sécurité, le partage de position en direct et la priorisation
+/// des prestataires vérifiés.
+///
+/// Les heures sont pilotables depuis le backoffice (app_config, clés
+/// `nuit_debut_heure` / `nuit_fin_heure`, audit trail automatique) : elles
+/// sont chargées au démarrage de l'application puis appliquées via [regler].
 abstract final class ModeNuit {
-  /// L'heure locale est-elle dans le protocole nuit ?
+  static int _debut = 21;
+  static int _fin = 5;
+
+  /// Heure de début du protocole (par défaut 21).
+  static int get debut => _debut;
+
+  /// Heure de fin du protocole (par défaut 5).
+  static int get fin => _fin;
+
+  /// Applique les règles du backoffice. Silencieusement ignoré si la
+  /// fenêtre est incohérente (heures hors 0-23 ou fenêtre nulle) : le
+  /// protocole ne doit jamais être cassé par une erreur de saisie.
+  static void regler(int debut, int fin) {
+    if (debut < 0 || debut > 23 || fin < 0 || fin > 23) return;
+    if (debut == fin) return;
+    _debut = debut;
+    _fin = fin;
+  }
+
+  /// L'heure locale est-elle dans le protocole nuit ? La fenêtre couvre
+  /// normalement minuit (début > fin) mais une fenêtre intra-journalière
+  /// (début < fin) reste correcte.
   static bool actif([DateTime? moment]) {
     final h = (moment ?? DateTime.now()).hour;
-    return h >= 21 || h < 5;
+    return _debut > _fin
+        ? (h >= _debut || h < _fin)
+        : (h >= _debut && h < _fin);
   }
 }
