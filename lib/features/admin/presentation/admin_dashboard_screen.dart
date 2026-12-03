@@ -423,6 +423,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       color: Theme.of(context).colorScheme.error,
                       onTap: () => context.push('/admin/rides'),
                     ),
+                    QuickTile(
+                      icon: Icons.emergency_rounded,
+                      label: 'Alertes SOS',
+                      color: Theme.of(context).colorScheme.error,
+                      onTap: () => context.push('/admin/sos'),
+                    ),
+                    QuickTile(
+                      icon: Icons.tune_rounded,
+                      label: 'Paramètres opérationnels',
+                      color: AppColors.textTertiaryLight,
+                      onTap: () => context.push('/admin/parametres'),
+                    ),
                   ],
                   moyen: 3,
                   grand: 4,

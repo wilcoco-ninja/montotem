@@ -19,6 +19,8 @@ import 'package:montotem/features/admin/presentation/admin_notifications_screen.
 import 'package:montotem/features/admin/presentation/admin_revenue_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_providers_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_settings_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_parametres_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_sos_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_tariffs_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_tracking_screen.dart';
 import 'package:montotem/features/admin/presentation/admin_users_screen.dart';
@@ -536,6 +538,18 @@ class AppRouter {
         path: '/admin/settings',
         builder: (_, _) =>
             const AdminSessionGarde(child: AdminSettingsScreen()),
+      ),
+      // Supervision SOS temps réel : alertes terrain avec GPS exact,
+      // identité du demandeur et statut de prise en charge.
+      GoRoute(
+        path: '/admin/sos',
+        builder: (_, _) => const AdminSessionGarde(child: AdminSosScreen()),
+      ),
+      // Paramètres opérationnels : règles du mode nuit + sondages.
+      GoRoute(
+        path: '/admin/parametres',
+        builder: (_, _) =>
+            const AdminSessionGarde(child: AdminParametresScreen()),
       ),
       GoRoute(
         path: '/admin/tariffs',
