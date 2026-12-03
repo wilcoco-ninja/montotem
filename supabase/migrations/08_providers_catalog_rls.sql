@@ -450,7 +450,6 @@ as $$
     from public.providers pv
     join public.profiles  pf on pf.id = pv.id
    where pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and not pf.is_suspended
      and pv.latitude between p_min_lat and p_max_lat
      and case when p_min_lng <= p_max_lng
@@ -506,7 +505,6 @@ as $$
     from public.providers pv
     join public.profiles  pf on pf.id = pv.id
    where pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and not pf.is_suspended;
 $$;
 
@@ -528,7 +526,6 @@ begin
     join public.profiles  pf on pf.id = pv.id
    where pv.id = p_provider
      and pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and not pf.is_suspended;
   if not found then
     return null;
