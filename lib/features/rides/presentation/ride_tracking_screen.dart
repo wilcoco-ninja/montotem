@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -9,11 +10,15 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/core/power/ecran_suivi_actif.dart';
+import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/features/fun/presentation/widgets/carte_verification_conducteur.dart';
+import 'package:montotem/features/fun/presentation/widgets/espace_apaisement.dart';
 import 'package:montotem/features/fun/presentation/widgets/panneau_attente.dart';
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
@@ -33,6 +38,10 @@ class RideTrackingScreen extends StatefulWidget {
 
 class _RideTrackingScreenState extends State<RideTrackingScreen> {
   static const Distance _distance = Distance();
+
+  /// Item 4 : seuil (en mètres) de fermeture du divertissement pendant
+  /// l'approche du conducteur.
+  static const double _seuilApprocheMetres = 100;
 
   /// Devise de la zone de la course (XOF au Bénin). La ville de prise en
   /// charge sera passée ici quand elle sera connue du parcours client.
@@ -54,6 +63,10 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   String? _error;
 
   bool _avisPasse = false;
+
+  /// Item 4 : le divertissement se ferme DÉFINITIVEMENT dès que le
+  /// conducteur passe sous les 100 m — la vibration ne joue qu'une fois.
+  bool _alerteProximite = false;
 
   @override
   void initState() {
@@ -111,6 +124,28 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
+    // Offline-first : le cache local peint la course AVANT le réseau,
+    // l'interface s'affiche en quelques millisecondes puis se rafraîchit
+    // en tâche de fond dès que Supabase répond.
+    if (_ride == null) {
+      final brutCache = LocalCache.instance.lire(
+        RideService.cleCacheCourse(widget.rideId),
+      );
+      if (brutCache != null) {
+        try {
+          final r = Ride.fromJson(
+            Map<String, dynamic>.from(jsonDecode(brutCache) as Map),
+          );
+          if (mounted) {
+            setState(() {
+              _ride = r;
+              _loading = false;
+              _error = null;
+            });
+          }
+        } catch (_) {}
+      }
+    }
     try {
       final r = await _service.details(widget.rideId);
       if (!mounted) return;
@@ -118,6 +153,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
         _ride = r;
         _error = null;
       });
+      _verifierProximite(r);
       _ajusterCarte();
       if (!_routeDemandee) {
         _routeDemandee = true;
@@ -215,43 +251,99 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   double _metresEntre(LatLng a, LatLng b) =>
       _distance.as(LengthUnit.Meter, a, b);
 
+  /// Divertissement fermé ? Vrai si le verrou de proximité est posé OU si
+  /// la distance live est déjà sous le seuil (double garde : le realtime
+  /// peut livrer une position serrée avant le passage dans _charger).
+  bool _approcheProche(Ride r) {
+    if (_alerteProximite) return true;
+    final d = _distanceApproche(r);
+    return d != null && d <= _seuilApprocheMetres;
+  }
+
+  /// Carte de vérification (item 4) : photo, plaque/identifiant, code de
+  /// sécurité. Données réelles du parcours client ; plaque manquante →
+  /// identifiant court dérivé de l'identifiant du conducteur.
+  Widget _carteVerification(Ride r) {
+    final plaque = (r.providerPlaque ?? '').trim();
+    final id = r.providerId ?? '';
+    final identifiant = id.length >= 6
+        ? 'ID ${id.substring(0, 6).toUpperCase()}'
+        : '';
+    return CarteVerificationConducteur(
+      nom: r.providerName ?? 'Conducteur',
+      photoUrl: (r.providerPhoto ?? '').trim().isEmpty ? null : r.providerPhoto,
+      plaque: plaque.isNotEmpty ? plaque : identifiant,
+      code: (r.otpCode ?? '').trim().isEmpty ? null : r.otpCode,
+      onAppeler: r.providerPhone == null
+          ? null
+          : () => _appeler(r.providerPhone),
+    );
+  }
+
+  /// Distance conducteur → point de départ pendant l'approche, ou null
+  /// hors phase d'approche (recherche, arrivé, en course…).
+  double? _distanceApproche(Ride r) {
+    final prov = r.providerPoint;
+    if (r.status != RideStatus.accepted || prov == null) return null;
+    return _metresEntre(prov, r.pickup);
+  }
+
+  /// Item 4 — transition automatique : dès que le conducteur est à moins
+  /// de 100 m, fermer le divertissement et vibrer (une seule fois). Le
+  /// verrou reste posé jusqu'à la fin de l'écran : pas de clignotement si
+  /// la position oscille autour du seuil.
+  void _verifierProximite(Ride r) {
+    if (_alerteProximite) return;
+    final d = _distanceApproche(r);
+    if (d == null || d > _seuilApprocheMetres) return;
+    _alerteProximite = true;
+    unawaited(HapticFeedback.heavyImpact());
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _ride;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Ma course')),
-      body: _loading && r == null
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null && r == null
-          ? Center(
-              child: SingleChildScrollView(
-                child: ErrorState(message: _error!, onRetry: _charger),
-              ),
-            )
-          : r == null
-          ? const SizedBox.shrink()
-          : LayoutBuilder(
-              builder: (context, c) {
-                final lateral = c.maxWidth >= 720 || c.maxWidth > c.maxHeight;
-                if (lateral) {
-                  return Row(
+    // Écran toujours allumé pendant le suivi de la course (wakelock
+    // logiciel + voile tamisé après 10 s d'inactivité) : le client
+    // garde la carte sous les yeux sans éteindre l'écran ni vider
+    // la batterie. Le thème de l'app n'est pas modifié.
+    return EcranSuiviActif(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Ma course')),
+        body: _loading && r == null
+            ? const Center(child: CircularProgressIndicator())
+            : _error != null && r == null
+            ? Center(
+                child: SingleChildScrollView(
+                  child: ErrorState(message: _error!, onRetry: _charger),
+                ),
+              )
+            : r == null
+            ? const SizedBox.shrink()
+            : LayoutBuilder(
+                builder: (context, c) {
+                  final lateral = c.maxWidth >= 720 || c.maxWidth > c.maxHeight;
+                  if (lateral) {
+                    return Row(
+                      children: [
+                        Expanded(child: _carte(r)),
+                        SizedBox(
+                          width: math.min(c.maxWidth * 0.42, 460.0),
+                          child: _panneau(r, lateral: true),
+                        ),
+                      ],
+                    );
+                  }
+                  return Column(
                     children: [
-                      Expanded(child: _carte(r)),
-                      SizedBox(
-                        width: math.min(c.maxWidth * 0.42, 460.0),
-                        child: _panneau(r, lateral: true),
-                      ),
+                      Expanded(flex: 4, child: _carte(r)),
+                      Expanded(flex: 5, child: _panneau(r)),
                     ],
                   );
-                }
-                return Column(
-                  children: [
-                    Expanded(flex: 4, child: _carte(r)),
-                    Expanded(flex: 5, child: _panneau(r)),
-                  ],
-                );
-              },
-            ),
+                },
+              ),
+      ),
     );
   }
 
@@ -386,11 +478,23 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
               ],
               const SizedBox(height: 12),
               ..._etat(r),
-              // Pendant l'attente (recherche, en route, arrivé, en course),
-              // météo réelle + blagues/devinettes gratuites, à côté de l'ETA.
-              if (r.status == RideStatus.requested || r.status.actif) ...[
+              // Item 4 — pendant l'approche : espace d'apaisement léger
+              // (sondages + blagues/devinettes). Dès que le conducteur passe
+              // sous les 100 m (ou est arrivé) : fermeture automatique du
+              // divertissement, vibration, et carte de vérification seule
+              // (photo, plaque/identifiant, code de sécurité).
+              if (r.status == RideStatus.requested) ...[
                 const SizedBox(height: 12),
                 PanneauAttente(position: r.pickup),
+              ] else if (r.status == RideStatus.accepted) ...[
+                const SizedBox(height: 12),
+                if (_approcheProche(r))
+                  _carteVerification(r)
+                else
+                  EspaceApaisement(position: r.pickup),
+              ] else if (r.status == RideStatus.arrived) ...[
+                const SizedBox(height: 12),
+                _carteVerification(r),
               ],
               const SizedBox(height: 12),
               const SectionTitle('Détails'),
