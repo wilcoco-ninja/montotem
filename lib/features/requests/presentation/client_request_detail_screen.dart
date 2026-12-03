@@ -6,12 +6,17 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/core/power/ecran_suivi_actif.dart';
+import 'package:montotem/core/state/machine_etats.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/features/atelier/presentation/atelier_mission_pieces_panel.dart';
+import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/fun/presentation/widgets/panneau_attente.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
@@ -41,17 +46,39 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
   String? _error;
   bool _avisPasse = false;
 
+  // Socle commun : etat reseau affiche a l'ecran ; au retour du reseau la
+  // machine a etats cliente se resynchronise avec celle du depanneur.
+  bool _horsLigne = false;
+  StreamSubscription<bool>? _connSub;
+
   @override
   void initState() {
     super.initState();
+    // Offline-first : hydratation synchrone depuis le cache Hive (< 500 ms),
+    // puis rafraichissement reseau en tache de fond.
+    final cache = _service.missionDepuisCache(widget.requestId);
+    if (cache != null) {
+      _m = cache;
+      _loading = false;
+    }
     _charger();
     _canal = _service.ecouterMission(widget.requestId, () {
       if (mounted) _charger(silencieux: true);
+    });
+    estHorsLigne().then((v) {
+      if (mounted) setState(() => _horsLigne = v);
+    });
+    // Retour du reseau : resynchronisation immediate de l'etat affiche.
+    _connSub = horsLigneStream().listen((v) {
+      if (!mounted) return;
+      setState(() => _horsLigne = v);
+      if (!v) _charger(silencieux: true);
     });
   }
 
   @override
   void dispose() {
+    _connSub?.cancel();
     final c = _canal;
     if (c != null) _service.arreter(c);
     super.dispose();
@@ -62,6 +89,12 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
+    // Etat reseau : alimente le bandeau hors ligne (donnees datant du
+    // dernier echange reussi).
+    final horsLigne = await OutboxService.reseauIndisponible();
+    if (mounted && horsLigne != _horsLigne) {
+      setState(() => _horsLigne = horsLigne);
+    }
     try {
       final m = await _service.obtenir(widget.requestId);
       if (mounted) {
@@ -127,19 +160,65 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final m = _m;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Suivi de ma demande')),
-      body: _loading && m == null
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null && m == null
-          ? Center(
-              child: SingleChildScrollView(
-                child: ErrorState(message: _error!, onRetry: _charger),
+    // Suivi sur la carte : ecran maintenu allume (wakelock + voile tamise
+    // apres 10 s d'inactivite) sans jamais changer le theme de l'app.
+    return EcranSuiviActif(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Suivi de ma demande')),
+        body: Column(
+          children: [
+            if (_horsLigne && m != null) _bandeauHorsLigne(),
+            Expanded(
+              child: _loading && m == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null && m == null
+                  ? Center(
+                      child: SingleChildScrollView(
+                        child: ErrorState(message: _error!, onRetry: _charger),
+                      ),
+                    )
+                  : m == null
+                  ? const SizedBox.shrink()
+                  : _contenu(m),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bandeau fin affiche quand la mission rendue vient du cache local
+  /// (reseau coupe) : le client sait que les donnees datent du dernier
+  /// echange reussi. Theme inchange (couleurs semantiques du theme).
+  Widget _bandeauHorsLigne() {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              size: 16,
+              color: scheme.onSecondaryContainer,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Hors ligne — dernières données connues',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSecondaryContainer,
+                ),
               ),
-            )
-          : m == null
-          ? const SizedBox.shrink()
-          : _contenu(m),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -195,6 +274,10 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
         : _distance.as(LengthUnit.Kilometer, prov, m.clientPoint);
     final eta = distKm == null ? null : (distKm * 1.25 / 25 * 60).ceil();
     return [
+      if (BandeauSecuriteNuit.dansLeProtocoleNuit()) ...[
+        const BandeauSecuriteNuit(afficherPartage: true),
+        const SizedBox(height: 12),
+      ],
       SoftCard(
         child: Row(
           children: [
@@ -431,14 +514,7 @@ class _Etapes extends StatelessWidget {
       'Réparation en cours',
       'Terminé',
     ];
-    final current = switch (status) {
-      MissionStatus.pending => 0,
-      MissionStatus.accepted => 1,
-      MissionStatus.arrived => 2,
-      MissionStatus.working => 3,
-      MissionStatus.completed => 4,
-      _ => -1,
-    };
+    final current = EtatMission.depuisMission(status.name).etapeMission;
 
     return SoftCard(
       child: Column(

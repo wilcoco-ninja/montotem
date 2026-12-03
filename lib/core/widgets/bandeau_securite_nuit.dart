@@ -13,7 +13,11 @@ import 'package:montotem/core/theme/app_colors.dart';
 /// nuit de la série Travailleur. Un minuteur léger (60 s) bascule son
 /// apparition/disparition sans rebuild du parent.
 class BandeauSecuriteNuit extends StatefulWidget {
-  const BandeauSecuriteNuit({super.key});
+  const BandeauSecuriteNuit({super.key, this.afficherPartage = false});
+
+  /// Côté Client (protocole nuit) : ajoute le bouton « Partager ma
+  /// position » qui ouvre l'écran SOS avec partage direct activé.
+  final bool afficherPartage;
 
   /// L'écran est-il dans le protocole nuit (21 h – 5 h) ?
   static bool dansLeProtocoleNuit([DateTime? moment]) {
@@ -88,7 +92,39 @@ class _BandeauSecuriteNuitState extends State<BandeauSecuriteNuit> {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            if (widget.afficherPartage) ...[
+              Material(
+                color: AppColors.surfaceLight,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => unawaited(context.push('/sos?partage=1')),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.wifi_tethering_rounded,
+                          size: 16,
+                          color: AppColors.navy,
+                        ),
+                        SizedBox(width: 5),
+                        Text(
+                          'Partager ma position',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.navy,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             Material(
               color: AppColors.emergency,
               borderRadius: BorderRadius.circular(18),
