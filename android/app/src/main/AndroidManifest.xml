@@ -11,12 +11,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
 
-    <!-- Avertissement : ne pas renommer le service (contrat flutter_foreground_task). -->
-    <service
-        android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
-        android:foregroundServiceType="location"
-        android:exported="false" />
-
     <queries>
         <intent>
             <action android:name="android.intent.action.DIAL"/>
@@ -36,6 +30,11 @@
         android:label="MonTotem"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Avertissement : ne pas renommer le service (contrat flutter_foreground_task). -->
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="location"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
