@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:material_ui/material_ui.dart';
-
 import 'package:montotem/core/services/photo_service.dart';
+import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/widgets/explication_permission.dart';
 
@@ -238,7 +238,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                         child: const Icon(
                           Icons.check,
                           size: 16,
-                          color: Colors.white,
+                          color: AppColors.surfaceLight,
                         ),
                       ),
                     ),
@@ -258,7 +258,7 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                             child: const Icon(
                               Icons.close,
                               size: 16,
-                              color: Colors.white,
+                              color: AppColors.surfaceLight,
                             ),
                           ),
                         ),

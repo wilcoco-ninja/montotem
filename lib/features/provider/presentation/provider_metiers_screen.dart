@@ -325,7 +325,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
   Widget _carteMetier(ProMetierEtat m) {
     final scheme = Theme.of(context).colorScheme;
     final couleurEtat = switch (m.statut) {
-      'valide' => Colors.green.shade800,
+      'valide' => AppColors.success,
       'refuse' => AppColors.emergencyStrong,
       _ => scheme.onSurface.withValues(alpha: 0.75),
     };
@@ -377,7 +377,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
       avatar: Icon(
         verifiee ? Icons.verified_rounded : Icons.hourglass_top_rounded,
         size: 18,
-        color: verifiee ? Colors.green.shade800 : null,
+        color: verifiee ? AppColors.success : null,
       ),
       label: Text('${c.libelle}\n${c.libelleEtat}'),
     );
@@ -388,7 +388,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     final scheme = Theme.of(context).colorScheme;
     final muted = scheme.onSurface.withValues(alpha: 0.8);
     final couleurEtat = switch (d.statut) {
-      'valide' => Colors.green.shade800,
+      'valide' => AppColors.success,
       'refuse' => AppColors.emergencyStrong,
       'expire' => AppColors.emergency,
       _ => scheme.onSurface.withValues(alpha: 0.75),

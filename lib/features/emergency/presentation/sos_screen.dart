@@ -1045,7 +1045,7 @@ class _TuileUrgence extends StatelessWidget {
             padding: const EdgeInsets.all(18),
             child: Row(
               children: [
-                Icon(type.icone, color: Colors.white, size: 46),
+                Icon(type.icone, color: AppColors.surfaceLight, size: 46),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -1054,7 +1054,7 @@ class _TuileUrgence extends StatelessWidget {
                       Text(
                         type.libelle,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.surfaceLight,
                           fontSize: 21,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1063,7 +1063,7 @@ class _TuileUrgence extends StatelessWidget {
                       Text(
                         type.description,
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.surfaceLight,
                           fontSize: 15.5,
                           height: 1.3,
                         ),
@@ -1073,7 +1073,7 @@ class _TuileUrgence extends StatelessWidget {
                 ),
                 const Icon(
                   Icons.chevron_right_rounded,
-                  color: Colors.white,
+                  color: AppColors.surfaceLight,
                   size: 32,
                 ),
               ],
@@ -1160,7 +1160,7 @@ class _CarteService extends StatelessWidget {
             label: Text('Appeler le $numero'),
             style: FilledButton.styleFrom(
               backgroundColor: kind.couleur,
-              foregroundColor: Colors.white,
+              foregroundColor: AppColors.surfaceLight,
               minimumSize: const Size.fromHeight(58),
               textStyle: const TextStyle(
                 fontSize: 18,

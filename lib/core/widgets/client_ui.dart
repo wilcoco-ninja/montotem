@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/totem_palette.dart';
 
 /// Kit visuel de l'espace CLIENT MONTOTEM.
 ///
@@ -347,7 +348,7 @@ class ClientChip extends StatelessWidget {
           boxShadow: elevated
               ? [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.16),
+                    color: Totem.nuit.withValues(alpha: 0.16),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),
@@ -422,7 +423,7 @@ class ClientRoundButton extends StatelessWidget {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
+              color: Totem.nuit.withValues(alpha: 0.18),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),

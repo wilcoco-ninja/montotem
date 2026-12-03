@@ -30,7 +30,7 @@ enum MissionStatus {
   };
 
   Color get couleur => switch (this) {
-    MissionStatus.pending => Colors.blueGrey,
+    MissionStatus.pending => AppColors.textTertiaryLight,
     MissionStatus.accepted => AppColors.navy,
     MissionStatus.arrived => AppColors.amber,
     MissionStatus.working => AppColors.amber,

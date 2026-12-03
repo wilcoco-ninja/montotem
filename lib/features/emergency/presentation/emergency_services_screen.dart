@@ -267,9 +267,12 @@ class _EmergencyServicesScreenState extends State<EmergencyServicesScreen> {
                       height: 30,
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.blue,
+                          color: AppColors.secoursPolice,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 3),
+                          border: Border.all(
+                            color: AppColors.surfaceLight,
+                            width: 3,
+                          ),
                         ),
                       ),
                     ),
@@ -283,7 +286,7 @@ class _EmergencyServicesScreenState extends State<EmergencyServicesScreen> {
                             context.push('/emergency/route', extra: p.lieu),
                         child: Container(
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.surfaceLight,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: p.lieu.kind.couleur,
@@ -455,13 +458,13 @@ class _BoutonAppel extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: Row(
               children: [
-                Icon(kind.icone, color: Colors.white, size: 34),
+                Icon(kind.icone, color: AppColors.surfaceLight, size: 34),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     kind.libelle,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: AppColors.surfaceLight,
                       fontSize: 19,
                       fontWeight: FontWeight.w800,
                     ),
@@ -470,13 +473,17 @@ class _BoutonAppel extends StatelessWidget {
                 Text(
                   numero,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.surfaceLight,
                     fontSize: 28,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.call_rounded, color: Colors.white, size: 28),
+                const Icon(
+                  Icons.call_rounded,
+                  color: AppColors.surfaceLight,
+                  size: 28,
+                ),
               ],
             ),
           ),

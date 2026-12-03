@@ -257,7 +257,7 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
     final enLigne = info?.disponible == true;
     final peut = info != null && info.conducteur && info.valide;
     final scheme = Theme.of(context).colorScheme;
-    final color = enLigne ? scheme.secondary : Colors.grey;
+    final color = enLigne ? scheme.secondary : context.textTertiary;
 
     return SoftCard(
       child: Row(
@@ -550,7 +550,7 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
               ),
               StatusPill(
                 label: 'Trajet ${formaterDistance(n.tripDistanceM)}',
-                color: Colors.blueGrey,
+                color: AppColors.textTertiaryLight,
                 icon: Icons.route_rounded,
               ),
             ],

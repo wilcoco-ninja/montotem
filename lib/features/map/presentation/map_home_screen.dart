@@ -64,9 +64,9 @@ extension on _Genre {
   /// sélectionnés). Additif — vise ≥ 4,5:1 sur son aplat.
   Color get onColor => switch (this) {
     _Genre.zemidjan => Totem.onSafran,
-    _Genre.cloboto => Colors.white,
-    _Genre.kloboto => Colors.white,
-    _Genre.depanneur => Colors.white,
+    _Genre.cloboto => Totem.onLagune,
+    _Genre.kloboto => Totem.onLagune,
+    _Genre.depanneur => Totem.onLaterite,
   };
 
   /// Pictogramme Totem dédié (même iconographie que l'accueil, le
@@ -1572,7 +1572,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       heroTag: 'sos_client',
       tooltip: 'SOS dépannage d\'urgence',
       backgroundColor: AppColors.emergency,
-      foregroundColor: Colors.white,
+      foregroundColor: AppColors.surfaceLight,
       shape: const CircleBorder(),
       onPressed: () => context.push('/assistant/panne'),
       child: const Icon(Icons.sos_rounded, size: 28),
@@ -1829,7 +1829,7 @@ class _UserDot extends StatelessWidget {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: Colors.blue.withValues(alpha: 0.2),
+          color: Totem.lagunePale.withValues(alpha: 0.2),
           shape: BoxShape.circle,
         ),
         child: Center(
@@ -1837,9 +1837,9 @@ class _UserDot extends StatelessWidget {
             width: 22,
             height: 22,
             decoration: BoxDecoration(
-              color: Colors.blue,
+              color: Totem.lagunePale,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
+              border: Border.all(color: AppColors.surfaceLight, width: 3),
             ),
           ),
         ),
@@ -1861,15 +1861,15 @@ class _ProviderMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ring = disponible ? genre.color : Colors.grey.shade600;
+    final ring = disponible ? genre.color : AppColors.textSecondaryLight;
     return Container(
       decoration: BoxDecoration(
-        color: selected ? ring : Colors.white,
+        color: selected ? ring : AppColors.surfaceLight,
         shape: BoxShape.circle,
         border: Border.all(color: ring, width: 3),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
+            color: Totem.nuit.withValues(alpha: 0.25),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -1878,7 +1878,7 @@ class _ProviderMarker extends StatelessWidget {
       child: TotemIcon(
         genre.glyphe,
         size: selected ? 28 : 22,
-        color: selected ? Colors.white : ring,
+        color: selected ? AppColors.surfaceLight : ring,
       ),
     );
   }

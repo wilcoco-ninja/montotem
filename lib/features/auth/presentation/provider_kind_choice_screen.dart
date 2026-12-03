@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_space.dart';
+import '../../../core/theme/totem_palette.dart';
 import '../../../core/theme/totem_icons.dart';
 
 /// DEUX PORTES — première question après le code SMS d'un futur prestataire.
@@ -22,8 +24,8 @@ import '../../../core/theme/totem_icons.dart';
 class ProviderKindChoiceScreen extends StatelessWidget {
   const ProviderKindChoiceScreen({super.key});
 
-  static const Color _atelier = Color(0xFFFF8A1F);
-  static const Color _onAtelier = Color(0xFF1A1206); // 7,9:1
+  static const Color _atelier = Totem.signalOrange;
+  static const Color _onAtelier = SpaceColors.proOnAccent; // 7,9:1
 
   @override
   Widget build(BuildContext context) {
@@ -81,26 +83,26 @@ class ProviderKindChoiceScreen extends StatelessWidget {
 
                 // ── Porte 1 : Conducteur ───────────────────────────────
                 _Porte(
-                  fond: const Color(0xFF0D0F12),
+                  fond: SpaceColors.driverBg,
                   bord: AppColors.brandYellow,
                   titre: 'JE CONDUIS',
                   sous:
                       'Zémidjan (moto), Cloboto (passagers), '
                       'Kloboto (colis).\nRecevez des courses autour de vous.',
                   couleurTitre: AppColors.brandYellow,
-                  couleurTexte: const Color(0xFFF5F7FA),
+                  couleurTexte: SpaceColors.driverInk,
                   biseaute: true,
                   icones: const [
                     TotemIcon(
                       TotemGlyph.zemidjan,
                       size: 66,
-                      color: Color(0xFFF5F7FA),
+                      color: SpaceColors.driverInk,
                       accent: AppColors.brandYellow,
                     ),
                     TotemIcon(
                       TotemGlyph.kloboto,
                       size: 66,
-                      color: Color(0xFFF5F7FA),
+                      color: SpaceColors.driverInk,
                       accent: AppColors.success,
                     ),
                   ],

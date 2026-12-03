@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/console_palette.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 import 'package:montotem/features/admin/data/admin_service.dart';
@@ -108,13 +110,13 @@ class _LeaderboardTile extends StatelessWidget {
   Color get _rangColor {
     switch (rang) {
       case 1:
-        return const Color(0xFFFFB300);
+        return ConsolePalette.or;
       case 2:
-        return const Color(0xFF90A4AE);
+        return ConsolePalette.argent;
       case 3:
-        return const Color(0xFFCD7F32);
+        return ConsolePalette.bronze;
       default:
-        return Colors.grey.shade400;
+        return AppColors.textTertiaryLight;
     }
   }
 
@@ -186,12 +188,12 @@ class _LeaderboardTile extends StatelessWidget {
                   children: [
                     StatusPill(
                       label: p.noteMoyenne.toStringAsFixed(1),
-                      color: Colors.amber.shade800,
+                      color: AppColors.gold,
                       icon: Icons.star_rounded,
                     ),
                     StatusPill(
                       label: '${p.points} pts',
-                      color: Colors.deepPurple,
+                      color: ConsolePalette.purple,
                       icon: Icons.emoji_events_outlined,
                     ),
                     StatusPill(
@@ -206,7 +208,7 @@ class _LeaderboardTile extends StatelessWidget {
                     ),
                     StatusPill(
                       label: '${p.missionsCompletees} missions',
-                      color: Colors.blueGrey,
+                      color: AppColors.textTertiaryLight,
                       icon: Icons.task_alt_outlined,
                     ),
                   ],

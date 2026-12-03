@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/totem_palette.dart';
 
 /// Glissière « Glisser pour confirmer » (style Uber Driver).
 ///
@@ -72,7 +73,7 @@ class _SwipeToConfirmState extends State<SwipeToConfirm> {
         ? widget.color
         : scheme.onSurface.withValues(alpha: 0.12);
     final texte = actif
-        ? Colors.white
+        ? scheme.onPrimary
         : scheme.onSurface.withValues(alpha: 0.75);
     final libelle = (!widget.enabled && widget.disabledLabel != null)
         ? widget.disabledLabel!
@@ -103,7 +104,7 @@ class _SwipeToConfirmState extends State<SwipeToConfirm> {
                     width: _pad + _knob + _drag,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
+                        color: scheme.onPrimary.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(_hauteur / 2),
                       ),
                     ),
@@ -116,12 +117,12 @@ class _SwipeToConfirmState extends State<SwipeToConfirm> {
                     ),
                     child: Center(
                       child: widget.loading
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 28,
                               height: 28,
                               child: CircularProgressIndicator(
                                 strokeWidth: 3,
-                                color: Colors.white,
+                                color: scheme.onPrimary,
                               ),
                             )
                           : Text(
@@ -164,11 +165,11 @@ class _SwipeToConfirmState extends State<SwipeToConfirm> {
                       width: _knob,
                       height: _knob,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: scheme.onPrimary,
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.25),
+                            color: Totem.nuit.withValues(alpha: 0.25),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),

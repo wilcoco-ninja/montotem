@@ -8,6 +8,8 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/app_space.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
@@ -239,7 +241,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 height: 44,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.2),
+                    color: Totem.lagunePale.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: Center(
@@ -247,9 +249,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       width: 22,
                       height: 22,
                       decoration: BoxDecoration(
-                        color: Colors.blue,
+                        color: Totem.lagunePale,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
+                        border: Border.all(
+                          color: AppColors.surfaceLight,
+                          width: 3,
+                        ),
                       ),
                     ),
                   ),
@@ -301,7 +306,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
+              color: Totem.nuit.withValues(alpha: 0.6),
               blurRadius: 24,
               offset: const Offset(0, -6),
             ),
@@ -333,7 +338,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     ),
                     StatusPill(
                       label: enLigne ? 'En ligne' : 'Hors ligne',
-                      color: enLigne ? AppTheme.successColor : Colors.grey,
+                      color: enLigne
+                          ? AppTheme.successColor
+                          : SpaceColors.driverInkSoft,
                       icon: enLigne
                           ? Icons.wifi_rounded
                           : Icons.wifi_off_rounded,
@@ -417,7 +424,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     backgroundColor: enLigne
                         ? AppTheme.errorColor
                         : AppTheme.successColor,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.surfaceLight,
                   ),
                 ),
               ],

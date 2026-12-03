@@ -5,6 +5,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/theme/app_space.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/features/provider/presentation/widgets/metier_icon.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
@@ -484,7 +486,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
                     selected
                         ? Icons.radio_button_checked_rounded
                         : Icons.radio_button_unchecked_rounded,
-                    color: selected ? AppColors.amber : Colors.grey,
+                    color: selected ? AppColors.amber : SpaceColors.proInkSoft,
                   ),
                 ],
               ),
@@ -986,7 +988,7 @@ class _StepHeader extends StatelessWidget {
                     child: i < current
                         ? const Icon(
                             Icons.check_rounded,
-                            color: Colors.white,
+                            color: Totem.onPalme,
                             size: 24,
                           )
                         : Text(

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
+import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/atelier/presentation/atelier_etagere_publique_section.dart';
@@ -127,12 +128,14 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                 children: [
                   StatusPill(
                     label: _p.noteMoyenne.toStringAsFixed(1),
-                    color: Colors.amber.shade800,
+                    color: AppColors.gold,
                     icon: Icons.star_rounded,
                   ),
                   StatusPill(
                     label: _p.disponible ? 'Disponible' : 'Indisponible',
-                    color: _p.disponible ? scheme.secondary : Colors.grey,
+                    color: _p.disponible
+                        ? scheme.secondary
+                        : context.textTertiary,
                   ),
                   StatusPill(
                     label: '≈ ${widget.distanceKm.toStringAsFixed(1)} km',

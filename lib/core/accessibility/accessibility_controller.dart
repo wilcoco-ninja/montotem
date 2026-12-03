@@ -42,6 +42,31 @@ class AccessibilityController extends ChangeNotifier {
   }
 }
 
+/// Bornes du facteur de grossissement appliqué à l'échelle système.
+///
+/// En dessous de 0,85 le texte devient illisible ; au-dessus de 1,3 les
+/// libellés débordent de leurs zones sur les petits écrans (RenderFlex
+/// overflow). La préférence utilisateur ([TextSizeLevel.tresGrand] par
+/// exemple) s'applique EN PLUS, par choix explicite.
+const double minEchelleTexte = 0.85;
+const double maxEchelleTexte = 1.3;
+
+/// Scaler global de l'application.
+///
+/// L'échelle du système est bornée à l'intervalle [minEchelleTexte,
+/// maxEchelleTexte], puis multipliée par la préférence utilisateur
+/// [facteurUtilisateur] (1,0 par défaut). À appliquer une seule fois, dans
+/// le builder de `MaterialApp.router`, pour que TOUS les écrans en
+/// héritent sans débordement.
+TextScaler scalerContraint(TextScaler systeme, double facteurUtilisateur) {
+  final borne = systeme.clamp(
+    minScaleFactor: minEchelleTexte,
+    maxScaleFactor: maxEchelleTexte,
+  );
+  if (facteurUtilisateur == 1.0) return borne;
+  return TextScaler.linear(borne.scale(16) / 16 * facteurUtilisateur);
+}
+
 Future<void> showAccessibilitySheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,

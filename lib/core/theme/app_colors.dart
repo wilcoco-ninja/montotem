@@ -40,6 +40,10 @@ class AppColors {
   /// sur fond clair = 7,25:1 (AAA en texte rouge).
   static const Color emergencyStrong = Color(0xFFA31515);
 
+  /// Fond rosé de la coque d'erreur (bootstrap et erreurs inline, avant
+  /// tout thème chargé). Utilisé avec [emergency] pour l'icône/le titre.
+  static const Color erreurFond = Color(0xFFFFF3F3);
+
   /// Vert succès. Blanc dessus = 5,13:1 (gros texte seulement).
   static const Color success = Color(0xFF2E7D32);
 
@@ -53,6 +57,16 @@ class AppColors {
   /// Sur navy #0B2545 = 11,2:1 (AAA). Toujours avec du texte navy dessus.
   /// Source unique du jaune : ne plus jamais écrire `Color(0xFFFFC400)`.
   static const Color brandYellow = Color(0xFFFFC400);
+
+  // ── Services de secours (SOS) : identité stable des services officiels.
+  /// Blanc dessus : 6,4:1 (gros texte et icônes).
+  static const Color secoursPolice = Color(0xFF1565C0);
+
+  /// Blanc dessus : 7,7:1 (AAA tout texte).
+  static const Color secoursFeu = Color(0xFFBF360C);
+
+  /// Rouge « accident de la route ». Blanc dessus : 6,6:1 (gros texte).
+  static const Color secoursAccident = Color(0xFFC62828);
 
   // ── Fonctionnelles : TEXTE (AAA) ─────────────────────────────────────────
   static const Color successText = Color(0xFF1B5E20); // 7,3:1 sur bgLight

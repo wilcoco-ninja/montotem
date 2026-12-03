@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_theme.dart';
+import 'package:montotem/core/theme/app_colors.dart';
 
 /// Badges de compatibilité du parcours SOS (phase R4).
 ///
@@ -49,7 +50,7 @@ class SosBadge extends StatelessWidget {
     // critiques — ici on reste vert/ambre).
     final fond = Color.alphaBlend(
       couleur.withValues(alpha: 0.14),
-      Colors.white,
+      AppColors.surfaceLight,
     );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

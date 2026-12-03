@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:montotem/core/theme/app_theme.dart';
+import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/features/sos/data/sos_service.dart';
 import 'package:montotem/features/sos/domain/sos_cycle.dart';
@@ -357,7 +358,7 @@ class _Frise extends StatelessWidget {
                           ? const Icon(
                               Icons.check_rounded,
                               size: 16,
-                              color: Colors.white,
+                              color: AppColors.surfaceLight,
                             )
                           : Text(
                               '${etape + 1}',
