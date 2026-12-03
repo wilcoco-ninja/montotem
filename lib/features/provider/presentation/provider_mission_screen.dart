@@ -23,6 +23,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/travel_fee.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_ui.dart';
+
+import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
+
 import '../../auth/data/location_service.dart';
 import '../../requests/data/mission_service.dart';
 import '../../requests/domain/mission_model.dart';
@@ -708,6 +711,11 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           ),
         ),
       if (avecPoignee) const SizedBox(height: 14),
+      // Protocole nuit : alerte de sécurité + urgence à un geste.
+      if (BandeauSecuriteNuit.dansLeProtocoleNuit()) ...[
+        const BandeauSecuriteNuit(),
+        const SizedBox(height: 10),
+      ],
       Text(
         m.problem,
         style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
