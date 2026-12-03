@@ -45,13 +45,18 @@ class _EcranSuiviActifState extends State<EcranSuiviActif>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _garderAllume();
     _reveiller();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Retour au premier plan : on repart sur un écran net et allumé.
-    if (state == AppLifecycleState.resumed) _reveiller();
+    // Retour au premier plan : certains systèmes retirent le verrou
+    // d'écran pendant l'arrière-plan, on le réarme et on éclaircit.
+    if (state == AppLifecycleState.resumed) {
+      _garderAllume();
+      _reveiller();
+    }
   }
 
   @override
