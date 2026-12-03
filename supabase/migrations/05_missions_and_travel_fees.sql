@@ -65,6 +65,13 @@ create table if not exists public.providers (
   constraint providers_statut_check     check (statut_validation in ('pending', 'approved', 'rejected'))
 );
 
+-- 013_providers.sql crée déjà la table avant 05 (ordre lexicographique
+-- '013' < '05') : le create table if not exists est donc muet. Les deux
+-- colonnes d'abonnement sont ajoutées de façon idempotente (fin_abonnement
+-- sera retirée plus tard par 056_drop_subscription).
+alter table public.providers add column if not exists palier text;
+alter table public.providers add column if not exists fin_abonnement timestamptz;
+
 -- 4. Table des événements de mission si elle n'existe pas
 create table if not exists public.mission_events (
   id         bigint generated always as identity primary key,
