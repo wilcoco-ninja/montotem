@@ -336,7 +336,9 @@ begin
   end if;
 
   if p_decision = 'approved' then
-    v_new_end := greatest(coalesce((select fin_abonnement from public.providers where id = v_req.provider_id), now()), now()) + (v_req.duree_jours || ' days')::interval;
+    -- fin_abonnement retirée de public.providers (056) : la fin de
+    -- période demandée reste enregistrée sur la requête elle-même.
+    v_new_end := now() + (v_req.duree_jours || ' days')::interval;
 
     update public.subscription_requests
        set statut = 'approved',
@@ -346,8 +348,7 @@ begin
      where id = v_req.id;
 
     update public.providers
-       set fin_abonnement = v_new_end,
-           updated_at = now()
+       set updated_at = now()
      where id = v_req.provider_id;
 
     perform public.safe_notify(

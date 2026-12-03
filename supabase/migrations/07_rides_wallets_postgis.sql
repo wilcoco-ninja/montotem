@@ -502,7 +502,6 @@ BEGIN
     SELECT * INTO v_pv FROM public.providers pv
      WHERE pv.id = v_uid
        AND pv.statut_validation = 'approved'
-       AND pv.fin_abonnement > NOW();
     IF NOT FOUND THEN
       RAISE EXCEPTION 'PRESTATAIRE_NON_ACTIF' USING errcode = 'P0001';
     END IF;

@@ -70,7 +70,6 @@ begin
     join public.profiles  pf on pf.id = pv.id
    where pv.id = p_provider
      and pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and not pf.is_suspended;
   if not found then
     return null;
@@ -298,7 +297,6 @@ begin
     join public.profiles  pf on pf.id = pv.id
    where pv.id = p_provider
      and pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and not pf.is_suspended;
   if not found then
     raise exception 'PRESTATAIRE_INTROUVABLE' using errcode = 'P0002';

@@ -50,7 +50,6 @@ create table if not exists public.providers (
   validated_at         timestamptz,
   validated_by         uuid references public.profiles (id),
   palier               text,
-  fin_abonnement       timestamptz,
   note_moyenne         numeric(3, 2) not null default 0,
   clients_satisfaits   integer not null default 0,
   clients_insatisfaits integer not null default 0,
@@ -66,11 +65,9 @@ create table if not exists public.providers (
 );
 
 -- 013_providers.sql crée déjà la table avant 05 (ordre lexicographique
--- '013' < '05') : le create table if not exists est donc muet. Les deux
--- colonnes d'abonnement sont ajoutées de façon idempotente (fin_abonnement
--- sera retirée plus tard par 056_drop_subscription).
+-- '013' < '05') : le create table if not exists est donc muet. La colonne
+-- palier est ajoutée de façon idempotente.
 alter table public.providers add column if not exists palier text;
-alter table public.providers add column if not exists fin_abonnement timestamptz;
 
 -- 4. Table des événements de mission si elle n'existe pas
 create table if not exists public.mission_events (
@@ -161,7 +158,7 @@ begin
   if p_provider = v_uid then raise exception 'PRESTATAIRE_INTROUVABLE' using errcode = 'P0002'; end if;
   
   select * into v_pv from public.providers pv
-   where pv.id = p_provider and pv.statut_validation = 'approved' and pv.fin_abonnement > now();
+   where pv.id = p_provider and pv.statut_validation = 'approved';
   if not found then raise exception 'PRESTATAIRE_INTROUVABLE' using errcode = 'P0002'; end if;
 
   v_km  := round((public.haversine_km(p_lat, p_lng, v_pv.latitude, v_pv.longitude) * 1.25)::numeric, 2);
