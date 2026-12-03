@@ -169,7 +169,10 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
 
   Future<void> _creerSondage() async {
     final q = _question.text.trim();
-    final opts = _options.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
+    final opts = _options
+        .map((c) => c.text.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
     if (q.length < 6) {
       _msg('La question doit faire au moins 6 caractères.');
       return;
@@ -367,7 +370,10 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
           else ...[
             Text(
               _sondageQuestion!,
-              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 6),
             Wrap(

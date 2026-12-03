@@ -39,8 +39,7 @@ class _SosAlerte {
       gpsLng = (j['gps_lng'] as num?)?.toDouble(),
       repere = (j['repere_local'] as String?)?.trim(),
       statut = (j['statut'] as String?) ?? 'ENVOYEE',
-      createdAt =
-          DateTime.tryParse('${j['created_at']}') ?? DateTime.now();
+      createdAt = DateTime.tryParse('${j['created_at']}') ?? DateTime.now();
 
   final String id;
   final String? clientId;
@@ -285,29 +284,25 @@ class _AdminSosScreenState extends State<AdminSosScreen> {
           Row(
             children: [
               OutlinedButton.icon(
-                onPressed:
-                    a.gpsLat == null || a.gpsLng == null
-                        ? null
-                        : () => unawaited(
-                          ouvrirNavigation(
-                            lat: a.gpsLat!,
-                            lng: a.gpsLng!,
-                            libelle: 'Client SOS',
-                          ),
+                onPressed: a.gpsLat == null || a.gpsLng == null
+                    ? null
+                    : () => unawaited(
+                        ouvrirNavigation(
+                          lat: a.gpsLat!,
+                          lng: a.gpsLng!,
+                          libelle: 'Client SOS',
                         ),
+                      ),
                 icon: const Icon(Icons.navigation_rounded, size: 20),
                 label: const Text('Y aller'),
               ),
               const SizedBox(width: 10),
               OutlinedButton.icon(
-                onPressed:
-                    a.clientTel == null || a.clientTel!.isEmpty
-                        ? null
-                        : () => unawaited(
-                          launchUrl(
-                            Uri(scheme: 'tel', path: a.clientTel!),
-                          ),
-                        ),
+                onPressed: a.clientTel == null || a.clientTel!.isEmpty
+                    ? null
+                    : () => unawaited(
+                        launchUrl(Uri(scheme: 'tel', path: a.clientTel!)),
+                      ),
                 icon: const Icon(Icons.call_rounded, size: 20),
                 label: const Text('Appeler'),
               ),
