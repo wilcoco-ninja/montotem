@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/constants/app_constants.dart';
+import 'package:montotem/core/map/gps_adaptatif.dart';
+import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
@@ -16,6 +20,8 @@ import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
+import 'package:montotem/features/emergency/data/emergency_actions.dart'
+    show ouvrirNavigation;
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 
@@ -56,15 +62,31 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   final LocationService _location = LocationService();
   final MapController _map = MapController();
 
+  final GpsAdaptatif _adaptatif = GpsAdaptatif();
+
   StreamSubscription<Position>? _gps;
   Timer? _poll;
 
   DriverInfo? _info;
   List<NearbyRide> _proches = const [];
+  Ride? _courseActive;
   LatLng? _me;
   bool _loading = true;
   bool _toggling = false;
   bool _mapReady = false;
+  bool _gpsOk = true;
+  bool _horsLigne = false;
+
+  /// La carte suit la position GPS ; un geste de la main la libère,
+  /// le bouton recentrer la réattache.
+  bool _suitGps = true;
+
+  /// Courses refusées sur cet écran (en mémoire, le temps de la session) :
+  /// refuser = ne pas prendre la course, elle reste visible des autres
+  /// conducteurs tant que personne ne l'accepte.
+  final Set<String> _refusees = <String>{};
+
+  bool get _enMission => _courseActive != null;
 
   @override
   void initState() {
@@ -80,9 +102,13 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   void dispose() {
     _poll?.cancel();
     _gps?.cancel();
+    unawaited(_adaptatif.arreter());
     _map.dispose();
     super.dispose();
   }
+
+  void _msg(String m) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   Future<void> _charger() async {
     final info = await _driver.charger();
@@ -99,17 +125,31 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       final p = await _location.getCurrentLocation();
       if (!mounted) return;
       final pt = LatLng(p.latitude, p.longitude);
-      setState(() => _me = pt);
+      setState(() {
+        _me = pt;
+        _gpsOk = true;
+      });
       if (_mapReady) _map.move(pt, 14);
-      _gps = _location.watchPosition().listen((Position q) {
-        if (!mounted) return;
-        final n = LatLng(q.latitude, q.longitude);
-        setState(() => _me = n);
-        _envoyerPosition(q);
-      }, onError: (_) {});
+      // GPS adaptatif : ~1 s en mouvement, battement de coeur à l'arrêt.
+      _gps = _adaptatif.demarrer().listen(
+        (Position q) {
+          if (!mounted) return;
+          final n = LatLng(q.latitude, q.longitude);
+          setState(() {
+            _me = n;
+            _gpsOk = true;
+          });
+          if (_suitGps && _mapReady) _map.move(n, 14);
+          _envoyerPosition(q);
+        },
+        onError: (_) {
+          if (mounted) setState(() => _gpsOk = false);
+        },
+      );
       unawaited(_chargerProches());
     } catch (_) {
-      // GPS indisponible : la carte reste sur Cotonou.
+      // GPS indisponible : la carte reste sur Cotonou, le bandeau l'indique.
+      if (mounted) setState(() => _gpsOk = false);
     }
   }
 
@@ -123,17 +163,76 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   Future<void> _chargerProches() async {
     final info = _info;
+    if (info == null || !info.conducteur) return;
+
+    // État réseau : alimente la pastille et le bandeau opérationnel.
+    final horsLigne = await OutboxService.reseauIndisponible();
+    if (mounted && horsLigne != _horsLigne) {
+      setState(() => _horsLigne = horsLigne);
+    }
+
+    // Course en cours : statut « En mission » + carte d'action rapide.
+    try {
+      final uid = _rides.currentUserId;
+      final courses = await _rides.mesCourses();
+      if (!mounted) return;
+      Ride? active;
+      for (final r in courses) {
+        if (r.providerId == uid && !r.status.termine) {
+          active = r;
+          break;
+        }
+      }
+      setState(() => _courseActive = active);
+    } on RideException {
+      // Hors ligne : la dernière course connue reste affichée.
+    }
+
     final me = _me;
-    if (info == null || !info.conducteur || !info.disponible || me == null) {
+    if (!info.disponible || me == null) {
       if (mounted) setState(() => _proches = const []);
       return;
     }
     try {
       final liste = await _rides.proches(lat: me.latitude, lng: me.longitude);
-      if (mounted) setState(() => _proches = liste);
+      if (mounted) {
+        setState(() {
+          _proches = liste
+              .where((n) => !_refusees.contains(n.id))
+              .toList(growable: false);
+        });
+      }
     } on RideException {
       // Erreur transitoire : la prochaine actualisation rechargera.
     }
+  }
+
+  /// Le conducteur ne prend pas cette course : la carte disparaît de la
+  /// liste (en mémoire uniquement, voir [_refusees]).
+  void _refuser(NearbyRide n) {
+    setState(() {
+      _refusees.add(n.id);
+      _proches = _proches.where((e) => e.id != n.id).toList(growable: false);
+    });
+    unawaited(HapticFeedback.selectionClick());
+    unawaited(_chargerProches());
+  }
+
+  /// Itinéraire en 1 clic vers le point de prise en charge (coordonnées
+  /// renvoyées par rides_nearby, migration 20261203000001).
+  Future<void> _yAller(NearbyRide n) async {
+    final lat = n.pickupLat;
+    final lng = n.pickupLng;
+    if (lat == null || lng == null) {
+      _msg('Position de départ inconnue pour cette course.');
+      return;
+    }
+    final ok = await ouvrirNavigation(
+      lat: lat,
+      lng: lng,
+      libelle: 'Prise en charge',
+    );
+    if (!ok && mounted) _msg('Aucune application de navigation trouvée.');
   }
 
   Future<void> _basculer() async {
@@ -226,12 +325,20 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           _mapReady = true;
           if (_me != null) _map.move(_me!, 14);
         },
+        // Un geste de la main libère la carte du suivi GPS.
+        onPositionChanged: (pos, hasGesture) {
+          if (hasGesture && _suitGps && mounted) {
+            setState(() => _suitGps = false);
+          }
+        },
       ),
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'bj.totem.app',
         ),
+        // Offres de course à proximité (points de prise en charge).
+        if (_proches.isNotEmpty) MarkerLayer(markers: _marqueursOffres()),
         if (_me != null)
           MarkerLayer(
             markers: [
@@ -266,28 +373,223 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
   }
 
+  /// Marqueurs des points de prise en charge des offres visibles
+  /// (coordonnées renvoyées par rides_nearby depuis la migration
+  /// 20261203000001 ; les offres sans coordonnées restent hors carte).
+  List<Marker> _marqueursOffres() {
+    final out = <Marker>[];
+    for (final n in _proches) {
+      final lat = n.pickupLat;
+      final lng = n.pickupLng;
+      if (lat == null || lng == null) continue;
+      out.add(
+        Marker(
+          point: LatLng(lat, lng),
+          width: 48,
+          height: 48,
+          alignment: Alignment.topCenter,
+          child: const Icon(
+            Icons.location_on,
+            size: 44,
+            color: AppTheme.errorColor,
+          ),
+        ),
+      );
+    }
+    return out;
+  }
+
+  // ── Barre du haut : statut, capteurs, SOS, profil ────────────────────
+
   Widget _barreHaut() {
+    final bandeau = _bandeauOps;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                _pastilleStatut(),
+                const SizedBox(width: 8),
+                _etatsCapteurs(),
+                const Spacer(),
+                _rond(
+                  icon: Icons.my_location_rounded,
+                  tooltip: 'Recentrer sur ma position',
+                  couleur: Theme.of(context).colorScheme.surface,
+                  iconeCouleur: null,
+                  onTap: () {
+                    setState(() => _suitGps = true);
+                    final me = _me;
+                    if (me != null && _mapReady) _map.move(me, 14);
+                  },
+                ),
+                const SizedBox(width: 8),
+                _rond(
+                  icon: Icons.emergency_rounded,
+                  tooltip: 'Urgence SOS. Ouvrir les secours',
+                  couleur: AppColors.emergency,
+                  iconeCouleur: Colors.white,
+                  onTap: () => context.push('/sos'),
+                ),
+                const SizedBox(width: 8),
+                _rond(
+                  icon: Icons.account_circle_rounded,
+                  tooltip: 'Mon profil',
+                  couleur: Theme.of(context).colorScheme.surface,
+                  iconeCouleur: null,
+                  onTap: () => context.push('/driver/profile'),
+                ),
+              ],
+            ),
+            if (bandeau != null) ...[
+              const SizedBox(height: 6),
+              bandeau,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Statut opérationnel : En mission > En ligne > Hors ligne.
+  Widget _pastilleStatut() {
+    final (String label, Color couleur, IconData icone) = _enMission
+        ? ('En mission', AppTheme.warningColor, Icons.navigation_rounded)
+        : (_info?.disponible ?? false)
+        ? ('En ligne', AppTheme.successColor, Icons.power_rounded)
+        : ('Hors ligne', Colors.blueGrey, Icons.power_off_rounded);
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: StatusPill(label: label, color: couleur, icon: icone),
+      ),
+    );
+  }
+
+  /// État des capteurs terrain : GPS et réseau, lisibles d'un coup d'œil.
+  Widget _etatsCapteurs() {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Tooltip(
+              message: _gpsOk ? 'Position GPS active' : 'GPS indisponible',
+              child: Icon(
+                _gpsOk ? Icons.gps_fixed_rounded : Icons.gps_off_rounded,
+                size: 18,
+                color: _gpsOk ? AppTheme.successColor : AppTheme.errorColor,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Tooltip(
+              message: _horsLigne ? 'Réseau coupé' : 'Réseau actif',
+              child: Icon(
+                _horsLigne ? Icons.wifi_off_rounded : Icons.wifi_rounded,
+                size: 18,
+                color: _horsLigne ? AppTheme.errorColor : AppTheme.successColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bandeau opérationnel urgent : il s'affiche dès que l'état le justifie
+  /// et s'efface automatiquement dès qu'il est résolu (réseau revenu,
+  /// GPS retrouvé, jour levé). Priorité : réseau > GPS > mode nuit.
+  Widget? get _bandeauOps {
+    final maintenant = DateTime.now();
+    final nuit = maintenant.hour >= 21 || maintenant.hour < 5;
+
+    final (IconData, String, Color)? etat = _horsLigne
+        ? (
+            Icons.wifi_off_rounded,
+            'Réseau coupé — les données partiront au retour du réseau',
+            AppTheme.errorColor,
+          )
+        : !_gpsOk
+        ? (
+            Icons.gps_off_rounded,
+            'GPS indisponible — position figée',
+            AppTheme.warningColor,
+          )
+        : nuit
+        ? (
+            Icons.dark_mode_rounded,
+            'Mode nuit (21 h – 5 h) — restez vigilant',
+            AppColors.navy,
+          )
+        : null;
+    if (etat == null) return null;
+    final (icone, texte, fond) = etat;
+    return Material(
+      color: fond,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         child: Row(
           children: [
-            Material(
-              color: Theme.of(context).colorScheme.surface,
-              elevation: 4,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => context.push('/driver/profile'),
-                child: const SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: Icon(Icons.account_circle_rounded, size: 28),
+            Icon(icone, size: 16, color: Colors.white),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                texte,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
                 ),
               ),
             ),
-            const Spacer(),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Bouton rond générique de la barre du haut (52 dp de frappe).
+  Widget _rond({
+    required IconData icon,
+    required String tooltip,
+    required Color couleur,
+    required Color? iconeCouleur,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: couleur,
+      elevation: 4,
+      shape: const CircleBorder(),
+      child: Tooltip(
+        message: tooltip,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Icon(
+              icon,
+              size: 26,
+              color:
+                  iconeCouleur ??
+                  Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
         ),
       ),
     );
@@ -349,7 +651,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 ),
                 _bandeauValidation(Theme.of(context)),
                 const SizedBox(height: 12),
-                if (enLigne) ...[
+                if (_courseActive != null) ...[
+                  _carteCourseActive(_courseActive!),
+                  const SizedBox(height: 12),
+                ],
+                if (enLigne && !_enMission) ...[
                   Row(
                     children: [
                       Expanded(
@@ -530,39 +836,237 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     );
   }
 
+  /// Carte d'offre de mission : type de demande, distance, estimation de
+  /// gain, itinéraire en 1 clic et boutons larges Accepter / Refuser.
   Widget _carteProche(NearbyRide n) {
     final scheme = Theme.of(context).colorScheme;
     return SoftCard(
-      onTap: () => _accepter(n),
-      child: Row(
+      onTap: null,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(n.kind.icone, size: 28, color: scheme.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${n.kind.libelle} · ${TravelFee.fcfa(n.fareFcfa)}',
-                  style: const TextStyle(
-                    fontSize: 16,
+          Row(
+            children: [
+              Icon(n.kind.icone, size: 28, color: scheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      n.kind.libelle,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Départ à ${formaterDistance(n.distanceToPickupM)} · '
+                      'Trajet ${formaterDistance(n.tripDistanceM)}',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                TravelFee.fcfa(n.fareFcfa),
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: AppTheme.successColor,
+                ),
+              ),
+            ],
+          ),
+          if (n.pickupAddress != null && n.pickupAddress!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              n.pickupAddress!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: context.textSecondary),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => unawaited(_yAller(n)),
+                icon: const Icon(Icons.navigation_rounded, size: 20),
+                label: const Text('Itinéraire'),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () => _refuser(n),
+                icon: const Icon(Icons.close_rounded, size: 20),
+                label: const Text('Refuser'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.errorColor,
+                  minimumSize: const Size(64, 52),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                Text(
-                  'Départ à ${formaterDistance(n.distanceToPickupM)} · '
-                  'Trajet ${formaterDistance(n.tripDistanceM)}',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: context.textSecondary,
+              ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                onPressed: () => unawaited(_accepter(n)),
+                icon: const Icon(Icons.check_rounded, size: 20),
+                label: const Text('Accepter'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.successColor,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(64, 52),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const Icon(Icons.chevron_right_rounded),
         ],
       ),
     );
+  }
+
+  /// Course en cours du conducteur : statut, cible et actions rapides
+  /// en 1 clic (itinéraire, contact client, SOS, ouvrir la course).
+  Widget _carteCourseActive(Ride r) {
+    final scheme = Theme.of(context).colorScheme;
+    final enRoute = r.status == RideStatus.inProgress;
+    final cible = enRoute ? r.dropoff : r.pickup;
+    final libelleCible = enRoute ? 'Destination' : 'Prise en charge';
+
+    return SoftCard(
+      onTap: null,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _iconeModeCourse(r.kind, scheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      r.status.libelle,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      r.pickupAddress ?? libelleCible,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: context.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              StatusPill(
+                label: TravelFee.fcfa(r.fareFcfa),
+                color: AppTheme.successColor,
+                icon: Icons.payments_rounded,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _actionRapide(
+                icon: Icons.navigation_rounded,
+                label: 'Itinéraire',
+                onTap: () => unawaited(
+                  ouvrirNavigation(
+                    lat: cible.latitude,
+                    lng: cible.longitude,
+                    libelle: libelleCible,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _actionRapide(
+                icon: Icons.call_rounded,
+                label: 'Appeler',
+                enabled: r.clientPhone != null,
+                onTap: () => unawaited(_appeler(r.clientPhone)),
+              ),
+              const SizedBox(width: 8),
+              _actionRapide(
+                icon: Icons.emergency_rounded,
+                label: 'SOS',
+                onTap: () => unawaited(context.push('/sos')),
+              ),
+              const Spacer(),
+              FilledButton.tonal(
+                onPressed: () => unawaited(context.push('/driver/rides/${r.id}')),
+                child: const Text('Ouvrir'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Action rapide en 1 clic (au moins 48 dp de frappe).
+  Widget _actionRapide({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool enabled = true,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: enabled ? onTap : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 24,
+              color: enabled ? scheme.primary : scheme.onSurface.withValues(alpha: 0.3),
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: enabled ? scheme.onSurface : scheme.onSurface.withValues(alpha: 0.3),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _appeler(String? phone) async {
+    final tel = phone?.replaceAll(RegExp(r'[^\d+]'), '');
+    if (tel == null || tel.isEmpty) {
+      _msg('Numéro du client indisponible.');
+      return;
+    }
+    try {
+      await launchUrl(Uri(scheme: 'tel', path: tel));
+    } catch (_) {
+      _msg('Impossible de lancer l\'appel.');
+    }
   }
 }
