@@ -238,7 +238,7 @@ begin
     select * into v_pv from public.providers pv
      where pv.id = v_uid
        and pv.statut_validation = 'approved'
-       and pv.fin_abonnement > now();
+;
     if not found then
       raise exception 'PRESTATAIRE_NON_ACTIF' using errcode = 'P0001';
     end if;
@@ -428,7 +428,6 @@ begin
       join public.profiles  pf on pf.id = pv.id
      where pv.provider_kind = p_service_kind
        and pv.statut_validation = 'approved'
-       and pv.fin_abonnement > now()
        and pv.disponible
        and not pf.is_suspended
        and pv.id <> v_uid
