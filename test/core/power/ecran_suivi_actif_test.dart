@@ -139,9 +139,7 @@ void main() {
       // Arrêté 11 s sans contact : voile tamisé.
       await tester.pump(const Duration(seconds: 11));
       await tester.pumpAndSettle();
-      var voile = tester.widget<AnimatedOpacity>(
-        find.byType(AnimatedOpacity),
-      );
+      var voile = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
       expect(voile.opacity, 0.45);
 
       // Le véhicule repart : voile levé immédiatement, et le compte à

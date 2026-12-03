@@ -143,9 +143,7 @@ class RideService {
     final brut = LocalCache.instance.lire(cleCacheCourse(id));
     if (brut == null) return null;
     try {
-      return Ride.fromJson(
-        Map<String, dynamic>.from(jsonDecode(brut) as Map),
-      );
+      return Ride.fromJson(Map<String, dynamic>.from(jsonDecode(brut) as Map));
     } catch (_) {
       return null;
     }
