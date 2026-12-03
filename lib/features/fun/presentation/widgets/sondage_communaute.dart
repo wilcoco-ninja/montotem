@@ -152,7 +152,7 @@ class _SondageCommunauteState extends State<SondageCommunaute> {
               ? scheme.secondary.withValues(alpha: 0.12)
               : scheme.surface,
           borderRadius: BorderRadius.circular(12),
-          border: BorderSide(
+          border: Border.all(
             color: choisi ? scheme.secondary : scheme.outlineVariant,
           ),
         ),

@@ -20,7 +20,6 @@ class CarteVerificationConducteur extends StatelessWidget {
     this.photoUrl,
     this.plaque,
     this.code,
-    this.numero,
     this.onAppeler,
   });
 
