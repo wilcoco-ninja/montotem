@@ -49,11 +49,14 @@ $do$;
 
 commit;
 
--- 3. Envoi de la notification de test
-select public.notify_user(
-  '4531149b-e53d-4dc8-a6f2-a02411419547', 
-  'provider_approved', 
-  'Test MONTOTEM',
-  'Si vous lisez ceci, les notifications push fonctionnent.', 
-  '{}'::jsonb
-);
+-- 3. Envoi de la notification de test : À LANCER MANUELLEMENT (SQL Editor)
+--    avec un identifiant utilisateur réel — un UUID codé en dur viole la
+--    clé étrangère sur une base fraîche (SQLSTATE 23503).
+--
+-- select public.notify_user(
+--   '<uuid_utilisateur_reel>',
+--   'provider_approved',
+--   'Test MONTOTEM',
+--   'Si vous lisez ceci, les notifications push fonctionnent.',
+--   '{}'::jsonb
+-- );
