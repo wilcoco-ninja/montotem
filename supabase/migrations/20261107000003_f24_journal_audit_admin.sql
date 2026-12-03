@@ -1,20 +1,14 @@
 -- ============================================================================
--- MonTotem — F-24 : SÉCURISATION RBAC + JOURNAL D'AUDIT ADMIN
+-- 20261107000003 — JOURNAL D'AUDIT ADMIN + RBAC PROVIDER_KIND (conversion F-24)
 -- ============================================================================
--- 1. CORRECTIF CRITIQUE : la contrainte providers_provider_kind_check (013)
---    n'autorisait que 8 kinds alors que le trigger des métiers (F-19/F-23)
---    renvoie AUSSI 'remorquage' et 'lavage' pour
---    « Dépanneuse / Remorquage » et « Lavage auto & moto ».
---    Conséquence : l'inscription d'un pro dépanneuse ou lavage échouait avec
---    une violation de contrainte. La contrainte est réécrite avec les 10 kinds.
---
--- 2. JOURNAL D'AUDIT (Audit Logs) : chaque action sensible de l'admin est
---    journalisée automatiquement (déclencheurs) et sur demande (RPC) :
---      - modification des tarifs / paramètres (app_config),
---      - attribution / retrait de rôles admin (admin_roles),
---      - validation ou rejet d'un profil pro (providers.statut_validation).
---
--- Prérequis : 010 (is_admin/is_super_admin), 013, sql/07. Idempotent.
+-- Conversion versionnée de supabase/scripts/F-24_rbac_audit_admin.sql, exécuté
+-- en production via SQL Editor avant la série r6/r7 (les migrations
+-- 202611080000xx insèrent dans admin_audit_log : cette table doit donc exister
+-- AVANT elles sur une base reconstruite). Idempotent.
+-- Contenu : contrainte providers_provider_kind_check à 10 kinds, table
+-- admin_audit_log (RLS admin, écriture triggers/RPC only), RPC
+-- journaliser_action_admin, déclencheurs d'audit app_config / admin_roles /
+-- providers.
 -- ============================================================================
 
 begin;
@@ -194,12 +188,3 @@ create trigger trg_audit_providers_validation
   for each row execute function public.audit_providers_validation();
 
 commit;
-
--- ── Contrôles (à exécuter après le script) ──
--- select conname, pg_get_constraintdef(oid) from pg_constraint
---  where conname = 'providers_provider_kind_check';
---   attendu : 10 kinds dont remorquage et lavage.
--- insert into public.app_config(key, value_int) values ('_test_audit', 1)
---  on conflict (key) do update set value_int = 1 returning key;
--- select action, cible, created_at from public.admin_audit_log order by id desc limit 3;
--- delete from public.app_config where key = '_test_audit';

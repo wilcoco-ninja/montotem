@@ -1,28 +1,26 @@
 -- ============================================================================
--- MonTotem — F-32 : DIVERTISSEMENT D'ATTENTE + VÉRIFICATION DU CONDUCTEUR
+-- 20261124000001 — F-32 : SONDAGES COMMUNAUTAIRES + VÉRIFICATION DU CONDUCTEUR
 -- ============================================================================
--- Item 4 de la série UX. Deux volets :
+-- Conversion versionnée du script F-32_divertissement_verification.sql
+-- (exécuté en production via SQL Editor, item 4 de la série UX). Deux volets :
 --
---   A. SONDAGES COMMUNAUTAIRES (mini-sondages interactifs pendant l'attente)
---      3 tables (sondage, options, votes) + 2 RPC (lire le sondage actif,
---      voter / changer de vote). Un utilisateur = un vote par sondage,
---      modifiable. Les compteurs ne sont lisibles QUE par les RPC
---      (aucun grant direct sur les votes). Anon : rien.
+--   A. SONDAGES COMMUNAUTAIRES : 3 tables (sondage, options, votes) + 2 RPC
+--      (sondage_actuel, sondage_voter). Un utilisateur = un vote modifiable.
+--      Les compteurs ne sont lisibles QUE par les RPC. Anon : rien.
 --
---   B. CODE DE SÉCURITÉ + VÉRIFICATION DU CONDUCTEUR (item 4, transition
---      à moins de 100 m) :
---      - colonnes otp_code / otp_expires_at sur rides (additives) ;
---      - trigger : le code à 6 chiffres est généré côté serveur au moment
---        où la course passe de 'requested' à 'accepted' — jamais transmis
---        au client par un autre chemin que ride_build_json, jamais lisible
---        en direct ;
---      - ride_build_json enrichi de 4 clés : provider_photo (avatar du
---        conducteur), provider_plaque (véhicule déclaré le plus récent),
---        otp_code + otp_expires_at (client, conducteur et admin uniquement,
---        course active). Les signatures et champs existants sont conservés
---        à l'identique (version « rides_tracking » 20261108000027).
+--   B. CODE DE SÉCURITÉ : colonnes otp_code / otp_expires_at sur rides
+--      (additives) + trigger générant un code à 6 chiffres au passage
+--      'requested' -> 'accepted'.
 --
--- Idempotent. Exécution : Supabase SQL Editor.
+--   C. ride_build_json : version OTP de fin de course (20261123000001, table
+--      ride_otp — cohérente avec ride_confirm_otp) enrichie des clés de
+--      vérification provider_photo / provider_plaque. La version « colonnes »
+--      de F-32 n'est PAS reprise : appliquée après 20261123000001, elle
+--      exposerait un code différent de celui vérifié par ride_confirm_otp et
+--      casserait le flux « Terminer la course » sur une base reconstruite.
+--
+-- Prérequis : 037/061/20261108000027 (rides, profiles, providers, vehicles),
+-- 20261123000001 (ride_otp, ride_confirm_otp). Idempotent.
 -- ============================================================================
 
 begin;
@@ -234,10 +232,20 @@ create trigger trg_rides_otp
   for each row execute function public.ride_genere_otp();
 
 -- ---------------------------------------------------------------------------
--- B.3 — ride_build_json enrichi (photo, plaque, code de sécurité).
---       Reprend à l'identique la version « rides_tracking » (20261108000027)
---       et ajoute 4 clés. Signature inchangée : my_rides, ride_details et
---       l'historique continuent de fonctionner sans modification.
+-- ---------------------------------------------------------------------------
+-- C — ride_build_json : version OTP de fin de course (20261123000001,
+--      table ride_otp) enrichie des deux cles de verification de l'item 4
+--      (provider_photo / provider_plaque).
+--
+--      ATTENTION : on ne reprend PAS la version « colonnes » de F-32 :
+--      appliquee APRES 20261123000001, elle aurait casse le flux « Terminer
+--      la course » (code affiche issu de rides.otp_code genere a
+--      l'acceptation, mais verification faite par ride_confirm_otp contre la
+--      table ride_otp, code genere a 'complete' — deux codes differents).
+--      Le code expose ici reste donc celui de la table ride_otp, cohérent
+--      avec ride_confirm_otp ; les colonnes rides.otp_code / otp_expires_at
+--      et leur trigger (section B) sont conserves pour parite avec la base
+--      de production mais ne sont plus exposes.
 -- ---------------------------------------------------------------------------
 create or replace function public.ride_build_json(
   r        public.rides,
@@ -259,6 +267,9 @@ declare
   v_cname text;
   v_pname text;
   v_momo  jsonb := null;
+  v_otp   public.ride_otp%rowtype;
+  v_otp_code  text := null;
+  v_otp_expires timestamptz := null;
   v_photo  text;
   v_plaque text;
 begin
@@ -274,8 +285,8 @@ begin
     nullif(btrim(coalesce(v_pf.first_name, '') || ' ' || coalesce(v_pf.last_name, '')), ''),
     'Conducteur');
 
-  -- Numéro MoMo du conducteur : uniquement pour le client, après acceptation,
-  -- et seulement s'il correspond à l'opérateur choisi.
+  -- Numero MoMo du conducteur : uniquement pour le client, apres acceptation,
+  -- et seulement s'il correspond a l'operateur choisi.
   if v_reveal
      and r.payment_method <> 'cash'
      and v_pv.momo_numero is not null
@@ -287,8 +298,17 @@ begin
       'titulaire', v_pv.momo_titulaire);
   end if;
 
-  -- Vérification (item 4) : photo de profil + plaque du véhicule déclaré le
-  -- plus récent, révélées au client (ou à l'admin) après acceptation.
+  -- Code de fin de course : client (ou admin) uniquement, statut verifying.
+  if r.status = 'verifying' and (p_admin or v_is_client) then
+    select * into v_otp from public.ride_otp where ride_id = r.id;
+    if found and v_otp.expires_at > now() then
+      v_otp_code    := v_otp.code;
+      v_otp_expires := v_otp.expires_at;
+    end if;
+  end if;
+
+  -- Verification (item 4) : photo de profil + plaque du vehicule declare le
+  -- plus recent, revelees au client (ou a l'admin) apres acceptation.
   if v_reveal and (p_admin or v_is_client) then
     v_photo := v_pf.photo_profil_url;
     select v.plaque into v_plaque
@@ -324,6 +344,8 @@ begin
     'completed_at',    r.completed_at,
     'cancelled_at',    r.cancelled_at,
     'cancel_reason',   r.cancel_reason,
+    'otp_code',        v_otp_code,
+    'otp_expires_at',  v_otp_expires,
     'created_at',      r.created_at,
     'client_name',     v_cname,
     'provider_name',   case when r.provider_id is null then null else v_pname end,
@@ -331,22 +353,15 @@ begin
     'provider_phone',  case when v_reveal and (p_admin or v_is_client)   then v_pf.phone else null end,
     'provider_momo',   v_momo,
     'provider_photo',  case when v_reveal and (p_admin or v_is_client) then v_photo else null end,
-    'provider_plaque', case when v_reveal and (p_admin or v_is_client) then v_plaque else null end,
-    'otp_code',        case when v_reveal and (p_admin or v_is_client or v_is_provider) then r.otp_code else null end,
-    'otp_expires_at',  case when v_reveal and (p_admin or v_is_client or v_is_provider) then r.otp_expires_at else null end
+    'provider_plaque', case when v_reveal and (p_admin or v_is_client) then v_plaque else null end
   );
 end;
 $$;
 
-commit;
+-- Les signatures exposees restent celles de 20261123000001 : la fonction
+-- n'est appelee que par des fonctions security definer (my_rides,
+-- ride_details...) deja revokes des roles externes.
+revoke all on function public.ride_build_json(public.rides, uuid, boolean)
+  from public, anon, authenticated;
 
--- ╌╌ Contrôles (à exécuter après le script) ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
--- select public.sondage_actuel();
---   attendu : le sondage actif avec ses 3 options et voix = 0.
--- select id, otp_code, otp_expires_at from public.rides where status = 'accepted' limit 5;
---   attendu : des codes à 6 chiffres sur les courses acceptées APRÈS le script
---   (les courses déjà acceptées avant n'en ont pas : demander au conducteur
---   d'annuler/reprendre, ou insérer un code à la main pour les tests).
--- select jsonb_build_object('photo', 'provider_photo', 'plaque', 'x') ;
---   (vérification manuelle : ride_details d'une course acceptée doit
---   contenir provider_photo / provider_plaque / otp_code côté client.)
+commit;
