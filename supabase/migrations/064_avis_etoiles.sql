@@ -289,7 +289,7 @@ begin
     join public.profiles  pf on pf.id = pv.id
    where pv.id = p_provider
      and pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
+     -- fin_abonnement retirée (colonne supprimée par 056_drop_subscription)
      and not pf.is_suspended;
   if not found then
     return null;
@@ -326,6 +326,13 @@ end;
 $$;
 
 -- 9. Cartes de la carte/liste : nombre d'avis à côté de la note -----------------
+-- Le type de retour gagne la colonne nb_avis : PostgreSQL refuse de
+-- changer le type d'une fonction existante (SQLSTATE 42P13). On supprime
+-- donc la version antérieure (045/08/16) avant de la recréer, puis on
+-- rétablit les droits posés par 045.
+drop function if exists public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+);
 create or replace function public.providers_in_bounds(
   p_min_lat double precision,
   p_min_lng double precision,
@@ -380,7 +387,6 @@ as $$
     from public.providers pv
     join public.profiles  pf on pf.id = pv.id
    where pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and not pf.is_suspended
      and pv.latitude between p_min_lat and p_max_lat
      and case when p_min_lng <= p_max_lng
@@ -390,7 +396,15 @@ as $$
    order by (pv.palier = 'premium') desc nulls last, pv.note_moyenne desc
    limit least(greatest(coalesce(p_limit, 400), 1), 2000);
 $$;
+revoke all on function public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+) from public, anon;
+grant execute on function public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+) to authenticated;
 
+-- Même cause : providers_nearby gagne nb_avis dans son type de retour.
+drop function if exists public.providers_nearby();
 create or replace function public.providers_nearby()
 returns table (
   id                   uuid,

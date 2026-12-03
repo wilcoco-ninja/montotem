@@ -13,6 +13,7 @@ import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/glissiere_confirmation.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/data/ride_tariff_service.dart';
@@ -205,6 +206,13 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
     return t.isEmpty ? null : t;
   }
 
+  /// Durée estimée du trajet, en minutes (texte vide si inconnue).
+  String _dureeTexte() {
+    final s = _durationSeconds;
+    if (s == null || s <= 0) return '';
+    return ' · ≈ ${(s / 60).ceil()} min';
+  }
+
   Future<void> _envoyer() async {
     FocusScope.of(context).unfocus();
     final d = _depart;
@@ -322,11 +330,19 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
       const SectionTitle('Comment payez-vous ?'),
       _cartePaiement(),
       const SizedBox(height: 20),
-      AppButton(
-        label: 'Demander la course',
-        icon: Icons.send_rounded,
-        loading: _envoi,
-        onPressed: _envoyer,
+      // Validation sécurisée : prix fixe + délai affichés, puis un geste
+      // délibéré (bouton à glisser) au lieu d'un simple tap.
+      Text(
+        'Prix fixe : ${MontantLocal.formater(_tarif, devise: _devise)}'
+        '${_dureeTexte()}',
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 12),
+      GlissiereConfirmation(
+        libelle: 'Glisser pour demander la course',
+        chargee: _envoi,
+        onConfirm: _envoyer,
       ),
       const SizedBox(height: 10),
       Text(
@@ -516,7 +532,8 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
                 child: Text(
                   _calcul || distance == null
                       ? 'Calcul de l\'itinéraire…'
-                      : 'Distance : ${formaterDistance(distance)}',
+                      : 'Distance : ${formaterDistance(distance)}'
+                            '${_dureeTexte()}',
                   style: const TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.w700,

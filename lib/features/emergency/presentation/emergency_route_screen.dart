@@ -6,6 +6,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:montotem/core/map/gps_adaptatif.dart';
+import 'package:montotem/core/power/ecran_suivi_actif.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
@@ -50,6 +52,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
   final CachedTileProvider _tuiles = CachedTileProvider();
 
   StreamSubscription<Position>? _gps;
+  GpsAdaptatif? _adaptatif;
   StreamSubscription<bool>? _connSub;
   Position? _pos;
   bool _horsLigne = false;
@@ -79,6 +82,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
   @override
   void dispose() {
     _gps?.cancel();
+    unawaited(_adaptatif?.arreter());
     _connSub?.cancel();
     _map.dispose();
     super.dispose();
@@ -90,12 +94,11 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
     final a = await SosLocator.actuelle();
     if (mounted && a != null) _surPosition(a);
     try {
-      _gps = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 5,
-        ),
-      ).listen(_surPosition, onError: (_) {});
+      // GPS adaptatif : haute précision (≈ 1 s) en mouvement, économie
+      // (battement 8 s) à l'arrêt — utile quand on guette le départ.
+      final gps = GpsAdaptatif();
+      _adaptatif = gps;
+      _gps = gps.demarrer().listen(_surPosition, onError: (_) {});
     } catch (_) {}
   }
 
@@ -175,31 +178,39 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
       ],
     ];
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Aller vers les secours')),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final lateral =
-              constraints.maxWidth >= 720 ||
-              constraints.maxWidth > constraints.maxHeight;
-          final carte = _carte(moi, lignes);
-          final panneau = _panneau(moi, pays, lateral: lateral);
-          if (lateral) {
-            final largeurPanneau = math.min(constraints.maxWidth * 0.42, 460.0);
-            return Row(
+    // Écran toujours allumé : on suit l'itinéraire de secours, souvent
+    // le téléphone posé sur le guidon. Wakelock + voile tamisé après
+    // 10 s d'inactivité, thème inchangé.
+    return EcranSuiviActif(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Aller vers les secours')),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final lateral =
+                constraints.maxWidth >= 720 ||
+                constraints.maxWidth > constraints.maxHeight;
+            final carte = _carte(moi, lignes);
+            final panneau = _panneau(moi, pays, lateral: lateral);
+            if (lateral) {
+              final largeurPanneau = math.min(
+                constraints.maxWidth * 0.42,
+                460.0,
+              );
+              return Row(
+                children: [
+                  Expanded(child: carte),
+                  SizedBox(width: largeurPanneau, child: panneau),
+                ],
+              );
+            }
+            return Column(
               children: [
-                Expanded(child: carte),
-                SizedBox(width: largeurPanneau, child: panneau),
+                Expanded(flex: 4, child: carte),
+                Expanded(flex: 5, child: panneau),
               ],
             );
-          }
-          return Column(
-            children: [
-              Expanded(flex: 4, child: carte),
-              Expanded(flex: 5, child: panneau),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }

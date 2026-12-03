@@ -154,16 +154,21 @@ Future<void> runMonTotemApp() async {
       }
 
       if (startupError == null) {
-        try {
-          await PushService.instance.init();
-        } catch (e, stackTrace) {
-          developer.log(
-            'Erreur initialisation PushService',
-            error: e,
-            stackTrace: stackTrace,
-            name: 'Main',
-          );
-        }
+        // Le push ne doit pas retarder le premier rendu (< 500 ms) :
+        // initialisation en tâche de fond, erreurs journalisées.
+        unawaited(
+          PushService.instance.init().then(
+            (_) {},
+            onError: (Object e, StackTrace s) {
+              developer.log(
+                'Erreur initialisation PushService',
+                error: e,
+                stackTrace: s,
+                name: 'Main',
+              );
+            },
+          ),
+        );
       }
 
       if (startupError == null) {
