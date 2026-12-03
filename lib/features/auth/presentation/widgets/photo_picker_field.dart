@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:montotem/core/services/photo_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/widgets/explication_permission.dart';
 
 /// Sélecteur de photo — le parent est la source de vérité via [bytes].
