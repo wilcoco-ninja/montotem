@@ -58,6 +58,10 @@ dependencies:
   # NOUVEAU : garde l'écran allumé pendant la balise lumineuse
   wakelock_plus: ^1.2.8
 
+  # NOUVEAU : commande vocale de l'accueil (« Où allez-vous ou de quoi
+  # avez-vous besoin ? » — micro proéminent de la barre flottante)
+  speech_to_text: ^7.5.0
+
   # Internationalisation
   intl: ^0.20.2
 
