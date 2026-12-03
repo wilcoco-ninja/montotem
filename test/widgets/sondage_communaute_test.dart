@@ -7,7 +7,7 @@ import 'package:montotem/features/fun/presentation/widgets/sondage_communaute.da
 /// Service déterministe pour les tests : renvoie ce qu'on lui donne,
 /// sans toucher au réseau.
 class _ServiceFixe extends SondageService {
-  _ServiceFixe(this._actuel, {this.votes});
+  _ServiceFixe(this._actuel, {this.votes = const <String, Sondage>{}});
 
   Sondage? _actuel;
   final Map<String, Sondage> votes;
