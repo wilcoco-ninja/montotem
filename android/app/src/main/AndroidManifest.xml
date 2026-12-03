@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
 
+    <!-- Commande vocale de l'accueil (speech_to_text, micro proéminent) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
     <!-- Suivi de mission au premier plan (flutter_foreground_task, type location) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
