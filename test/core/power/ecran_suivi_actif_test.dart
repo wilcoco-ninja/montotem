@@ -106,10 +106,11 @@ void main() {
       await tester.pump();
 
       // 6 s de route, puis le véhicule s'arrête : le compte à rebours
-      // reprend où il en était (10 s - 6 s = 4 s restantes).
+      // repart du temps restant depuis le dernier contact d'écran
+      // (aucun contact ici, donc ~10 s pleines).
       await tester.pump(const Duration(seconds: 6));
       arrete.value = true;
-      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 11));
       await tester.pumpAndSettle();
       final voile = tester.widget<AnimatedOpacity>(
         find.byType(AnimatedOpacity),
