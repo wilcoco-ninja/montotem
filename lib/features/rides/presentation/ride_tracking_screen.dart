@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
 import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/core/services/routing_service.dart';
@@ -18,6 +19,7 @@ import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/fun/presentation/widgets/carte_verification_conducteur.dart';
 import 'package:montotem/features/fun/presentation/widgets/espace_apaisement.dart';
 import 'package:montotem/features/fun/presentation/widgets/panneau_attente.dart';
@@ -54,6 +56,11 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
 
   RealtimeChannel? _canal;
 
+  // Socle commun : etat reseau affiche a l'ecran et resynchronise la machine
+  // a etats des qu'il revient (realtime + rechargement silencieux).
+  bool _horsLigne = false;
+  StreamSubscription<bool>? _connSub;
+
   Ride? _ride;
   List<LatLng> _route = const [];
   bool _routeDemandee = false;
@@ -76,6 +83,16 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
     // Realtime est la source unique : au changement en base et à chaque
     // (re)souscription (coupure réseau rétablie, reprise d'arrière-plan),
     // l'écran se rafraîchit. Plus de polling périodique en double.
+    estHorsLigne().then((v) {
+      if (mounted) setState(() => _horsLigne = v);
+    });
+    // Retour du reseau : la machine a etats cliente se resynchronise
+    // immediatement avec celle du conducteur (realtime + rechargement).
+    _connSub = horsLigneStream().listen((v) {
+      if (!mounted) return;
+      setState(() => _horsLigne = v);
+      if (!v) _charger(silencieux: true);
+    });
     _canal = _service.ecouterCourse(
       widget.rideId,
       () {
@@ -89,6 +106,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
 
   @override
   void dispose() {
+    _connSub?.cancel();
     final c = _canal;
     if (c != null) _service.arreter(c);
     _map.dispose();
@@ -125,6 +143,12 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
+    // Etat reseau : alimente le bandeau hors ligne (donnees datant du
+    // dernier echange reussi).
+    final horsLigne = await OutboxService.reseauIndisponible();
+    if (mounted && horsLigne != _horsLigne) {
+      setState(() => _horsLigne = horsLigne);
+    }
     // Offline-first : le cache local peint la course AVANT le réseau,
     // l'interface s'affiche en quelques millisecondes puis se rafraîchit
     // en tâche de fond dès que Supabase répond.
@@ -338,12 +362,51 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                   }
                   return Column(
                     children: [
+                      if (_horsLigne) _bandeauHorsLigne(),
                       Expanded(flex: 4, child: _carte(r)),
                       Expanded(flex: 5, child: _panneau(r)),
                     ],
                   );
                 },
               ),
+      ),
+    );
+  }
+
+  /// Bandeau fin affiche quand la course rendue vient du cache local
+  /// (reseau coupe) : le client sait que les donnees datent du dernier
+  /// echange reussi. Theme inchange (couleurs semantiques du theme).
+  Widget _bandeauHorsLigne() {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.secondaryContainer,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              Icon(
+                Icons.cloud_off_rounded,
+                size: 16,
+                color: scheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Hors ligne — dernières données connues',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
