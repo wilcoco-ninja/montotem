@@ -71,7 +71,7 @@ void main() {
           home: Scaffold(
             body: EcranSuiviActif(
               arrete: arrete,
-              child: Center(child: Text('carte')),
+              child: const Center(child: Text('carte')),
             ),
           ),
         ),
@@ -99,7 +99,7 @@ void main() {
           home: Scaffold(
             body: EcranSuiviActif(
               arrete: arrete,
-              child: Center(child: Text('carte')),
+              child: const Center(child: Text('carte')),
             ),
           ),
         ),
@@ -129,7 +129,7 @@ void main() {
           home: Scaffold(
             body: EcranSuiviActif(
               arrete: arrete,
-              child: Center(child: Text('carte')),
+              child: const Center(child: Text('carte')),
             ),
           ),
         ),
