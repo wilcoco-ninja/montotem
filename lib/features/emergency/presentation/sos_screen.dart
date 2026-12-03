@@ -96,8 +96,8 @@ class _SosScreenState extends State<SosScreen> {
         if (!mounted || _partageActif) return;
         _basculerPartage();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text(
+          const SnackBar(
+            content: Text(
               'Partage de position en direct activé (protocole nuit).',
             ),
             backgroundColor: AppColors.navy,
