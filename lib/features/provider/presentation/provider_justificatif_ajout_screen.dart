@@ -3,12 +3,13 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:image_picker/image_picker.dart';
 
 import 'package:montotem/core/security/protection_ecran.dart';
+import 'package:montotem/core/services/photo_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/explication_permission.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
 
 /// Écran « Ajouter un justificatif » (phase R3, point 2).
@@ -36,8 +37,6 @@ class _ProviderJustificatifAjoutScreenState
     extends State<ProviderJustificatifAjoutScreen> {
   late final ProDocumentsService _service =
       widget.service ?? ProDocumentsService();
-
-  final ImagePicker _picker = ImagePicker();
 
   List<TypeJustificatif> _types = [];
   String? _typeChoisi;
@@ -78,27 +77,65 @@ class _ProviderJustificatifAjoutScreenState
     }
   }
 
-  /// Prendre une photo avec l'appareil photo (ImageSource.camera).
-  Future<void> _prendrePhoto() async {
-    await _choisir(
-      () => _picker.pickImage(
-        source: ImageSource.camera,
-        imageQuality: 90,
-        maxWidth: 2000,
-      ),
-    );
-  }
+  /// Prendre une photo avec l'appareil photo — compression et permissions
+  /// déléguées à [PhotoService].
+  Future<void> _prendrePhoto() => _choisirPhoto(SourcePhoto.appareil);
 
-  /// Choisir une image dans la galerie (ImageSource.gallery) — choix distinct
-  /// de l'appareil photo.
-  Future<void> _choisirGalerie() async {
-    await _choisir(
-      () => _picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 90,
-        maxWidth: 2000,
-      ),
-    );
+  /// Choisir une image dans la galerie — choix distinct de l'appareil photo.
+  Future<void> _choisirGalerie() => _choisirPhoto(SourcePhoto.galerie);
+
+  Future<void> _choisirPhoto(SourcePhoto source) async {
+    if (_envoi) return;
+    PhotoPreparee? photo;
+    var message = '';
+    var reglages = false;
+    try {
+      photo = await PhotoService.instance.capturer(
+        source: source,
+        confirmerDemande: () => afficherExplicationPermission(
+          context,
+          'Votre justificatif est photographié avec la caméra ou choisi dans '
+          'votre galerie. MonTotem a besoin de votre autorisation pour y '
+          'accéder ; le document n\'est visible que de vous et de notre '
+          'équipe de vérification.',
+        ),
+      );
+    } on PhotoPermissionException catch (e) {
+      message = e.etat == EtatPermissionPhoto.refusDefinitif
+          ? "L'accès est refusé définitivement. Autorisez-le dans les "
+                'réglages du téléphone pour continuer.'
+          : "L'accès est nécessaire pour choisir une photo. Réessayez.";
+      reglages = e.etat == EtatPermissionPhoto.refusDefinitif;
+    } on PhotoException catch (e) {
+      message = e.message;
+    } catch (_) {
+      message = 'Impossible de charger la photo. Veuillez réessayer.';
+    }
+    if (!mounted) return;
+    if (reglages) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Autorisez la caméra dans les réglages du téléphone pour '
+            'continuer.',
+          ),
+          action: SnackBarAction(
+            label: 'Ouvrir les réglages',
+            onPressed: () => unawaited(PhotoService.instance.ouvrirReglages()),
+          ),
+        ),
+      );
+      return;
+    }
+    if (photo == null) {
+      if (message.isNotEmpty) _msg(message);
+      return;
+    }
+    setState(() {
+      _bytes = photo!.octets;
+      _nomFichier = 'photo_justificatif.jpg';
+      _progression = 0;
+    });
   }
 
   /// Choisir un document (PDF, Word, texte ou image) dans le stockage du
@@ -137,31 +174,6 @@ class _ProviderJustificatifAjoutScreenState
       });
     } catch (_) {
       if (mounted) _msg('Impossible de lire le document choisi.');
-    }
-  }
-
-  Future<void> _choisir(Future<XFile?> Function() selection) async {
-    if (_envoi) return;
-    try {
-      final x = await selection();
-      if (x == null) return;
-      final bytes = await x.readAsBytes();
-      if (!mounted) return;
-      // Refus immédiat des types interdits (le serveur revérifie).
-      if (TypeFichierPro.depuisNom(x.name) == null) {
-        _msg(
-          'Type de fichier non autorisé : joignez une image (JPEG, PNG, '
-          'WebP), un PDF, un document Word ou un fichier texte.',
-        );
-        return;
-      }
-      setState(() {
-        _bytes = bytes;
-        _nomFichier = x.name;
-        _progression = 0;
-      });
-    } catch (_) {
-      if (mounted) _msg('Impossible de lire le fichier choisi.');
     }
   }
 

@@ -220,7 +220,8 @@ create table if not exists sos_panne_vehicules (
 
 -- Matrice exacte de la spécification
 insert into sos_panne_vehicules (panne_code, vehicule_code)
-select pv.panne_code, v.code
+-- la colonne panne_code vient du lateral unnest (pn), pas de pv
+select pn.panne_code, v.code
 from (values
   -- Moto / Scooter / Tricycle Thermique
   ('ZEM_MOTO',      array['CREVAISON_PNEU','DEMARRAGE_BATTERIE','TRANSMISSION_CABLE','SURCHAUFFE_CALAGE']),
@@ -588,6 +589,7 @@ begin
       haversine_km(p.latitude, p.longitude, p_lat, p_lng) asc
     limit greatest(1, least(coalesce(p_limit, 5), 20))
   ) t;
+end;
 $func$;
 
 -- ---------------------------------------------------------------------------

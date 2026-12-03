@@ -5,6 +5,15 @@ courses zémidjan/cloboto/kloboto, wallet Mobile Money, avis, notifications).
 Backend : **Supabase uniquement** (PostgreSQL + RPC + RLS + Storage + Edge
 Functions). Aucun backend Django ou API maison.
 
+## Documentation
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) : structure, règles transverses
+  (RPC, RLS, outbox), gateway.
+- [docs/MIGRATIONS.md](docs/MIGRATIONS.md) : règles d'écriture et d'application
+  des migrations Supabase, tests SQL.
+- [docs/RELEASE.md](docs/RELEASE.md) : versioning, signature Android
+  (`key.properties` hors dépôt), build release, checklist de publication.
+
 ## Structure du projet
 
 ```
@@ -88,7 +97,7 @@ Deux endroits à configurer, avec les mêmes valeurs :
    `config.toml` ne configure pas le projet cloud). Y copier aussi le template
    de confirmation (`supabase/templates/confirmation_email.html`, code
    `{{ .Token }}` en français), l'expiration OTP (10 min) et la fréquence de
-   renvoi (60 s). Authentication → URL Configuration : Site URL
+   renvoi (60 s). Authentification → URL Configuration : Site URL
    `https://montotem.vercel.app` + redirect URLs (dont le deep link mobile
    `io.montotem.bj://login-callback/`).
 
