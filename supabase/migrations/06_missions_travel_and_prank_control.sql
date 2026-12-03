@@ -28,7 +28,7 @@ begin
   
   -- Vérifier l'abonnement actif du prestataire (style Canal+)
   select * into v_pv from public.providers pv
-   where pv.id = p_provider and pv.statut_validation = 'approved' and pv.fin_abonnement > now();
+   where pv.id = p_provider and pv.statut_validation = 'approved';
   if not found then raise exception 'PRESTATAIRE_INTROUVABLE' using errcode = 'P0002'; end if;
 
   v_km  := round((public.haversine_km(p_lat, p_lng, v_pv.latitude, v_pv.longitude) * 1.25)::numeric, 2);

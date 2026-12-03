@@ -58,6 +58,10 @@ dependencies:
   # NOUVEAU : garde l'écran allumé pendant la balise lumineuse
   wakelock_plus: ^1.2.8
 
+  # NOUVEAU : commande vocale de l'accueil (« Où allez-vous ou de quoi
+  # avez-vous besoin ? » — micro proéminent de la barre flottante)
+  speech_to_text: ^7.5.0
+
   # Internationalisation
   intl: ^0.20.2
 
@@ -71,6 +75,9 @@ dependencies:
 
   # Images
   image_picker: ^1.1.2
+
+  # Permissions caméra/galerie demandées au moment de l'usage (LOT 3)
+  permission_handler: ^13.0.0
 
   # Justificatifs pro : sélection de documents (PDF, Word, texte)
   file_picker: ^13.4.1

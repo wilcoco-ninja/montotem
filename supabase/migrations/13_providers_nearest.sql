@@ -61,7 +61,6 @@ as $$
    cross join me
    cross join lateral (select ST_Distance(pv.location, me.g) as m) d
    where pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and pv.disponible
      and pv.location is not null
      and not pf.is_suspended
