@@ -23,7 +23,9 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.montotem.app"
-    compileSdk = flutter.compileSdkVersion
+    // compileSdk 37 : requis par permission_handler_android 14.x (symboles API
+    // 37) ; AGP 9 résout la plateforme android-37.0 publiée par le SDK.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
