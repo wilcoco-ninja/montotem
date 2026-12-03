@@ -7,7 +7,14 @@
 -- supplémentaires en fin de table retournée.
 begin;
 
-create or replace function public.rides_nearby(
+-- Le type de retour change (4 colonnes ajoutées) : create or replace seul
+-- refuse (SQLSTATE 42P13). On dépose puis recrée dans la même transaction —
+-- en cas d'échec, l'ancienne version est intégralement restaurée.
+drop function if exists public.rides_nearby(
+  double precision, double precision, numeric
+);
+
+create function public.rides_nearby(
   p_lat double precision, p_lng double precision, p_radius_km numeric default 5
 ) returns table (
   id                     uuid,
