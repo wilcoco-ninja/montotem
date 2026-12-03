@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/state/machine_etats.dart';
+import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
@@ -43,7 +44,7 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
   // Sondage actif (null = aucun).
   String? _sondageQuestion;
   List<String> _sondageOptions = const [];
-  int? _sondageId;
+  String? _sondageId;
   bool _chargementSondage = true;
 
   final TextEditingController _question = TextEditingController();
@@ -153,7 +154,9 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
       }
       final l = Map<String, dynamic>.from(lignes.first);
       final opts = (l['options'] as List? ?? const [])
-          .map((o) => '${Map<String, dynamic>.from(o)['libelle'] ?? ''}')
+          .map(
+          (o) => '${Map<String, dynamic>.from(o as Map)['libelle'] ?? ''}',
+        )
           .where((s) => s.isNotEmpty)
           .toList();
       setState(() {
@@ -344,11 +347,11 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(Icons.poll_rounded, color: AppTheme.primaryColor),
-              const SizedBox(width: 10),
-              const Expanded(
+              Icon(Icons.poll_rounded, color: AppTheme.primaryColor),
+              SizedBox(width: 10),
+              Expanded(
                 child: Text(
                   'Mini-sondage communautaire',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
