@@ -102,8 +102,11 @@ class _SondageCommunauteState extends State<SondageCommunaute> {
                   ),
                 ),
                 if (s.monVote != null)
-                  Icon(Icons.check_circle_rounded,
-                      size: 18, color: scheme.secondary),
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: scheme.secondary,
+                  ),
               ],
             ),
             const SizedBox(height: 10),
@@ -137,8 +140,7 @@ class _SondageCommunauteState extends State<SondageCommunaute> {
     final scheme = Theme.of(context).colorScheme;
     final choisi = s.monVote == option.id;
     final enCours = _envoiEnCours == option.id;
-    final part =
-        total > 0 ? (option.voix / total).clamp(0.0, 1.0) : 0.0;
+    final part = total > 0 ? (option.voix / total).clamp(0.0, 1.0) : 0.0;
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),

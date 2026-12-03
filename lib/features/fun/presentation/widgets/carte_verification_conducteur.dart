@@ -48,8 +48,11 @@ class CarteVerificationConducteur extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.verified_user_rounded,
-                  size: 22, color: scheme.secondary),
+              Icon(
+                Icons.verified_user_rounded,
+                size: 22,
+                color: scheme.secondary,
+              ),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(

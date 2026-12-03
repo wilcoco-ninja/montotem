@@ -271,14 +271,13 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
         : '';
     return CarteVerificationConducteur(
       nom: r.providerName ?? 'Conducteur',
-      photoUrl: (r.providerPhoto ?? '').trim().isEmpty
-          ? null
-          : r.providerPhoto,
+      photoUrl: (r.providerPhoto ?? '').trim().isEmpty ? null : r.providerPhoto,
       plaque: plaque.isNotEmpty ? plaque : identifiant,
       code: (r.otpCode ?? '').trim().isEmpty ? null : r.otpCode,
       numero: r.providerPhone,
-      onAppeler:
-          r.providerPhone == null ? null : () => _appeler(r.providerPhone),
+      onAppeler: r.providerPhone == null
+          ? null
+          : () => _appeler(r.providerPhone),
     );
   }
 
