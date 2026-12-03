@@ -8,11 +8,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
+import 'package:montotem/core/state/machine_etats.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/features/atelier/presentation/atelier_mission_pieces_panel.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/fun/presentation/widgets/panneau_attente.dart';
@@ -272,6 +274,10 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
         : _distance.as(LengthUnit.Kilometer, prov, m.clientPoint);
     final eta = distKm == null ? null : (distKm * 1.25 / 25 * 60).ceil();
     return [
+      if (BandeauSecuriteNuit.dansLeProtocoleNuit()) ...[
+        const BandeauSecuriteNuit(afficherPartage: true),
+        const SizedBox(height: 12),
+      ],
       SoftCard(
         child: Row(
           children: [
@@ -508,14 +514,7 @@ class _Etapes extends StatelessWidget {
       'Réparation en cours',
       'Terminé',
     ];
-    final current = switch (status) {
-      MissionStatus.pending => 0,
-      MissionStatus.accepted => 1,
-      MissionStatus.arrived => 2,
-      MissionStatus.working => 3,
-      MissionStatus.completed => 4,
-      _ => -1,
-    };
+    final current = EtatMission.depuisMission(status.name).etapeMission;
 
     return SoftCard(
       child: Column(

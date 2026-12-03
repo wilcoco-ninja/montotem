@@ -325,7 +325,8 @@ class AppRouter {
           final type = EmergencyType.values
               .where((e) => e.name == t)
               .firstOrNull;
-          return SosScreen(initialType: type);
+          final partage = s.uri.queryParameters['partage'] == '1';
+          return SosScreen(initialType: type, partageDirect: partage);
         },
       ),
       GoRoute(
