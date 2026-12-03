@@ -121,10 +121,7 @@ class _EcranSuiviActifState extends State<EcranSuiviActif>
     final ecoule = DateTime.now().difference(_dernierContact);
     final reste = widget.inactivite - ecoule;
     _minuteur?.cancel();
-    _minuteur = Timer(
-      reste <= Duration.zero ? Duration.zero : reste,
-      _tamiser,
-    );
+    _minuteur = Timer(reste <= Duration.zero ? Duration.zero : reste, _tamiser);
   }
 
   void _tamiser() {

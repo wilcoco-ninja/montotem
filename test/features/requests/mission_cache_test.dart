@@ -14,7 +14,9 @@ void main() {
   late Directory repertoire;
 
   setUpAll(() async {
-    repertoire = await Directory.systemTemp.createTemp('montotem_mission_cache');
+    repertoire = await Directory.systemTemp.createTemp(
+      'montotem_mission_cache',
+    );
     await LocalCache.instance.initPourTests(repertoire.path);
   });
 
@@ -49,10 +51,7 @@ void main() {
 
     test('relit la derniere mission ecrite (tour complet JSON)', () async {
       final cle = MissionService.cleCacheMission('m-1');
-      await LocalCache.instance.ecrire(
-        cle,
-        jsonEncode(missionValide()),
-      );
+      await LocalCache.instance.ecrire(cle, jsonEncode(missionValide()));
 
       final m = MissionService().missionDepuisCache('m-1');
       expect(m, isNotNull);
@@ -65,13 +64,16 @@ void main() {
       expect(m.totalFcfa, 2500);
     });
 
-    test('tolere un JSON corrompu en rendant null (jamais d\'exception)', () async {
-      await LocalCache.instance.ecrire(
-        MissionService.cleCacheMission('m-casse'),
-        '{pas-du-json',
-      );
-      expect(MissionService().missionDepuisCache('m-casse'), isNull);
-    });
+    test(
+      'tolere un JSON corrompu en rendant null (jamais d\'exception)',
+      () async {
+        await LocalCache.instance.ecrire(
+          MissionService.cleCacheMission('m-casse'),
+          '{pas-du-json',
+        );
+        expect(MissionService().missionDepuisCache('m-casse'), isNull);
+      },
+    );
 
     test('tolere un JSON valide mais incomplet en rendant null', () async {
       await LocalCache.instance.ecrire(
