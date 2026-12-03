@@ -274,7 +274,6 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
       photoUrl: (r.providerPhoto ?? '').trim().isEmpty ? null : r.providerPhoto,
       plaque: plaque.isNotEmpty ? plaque : identifiant,
       code: (r.otpCode ?? '').trim().isEmpty ? null : r.otpCode,
-      numero: r.providerPhone,
       onAppeler: r.providerPhone == null
           ? null
           : () => _appeler(r.providerPhone),
