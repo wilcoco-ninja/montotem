@@ -2,7 +2,7 @@ name: Format rattrapage
 
 on:
   push:
-    branches: [vibe/ux-batterie-4b6d7b]
+    branches: [vibe/socle-client-etats-4b6d7b]
 
 concurrency:
   group: fix-format-${{ github.ref }}
