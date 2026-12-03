@@ -1,12 +1,10 @@
--- ═══════════════════════════════════════════════════════════════════════
--- F-18 · Coffres d'étoiles (dépense de points pour blagues/devinettes)
---
--- À exécuter UNE FOIS dans Supabase SQL Editor.
--- La fonction dépense N points d'étoiles du client connecté, inscrit
--- l'opération (delta négatif, reason 'coffre') dans star_points_ledger
--- et renvoie le nouveau solde. Tout est vérifié côté serveur :
--- impossible de dépenser plus que son solde.
--- ═══════════════════════════════════════════════════════════════════════
+-- ============================================================================
+-- 20261107000004 — COFFRES D'ÉTOILES : RPC depenser_etoiles (conversion F-18)
+-- ============================================================================
+-- Conversion versionnée de supabase/scripts/F-18_coffres_etoiles.sql. La
+-- fonction est appelée par l'app (lib/features/fun/data/fun_service.dart) mais
+-- n'existait dans aucune migration. Idempotent.
+-- ============================================================================
 
 CREATE OR REPLACE FUNCTION public.depenser_etoiles(p_cout integer DEFAULT 15)
 RETURNS integer
@@ -55,9 +53,3 @@ $$;
 -- Seuls les utilisateurs connectés peuvent dépenser leurs étoiles.
 REVOKE EXECUTE ON FUNCTION public.depenser_etoiles(integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.depenser_etoiles(integer) TO authenticated;
-
--- ─── Contrôles (à exécuter après le script) ───
--- SELECT proname FROM pg_proc
---  WHERE proname = 'depenser_etoiles';            -- 1 ligne attendue
--- SELECT client_id, delta, reason, created_at
---   FROM public.star_points_ledger ORDER BY created_at DESC LIMIT 3;

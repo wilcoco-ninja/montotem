@@ -1,37 +1,28 @@
 -- ============================================================================
--- MonTotem — F-27 : SCHÉMA MULTI-PAYS + POSTGIS COMPLET
+-- 20261107000005 — SOCLE MULTI-PAYS + VILLES POSTGIS (conversion F-26/F-27/F-30)
 -- ============================================================================
--- Script AUTONOME : il contient TOUT le socle multi-pays de MonTotem.
--- Il remplace F-26 (idempotent, peut tourner plusieurs fois sans erreur).
---
--- Contenu :
---   0. Extension PostGIS (géolocalisation native PostgreSQL).
---   1. devises    : XOF, XAF, NGN, KES, GHS (unités mineures entières).
---   2. zones      : BJ, TG, BF, CI, SN, CM, NG, GH, KE — les zones manquantes
---                   sont créées AVANT pays_config (jamais d'erreur FK).
---   3. pays_config: règles locales par pays (devise, langue, téléphone,
---                   Mobile Money, commissions, cash). Seul le Bénin est actif.
---   4. villes     : NOUVEAU — chaque ville avec un point geography(Point,4326),
---                   index GIST, recherche du plus proche (KNN PostGIS) et des
---                   villes dans un rayon donné.
---   5. zone_code + currency_code sur providers, missions, rides, wallets
---                   (rattrapage des lignes existantes inclus).
---   6. Déclencheurs : zone/devise remplis automatiquement à la création.
---   7. supervision_capacite() : RPC admin — métriques réelles de croissance.
---
--- Prérequis : migrations de base déjà appliquées (010 profiles, 013 providers,
--- 015 wallets, 016 missions, 017 rides) — c'est le cas de votre base.
--- Exécution : Supabase SQL Editor, script entier d'un coup.
+-- Conversion versionnée de l'état FINAL des scripts F-26, F-27 et F-30,
+-- exécutés en production via SQL Editor :
+--   - F-27 (superset autonome) : devises, zones, pays_config, villes PostGIS,
+--     colonnes zone_code/currency_code + rattrapage, déclencheurs,
+--     supervision_capacite, recherche de villes (KNN) ;
+--   - F-30 (correctif de F-26) : devise_pays_v2() typée (returns table) et
+--     déclencheur stamp_zone_devise() rebasé dessus — la version record de
+--     F-27 faisait échouer chaque insertion ; elle reste définie pour parité
+--     mais n'est plus utilisée ;
+--   - F-26 : inserts de zones des futurs pays.
+-- Prérequis : 053/055 (devises, zones, arrondir_devise), 010, 013, 015, 016,
+-- 017. Idempotent.
 -- ============================================================================
 
 begin;
+set local search_path = public, extensions;
 
 -- ---------------------------------------------------------------------------
--- 0. Extension PostGIS (schéma extensions, déjà prévu par 001)
+-- 0. Extension PostGIS (déjà prévue par 001)
 -- ---------------------------------------------------------------------------
 create extension if not exists postgis with schema extensions;
 
--- ---------------------------------------------------------------------------
 -- 1. Référentiel des devises
 --    Montants stockés en unités mineures entières (bigint) : jamais de float.
 --    XOF / XAF : 0 décimale. NGN / KES / GHS : 2 décimales.
@@ -149,6 +140,7 @@ create policy pays_config_select on public.pays_config
   using (actif or public.is_admin());
 
 revoke insert, update, delete on public.pays_config from authenticated, anon;
+
 
 -- ---------------------------------------------------------------------------
 -- 4. VILLES + GÉOLOCALISATION (PostGIS)
@@ -320,6 +312,7 @@ $func$;
 revoke all on function public.zone_de_ville(text) from public;
 grant execute on function public.zone_de_ville(text) to authenticated;
 
+
 -- ---------------------------------------------------------------------------
 -- 5. zone_code + currency_code sur les entités métier
 -- ---------------------------------------------------------------------------
@@ -383,6 +376,26 @@ as $func$
     on z.code = upper(btrim(coalesce(p_pays, ''))) and z.actif;
 $func$;
 
+-- ---------------------------------------------------------------------------
+-- 6a. Fonction TYPÉE (correctif F-30) : utilisée par le déclencheur.
+--     devise_pays() ci-dessus (returns record sans colonnes) est conservée
+--     pour parité avec la production mais n'est plus appelée.
+-- ---------------------------------------------------------------------------
+create or replace function public.devise_pays_v2(p_pays text)
+returns table (zone text, devise text)
+language sql
+stable
+set search_path = public
+as $func$
+  -- La ligne fantôme garantit TOUJOURS exactement 1 résultat
+  -- (repli Bénin/XOF si le pays n'a pas de zone active).
+  select coalesce(z.code, 'BJ')::text,
+         coalesce(z.devise_code, 'XOF')::text
+  from (select 1) as d
+  left join public.zones z
+    on z.code = upper(btrim(coalesce(p_pays, ''))) and z.actif;
+$func$;
+
 create or replace function public.stamp_zone_devise()
 returns trigger
 language plpgsql
@@ -390,26 +403,27 @@ security definer
 set search_path = public
 as $func$
 declare
-  v_uid  uuid;
+  v_uid uuid;
   v_pays text;
-  r      record;
+  r record;
 begin
-  -- to_jsonb(new) : les 4 tables n'ont pas les mêmes colonnes (providers et
-  -- wallets n'ont pas client_id). On lit le porteur du pays génériquement.
   v_uid := (coalesce(
     to_jsonb(new) ->> 'client_id',
     to_jsonb(new) ->> 'provider_id',
     to_jsonb(new) ->> 'id'))::uuid;
   if v_uid is null then v_uid := '00000000-0000-0000-0000-000000000000'; end if;
-  v_pays := (select c.country_code from public.profiles c
-              where c.id = v_uid);
+
+  v_pays := (select c.country_code from public.profiles c where c.id = v_uid);
   if v_pays is null then v_pays := 'BJ'; end if;
-  select * into r from public.devise_pays(v_pays);
-  new.zone_code     := coalesce(r.zone, 'BJ');
+
+  select * into r from public.devise_pays_v2(v_pays);
+  new.zone_code := coalesce(r.zone, 'BJ');
   new.currency_code := coalesce(r.devise, 'XOF');
   return new;
 end;
 $func$;
+
+revoke all on function public.devise_pays_v2(text) from public, anon;
 
 drop trigger if exists trg_missions_zone on public.missions;
 create trigger trg_missions_zone
@@ -469,51 +483,4 @@ end;
 $func$;
 revoke all on function public.supervision_capacite() from public, anon;
 grant execute on function public.supervision_capacite() to authenticated;
-
--- ---------------------------------------------------------------------------
--- 8. Arrondi explicite par devise (rappel du socle finance, idempotent)
--- ---------------------------------------------------------------------------
-create or replace function public.arrondir_devise(
-  p_montant numeric,
-  p_devise  text
-) returns bigint
-language plpgsql
-immutable
-security definer
-set search_path = public, extensions
-as $func$
-declare
-  v_mode text;
-begin
-  select rounding_mode into v_mode
-    from public.devises where code = upper(btrim(p_devise)) and actif;
-  v_mode := coalesce(v_mode, 'ROUND');
-  case v_mode
-    when 'FLOOR' then return floor(p_montant)::bigint;
-    when 'CEIL'  then return ceil(p_montant)::bigint;
-    else              return round(p_montant)::bigint;
-  end case;
-end;
-$func$;
-
-revoke all on function public.arrondir_devise(numeric, text) from public;
-grant execute on function public.arrondir_devise(numeric, text) to anon, authenticated;
-
 commit;
-
--- ── Contrôles (à exécuter après le script) ──────────────────────────────────
--- SELECT code, pays, devise_code, actif FROM public.zones ORDER BY code;
---   attendu : 9 zones (BJ TG BF CI SN CM NG GH KE).
--- SELECT country_code, devise_code, prefixe_tel, actif FROM public.pays_config ORDER BY country_code;
---   attendu : BJ actif = true ; les 8 autres actif = false.
--- SELECT pays_code, nom FROM public.villes ORDER BY pays_code, nom;
---   attendu : 41 villes.
--- SELECT * FROM public.ville_la_plus_proche(6.37, 2.42);
---   attendu : Cotonou, BJ.
--- SELECT * FROM public.villes_proches(6.37, 2.42, 60);
---   attendu : Cotonou, Abomey-Calavi, Porto-Novo, Ouidah...
--- SELECT zone, devise FROM public.zone_de_ville('Abomey-Calavi');
---   attendu : BJ, XOF.
--- SELECT zone_code, currency_code FROM public.missions WHERE zone_code IS NULL;
---   attendu : 0 ligne.
--- SELECT * FROM public.supervision_capacite();   -- en tant qu'admin
