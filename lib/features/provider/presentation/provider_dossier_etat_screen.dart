@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/core/security/protection_ecran.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
@@ -58,7 +61,14 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(ProtectionEcran.activer());
     _charger();
+  }
+
+  @override
+  void dispose() {
+    unawaited(ProtectionEcran.desactiver());
+    super.dispose();
   }
 
   void _msg(String m) =>

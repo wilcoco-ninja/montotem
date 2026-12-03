@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sécurité réseau Android : le trafic en clair (HTTP) est interdit pour toutes
+  les destinations. Les requêtes de l'application passent exclusivement en
+  HTTPS (Supabase, Moneroo, KKiaPay, tuiles de carte, passerelle).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

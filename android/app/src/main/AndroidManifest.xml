@@ -46,6 +46,8 @@
     <application
         android:label="MonTotem"
         android:name="${applicationName}"
+        android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher">
         <!-- Avertissement : ne pas renommer le service (contrat flutter_foreground_task). -->
         <service

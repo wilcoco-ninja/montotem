@@ -175,6 +175,12 @@ dart format lib test # formatage avant commit
 - RLS activée sur toutes les tables : chaque compte ne lit et ne modifie que
   ses propres données.
 - Accès base côté Flutter **uniquement via RPC** (voir migration 050).
+- Tests SQL d'isolation (lancement local, voir en-tête de chaque fichier) :
+  `supabase/tests/rls_isolation_test.sql` (isolation inter-comptes),
+  `supabase/tests/sos_match_v2_test.sql` (matching SOS),
+  `supabase/tests/stock_pieces_test.sql` (stock),
+  `supabase/tests/ledger_wallet_kyc_test.sql` (grand livre, wallets,
+  documents KYC, suppression de compte).
 
 ## Hors-ligne
 
