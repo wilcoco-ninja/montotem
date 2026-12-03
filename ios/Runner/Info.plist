@@ -21,6 +21,12 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Montotem accède à vos photos pour sélectionner votre photo de profil et vos pièces d'identité.</string>
 
+	<!-- Commande vocale de l'accueil (micro proéminent) -->
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Montotem utilise la reconnaissance vocale pour comprendre votre demande de transport, livraison ou dépannage.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Montotem utilise le micro pour votre commande vocale (« Où allez-vous ou de quoi avez-vous besoin ? »).</string>
+
 	<!-- Localisation -->
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Montotem utilise votre position pour trouver les prestataires les plus proches et placer votre garage sur la carte.</string>

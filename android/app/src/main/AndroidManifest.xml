@@ -7,15 +7,12 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
 
+    <!-- Commande vocale de l'accueil (speech_to_text, micro proéminent) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
     <!-- Suivi de mission au premier plan (flutter_foreground_task, type location) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
-
-    <!-- Avertissement : ne pas renommer le service (contrat flutter_foreground_task). -->
-    <service
-        android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
-        android:foregroundServiceType="location"
-        android:exported="false" />
 
     <queries>
         <intent>
@@ -36,6 +33,11 @@
         android:label="MonTotem"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Avertissement : ne pas renommer le service (contrat flutter_foreground_task). -->
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="location"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
