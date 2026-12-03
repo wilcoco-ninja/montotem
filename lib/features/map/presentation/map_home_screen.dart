@@ -426,7 +426,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       setState(() => _ecouteEnCours = true);
       unawaited(
         _parole.listen(
-          listenOptions: const stt.SpeechListenOptions(
+          listenOptions: stt.SpeechListenOptions(
             partialResults: false,
             cancelOnError: true,
             localeId: 'fr_FR',
