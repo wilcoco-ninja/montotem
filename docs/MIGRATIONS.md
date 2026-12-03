@@ -1,6 +1,45 @@
-# Migrations Supabase — correspondance scripts → migrations versionnées
+# Migrations Supabase
 
 ## Principe
+
+- Chaque migration est un fichier numéroté dans `supabase/migrations/`
+  (ex. `013_providers.sql`), appliqué une seule fois, dans l'ordre.
+- `supabase db push` applique les migrations manquantes sur l'environnement
+  distant ; `supabase db reset` reconstruit une base locale neuve
+  (migrations + `supabase/seed.sql`).
+- Une migration appliquée n'est **jamais** modifiée : toute correction passe
+  par une nouvelle migration.
+
+## Contenu type d'une migration
+
+1. Schéma (`create table`, `alter table`, index).
+2. RLS (`enable row level security` + policies par rôle).
+3. RPC `security definer` avec `set search_path = public` et vérification de
+   rôle, pour toute écriture sensible.
+4. Grants explicites (`revoke`/`grant`) pour `anon` et `authenticated`.
+
+## Tests
+
+- `supabase/tests/*.sql` : tests SQL (pgTAP) d'isolation RLS, de RPC et de
+  rôles (admin, pro, driver, client).
+- Exécution locale :
+  ```bash
+  supabase db reset
+  for f in supabase/tests/*.sql; do psql -h localhost -p 54322 -U postgres -d postgres -f "$f"; done
+  ```
+- Exécution en CI : job `supabase` de `.github/workflows/ci.yml` (la CI
+  échoue au moindre `not ok`).
+
+## Critères avant toute nouvelle migration
+
+- RLS activée sur les tables créées ou modifiées.
+- Aucune fonction `security definer` exécutable par `anon` sans vérification.
+- Index sur les colonnes de filtrage/jointure utilisées par le matching SOS
+  et les courses ; aucune requête applicative sans `LIMIT`.
+
+---
+
+## Lot 1 « prod-hardening » — correspondance scripts SQL Editor → migrations versionnées
 
 Toute la base doit être reconstruisible uniquement depuis `supabase/migrations/`
 (`supabase db reset` sur une base vierge doit donner exactement l'état de
@@ -39,6 +78,7 @@ Règles de conversion appliquées :
 | `F-29_documents_urls_courtes.sql` | `20261109000002_f29_documents_chemins.sql` | Conversion one-off des URL signées longue durée en chemins Storage (no-op après première application). La convention (URL signées 5-15 min) est portée par `20261108000004/05/06/08`. |
 | `F-30_correctif_stamp_zone_devise.sql` | `20261107000005_f26f27f30_socle_multi_pays.sql` | `devise_pays_v2()` typée + déclencheur rebasé dessus, fusionnés dans la migration socle. |
 | `F-31_fermeture_anon.sql` | `20261109000003_f31_fermeture_anon.sql` | Default-deny : revoke public/anon sur toutes les fonctions security definer + liste blanche. Adaptation : grants de la liste blanche conditionnés (`to_regprocedure`) tant que `providers_map_public()` n'est pas versionnée (voir actions manuelles). |
+| `F-32_divertissement_verification.sql` | `20261124000001_f32_sondages_verification.sql` | Sondages communautaires (tables + RPC) repris tels quels ; colonnes `otp_code`/`otp_expires_at` + trigger conservés ; `ride_build_json` FUSIONNÉ : version OTP de fin de course de `20261123000001` (table `ride_otp`, cohérente avec `ride_confirm_otp`) + clés de vérification `provider_photo`/`provider_plaque`. La version « colonnes » de F-32 n'est pas reprise : appliquée après script16, elle aurait cassé le flux « Terminer la course » sur base reconstruite. |
 | `script16.sql` (historique, supprimé) | `20261123000001_script16_course_otp.sql` | Fin de course par code OTP : table `ride_otp`, statut `verifying`, `ride_action('complete')`, `ride_confirm_otp`, `ride_build_json` (exposition du code), `rides_guard_one_active`. Tout le flux était absent des migrations alors que l'app l'appelle (`ride_confirm_otp`, `ride_action`). |
 
 ## Fichiers conservés dans supabase/scripts/ et supabase/tests/
@@ -74,3 +114,8 @@ référencé nulle part dans le dépôt (job `hygiene-supabase`).
    + code OTP) fonctionne sur un parcours réel : la migration
    `20261123000001` rétablit la version OTP de `ride_action`/`ride_build_json`,
    que la migration r7-tracking (`20261108000027`) ne connaît pas.
+4. **Base de production** : elle a actuellement la version « colonnes » de
+   `ride_build_json` (F-32, code affiché ≠ code vérifié par
+   `ride_confirm_otp`). Réexécuter `20261124000001_f32_sondages_verification.sql`
+   dans le SQL Editor (idempotent) pour appliquer la version fusionnée :
+   flux OTP cohérent + clés `provider_photo`/`provider_plaque` conservées.

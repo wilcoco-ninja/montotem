@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   pull_request:
@@ -58,7 +58,7 @@ jobs:
             exit 1
           }
           # 1. Identifiants de test (comptes *_test@example.com, mot de passe figé).
-          if git grep -n -I -E "[A-Za-z0-9._%+-]+_test@example\\.com|TestPassword" -- lib supabase montotem-gateway/src montotem-gateway/static; then
+          if git grep -n -I -E "[A-Za-z0-9._%+-]+_test@example\.com|TestPassword" -- lib supabase montotem-gateway/src montotem-gateway/static; then
             echouer "Identifiant de test détecté"
           fi
           # 2. OTP fixe ou contournement des confirmations.
@@ -74,13 +74,13 @@ jobs:
           fi
           # 4. kDebugMode limité aux 2 fichiers autorisés (journalisation debug
           #    uniquement, jamais de contournement auth/paiement/KYC/localisation).
-          if git grep -n -I "kDebugMode" -- lib | grep -vE "^lib/(core/config/api_config|features/auth/data/auth_service)\\.dart:"; then
+          if git grep -n -I "kDebugMode" -- lib | grep -vE "^lib/(core/config/api_config|features/auth/data/auth_service)\.dart:"; then
             echouer "kDebugMode hors des fichiers autorisés"
           fi
           # 5. Mocks/fakes/dummy en runtime (test/ exclu : fixtures légitimes).
           #    Exception justifiée : @phone.fake = marqueur historique des
           #    e-mails de substitution des comptes créés par téléphone.
-          if git grep -n -i -I -E "mock|fake|dummy" -- lib supabase/functions montotem-gateway/src | grep -v "phone\\.fake"; then
+          if git grep -n -i -I -E "mock|fake|dummy" -- lib supabase/functions montotem-gateway/src | grep -v "phone\.fake"; then
             echouer "Mock/fake/dummy en runtime détecté"
           fi
           # 6. Code OTP figé (chaîne littérale de 6 chiffres connue).
@@ -92,6 +92,8 @@ jobs:
             echouer "Mode sandbox codé en dur (utiliser l'environnement)"
           fi
 
+  # LOT 1 : hygiène supabase — tout fichier de scripts/ ou tests/ doit être
+  # référencé quelque part dans le dépôt (sinon : à supprimer ou documenter).
   hygiene-supabase:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -109,6 +111,76 @@ jobs:
             fi
           done < <(find supabase/scripts supabase/tests -type f 2>/dev/null)
           exit $echouer
+
+  # LOT 5 : tests SQL (RLS, RPC, isolation) sur une base Supabase locale,
+  # migrations appliquées dans l'ordre puis fichiers de supabase/tests/.
+  supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Démarrer la base locale
+        run: supabase db start
+
+      - name: Appliquer les migrations
+        run: supabase db reset
+
+      - name: Tests SQL (RLS et RPC)
+        env:
+          PGPASSWORD: postgres
+        run: |
+          echec=0
+          for f in supabase/tests/*.sql; do
+            echo "::group::$f"
+            if ! psql -h localhost -p 54322 -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$f" | tee /tmp/test.out; then
+              echo "::error::Erreur SQL dans $f"
+              echec=1
+            elif grep -q "not ok" /tmp/test.out; then
+              echo "::error::Test échoué dans $f"
+              echec=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $echec
+
+  # LOT 5 : build APK release en artefact (signature debug en CI, la vraie
+  # clé de signature vit dans key.properties, hors dépôt, sur la machine de
+  # release — voir docs/RELEASE.md).
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Dépendances
+        run: flutter pub get
+
+      - name: Environnement local (assets/.env)
+        run: |
+          if [ ! -f assets/.env ]; then cp .env.example assets/.env; fi
+
+      - name: Build APK release (flavor client)
+        run: flutter build apk --release -t lib/main_client.dart
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
 
   gateway:
     runs-on: ubuntu-latest

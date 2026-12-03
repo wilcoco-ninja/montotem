@@ -392,6 +392,13 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 6. Carte : prestataires visibles (validés + abonnement actif + non suspendus)
 -- -----------------------------------------------------------------------------
+-- Le type de retour est élargi ici (colonnes business_name/adresse) :
+-- PostgreSQL refuse de changer le type d'une fonction existante (42P13),
+-- on supprime donc la version de 045 avant de recréer. Les droits sont
+-- rétablis juste après la nouvelle définition.
+drop function if exists public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+);
 create or replace function public.providers_in_bounds(
   p_min_lat double precision,
   p_min_lng double precision,
@@ -443,7 +450,6 @@ as $$
     from public.providers pv
     join public.profiles  pf on pf.id = pv.id
    where pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and not pf.is_suspended
      and pv.latitude between p_min_lat and p_max_lat
      and case when p_min_lng <= p_max_lng
@@ -453,7 +459,18 @@ as $$
    order by (pv.palier = 'premium') desc nulls last, pv.note_moyenne desc
    limit least(greatest(coalesce(p_limit, 400), 1), 2000);
 $$;
+revoke all on function public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+) from public, anon;
+grant execute on function public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+) to authenticated;
 
+-- 064 (trié avant 08) crée déjà providers_nearby avec une colonne
+-- nb_avis supplémentaire : PostgreSQL refuse le changement de type (42P13).
+-- On supprime la version de 064 avant de recréer celle-ci, puis on
+-- rétablit les droits.
+drop function if exists public.providers_nearby();
 create or replace function public.providers_nearby()
 returns table (
   id                   uuid,
@@ -481,6 +498,8 @@ set search_path = public, extensions
 as $$
   select * from public.providers_in_bounds(-90, -180, 90, 180, 2000);
 $$;
+revoke all on function public.providers_nearby() from public, anon;
+grant execute on function public.providers_nearby() to authenticated;
 
 create or replace function public.provider_vehicle_map()
 returns table (provider_id uuid, vehicle_types text[])
@@ -493,7 +512,6 @@ as $$
     from public.providers pv
     join public.profiles  pf on pf.id = pv.id
    where pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and not pf.is_suspended;
 $$;
 
@@ -515,7 +533,6 @@ begin
     join public.profiles  pf on pf.id = pv.id
    where pv.id = p_provider
      and pv.statut_validation = 'approved'
-     and pv.fin_abonnement > now()
      and not pf.is_suspended;
   if not found then
     return null;

@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 
 class RideException implements Exception {
@@ -128,10 +131,28 @@ class RideService {
     }
   }
 
+  /// Démarrage instantané : le détail de la course est mis en cache local
+  /// à chaque succès réseau et relu dès l'écran suivant, avant toute
+  /// connexion. Clé partagée avec les écrans de suivi.
+  static String cleCacheCourse(String id) => 'course_$id';
+
   Future<Ride> details(String id) => _run(() async {
-    final data = await _sb.rpc('ride_details', params: {'p_id': id});
-    if (data is! Map) throw const RideException('Course introuvable.');
-    return Ride.fromJson(Map<String, dynamic>.from(data));
+    final cle = cleCacheCourse(id);
+    try {
+      final data = await _sb.rpc('ride_details', params: {'p_id': id});
+      if (data is! Map) throw const RideException('Course introuvable.');
+      final map = Map<String, dynamic>.from(data);
+      // Écriture au fil de l'eau : le prochain affichage part du cache.
+      await LocalCache.instance.ecrire(cle, jsonEncode(map));
+      return Ride.fromJson(map);
+    } on RideException {
+      rethrow;
+    } catch (_) {
+      // Hors ligne ou réseau instable : rendu depuis le dernier état connu.
+      final brut = LocalCache.instance.lire(cle);
+      if (brut == null) rethrow;
+      return Ride.fromJson(Map<String, dynamic>.from(jsonDecode(brut) as Map));
+    }
   });
 
   /// Course non terminée du client connecté, ou null s'il n'en a aucune.
