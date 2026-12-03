@@ -8,6 +8,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/core/map/gps_adaptatif.dart';
 import 'package:montotem/core/storage/session_securisee.dart';
 
 /// Suivi de position « écran éteint » pour le prestataire en mission.
@@ -139,6 +140,7 @@ class SuiviTaskHandler extends TaskHandler {
 
   SupabaseClient? _client;
   StreamSubscription<Position>? _gps;
+  GpsAdaptatif? _adaptatif;
   String? _type;
   String? _id;
   DateTime _dernierEnvoi = DateTime.fromMillisecondsSinceEpoch(0);
@@ -170,6 +172,8 @@ class SuiviTaskHandler extends TaskHandler {
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     await _gps?.cancel();
     _gps = null;
+    await _adaptatif?.arreter();
+    _adaptatif = null;
     _client = null;
   }
 
@@ -183,18 +187,18 @@ class SuiviTaskHandler extends TaskHandler {
       _client ??= await _clientAuthentifie(url, cle, session);
 
       await _gps?.cancel();
-      _gps =
-          Geolocator.getPositionStream(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.high,
-              distanceFilter: 10,
-            ),
-          ).listen(
-            _envoyer,
-            onError: (Object e) {
-              developer.log('GPS suivi premier plan', error: e, name: 'Suivi');
-            },
-          );
+      await _adaptatif?.arreter();
+      // GPS adaptatif : haute précision en roulant (≈ 1 s), économie à
+      // l'arrêt (battement 8 s) — la batterie du conducteur est précieuse
+      // pendant une mission longue.
+      final gps = GpsAdaptatif();
+      _adaptatif = gps;
+      _gps = gps.demarrer().listen(
+        _envoyer,
+        onError: (Object e) {
+          developer.log('GPS suivi premier plan', error: e, name: 'Suivi');
+        },
+      );
     } catch (e) {
       developer.log(
         'Initialisation suivi premier plan',

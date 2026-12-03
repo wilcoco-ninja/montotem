@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/core/power/ecran_suivi_actif.dart';
+import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
@@ -111,6 +114,28 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
+    // Offline-first : le cache local peint la course AVANT le réseau,
+    // l'interface s'affiche en quelques millisecondes puis se rafraîchit
+    // en tâche de fond dès que Supabase répond.
+    if (_ride == null) {
+      final brutCache = LocalCache.instance.lire(
+        RideService.cleCacheCourse(widget.rideId),
+      );
+      if (brutCache != null) {
+        try {
+          final r = Ride.fromJson(
+            Map<String, dynamic>.from(jsonDecode(brutCache) as Map),
+          );
+          if (mounted) {
+            setState(() {
+              _ride = r;
+              _loading = false;
+              _error = null;
+            });
+          }
+        } catch (_) {}
+      }
+    }
     try {
       final r = await _service.details(widget.rideId);
       if (!mounted) return;
@@ -218,7 +243,12 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   @override
   Widget build(BuildContext context) {
     final r = _ride;
-    return Scaffold(
+    // Écran toujours allumé pendant le suivi de la course (wakelock
+    // logiciel + voile tamisé après 10 s d'inactivité) : le client
+    // garde la carte sous les yeux sans éteindre l'écran ni vider
+    // la batterie. Le thème de l'app n'est pas modifié.
+    return EcranSuiviActif(
+      child: Scaffold(
       appBar: AppBar(title: const Text('Ma course')),
       body: _loading && r == null
           ? const Center(child: CircularProgressIndicator())
@@ -252,6 +282,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                 );
               },
             ),
+    ),
     );
   }
 
