@@ -36,15 +36,18 @@ void main() {
   });
 
   group('Steppers clients en miroir', () {
-    test('etapeCourse suit Recherche > En route > Arrivé > En course > Fin', () {
-      expect(EtatMission.recherche.etapeCourse, 0);
-      expect(EtatMission.enRoute.etapeCourse, 1);
-      expect(EtatMission.arrive.etapeCourse, 2);
-      expect(EtatMission.enCours.etapeCourse, 3);
-      expect(EtatMission.termine.etapeCourse, 4);
-      expect(EtatMission.idle.etapeCourse, -1);
-      expect(EtatMission.qualification.etapeCourse, -1);
-    });
+    test(
+      'etapeCourse suit Recherche > En route > Arrivé > En course > Fin',
+      () {
+        expect(EtatMission.recherche.etapeCourse, 0);
+        expect(EtatMission.enRoute.etapeCourse, 1);
+        expect(EtatMission.arrive.etapeCourse, 2);
+        expect(EtatMission.enCours.etapeCourse, 3);
+        expect(EtatMission.termine.etapeCourse, 4);
+        expect(EtatMission.idle.etapeCourse, -1);
+        expect(EtatMission.qualification.etapeCourse, -1);
+      },
+    );
 
     test('etapeMission suit Demande > En route > Arrivé > Travail > Fin', () {
       expect(EtatMission.recherche.etapeMission, 0);
@@ -56,7 +59,8 @@ void main() {
 
     test('le suivi est actif exactement pour les états terrain', () {
       for (final e in EtatMission.values) {
-        final attendu = e == EtatMission.recherche ||
+        final attendu =
+            e == EtatMission.recherche ||
             e == EtatMission.enRoute ||
             e == EtatMission.arrive ||
             e == EtatMission.enCours ||
