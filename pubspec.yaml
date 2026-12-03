@@ -76,6 +76,9 @@ dependencies:
   # Images
   image_picker: ^1.1.2
 
+  # Permissions caméra/galerie demandées au moment de l'usage (LOT 3)
+  permission_handler: ^13.0.0
+
   # Justificatifs pro : sélection de documents (PDF, Word, texte)
   file_picker: ^13.4.1
   cached_network_image: ^4.0.4
