@@ -20,7 +20,7 @@ import '../../../core/widgets/app_ui.dart';
 import '../../../core/widgets/client_ui.dart';
 import '../../../core/theme/totem_icons.dart';
 import '../../../core/theme/totem_palette.dart';
-import '../../domain/commande_vocale.dart';
+import '../domain/commande_vocale.dart';
 import '../../rides/data/ride_service.dart';
 import '../../rides/domain/ride_model.dart';
 import '../../auth/data/location_service.dart';
@@ -426,10 +426,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       setState(() => _ecouteEnCours = true);
       unawaited(
         _parole.listen(
-          localeId: 'fr_FR',
           listenOptions: const stt.SpeechListenOptions(
             partialResults: false,
             cancelOnError: true,
+            localeId: 'fr_FR',
           ),
           onResult: (r) {
             if (r.finalResult && r.recognizedWords.trim().isNotEmpty) {
@@ -1485,7 +1485,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   title: Text('S\'inscrire / se connecter'),
                 ),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: '/emergency',
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
