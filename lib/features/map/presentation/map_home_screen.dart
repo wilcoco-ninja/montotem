@@ -624,7 +624,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   Future<void> _allerNouvelleCourse(String route) async {
     await _protocoleNuit();
     if (!mounted) return;
-    context.push(route);
+    unawaited(context.push(route));
   }
 
   /// Protocole nuit (21 h – 5 h) : propose une fois par session le partage
