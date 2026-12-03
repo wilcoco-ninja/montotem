@@ -466,6 +466,11 @@ grant execute on function public.providers_in_bounds(
   double precision, double precision, double precision, double precision, integer
 ) to authenticated;
 
+-- 064 (trié avant 08) crée déjà providers_nearby avec une colonne
+-- nb_avis supplémentaire : PostgreSQL refuse le changement de type (42P13).
+-- On supprime la version de 064 avant de recréer celle-ci, puis on
+-- rétablit les droits.
+drop function if exists public.providers_nearby();
 create or replace function public.providers_nearby()
 returns table (
   id                   uuid,
@@ -493,6 +498,8 @@ set search_path = public, extensions
 as $$
   select * from public.providers_in_bounds(-90, -180, 90, 180, 2000);
 $$;
+revoke all on function public.providers_nearby() from public, anon;
+grant execute on function public.providers_nearby() to authenticated;
 
 create or replace function public.provider_vehicle_map()
 returns table (provider_id uuid, vehicle_types text[])
