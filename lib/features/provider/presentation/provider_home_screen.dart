@@ -637,10 +637,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                   ),
                 ],
               ),
-              if (bandeau != null) ...[
-                const SizedBox(height: 6),
-                bandeau,
-              ],
+              if (bandeau != null) ...[const SizedBox(height: 6), bandeau],
               const SizedBox(height: 6),
               Align(
                 alignment: Alignment.centerLeft,
@@ -794,11 +791,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
           child: const SizedBox(
             width: 54,
             height: 54,
-            child: Icon(
-              Icons.emergency_rounded,
-              size: 28,
-              color: Colors.white,
-            ),
+            child: Icon(Icons.emergency_rounded, size: 28, color: Colors.white),
           ),
         ),
       ),
