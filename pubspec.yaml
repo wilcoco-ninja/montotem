@@ -53,7 +53,7 @@ dependencies:
   flutter_secure_storage: 11.2.0
 
   # NOUVEAU : niveau de batterie (bandeau d'alerte + mode éco)
-  battery_plus: ^6.2.0
+  battery_plus: ^7.1.2
 
   # NOUVEAU : garde l'écran allumé pendant la balise lumineuse
   wakelock_plus: ^1.2.8
