@@ -9,6 +9,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/core/map/gps_adaptatif.dart';
+import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
@@ -45,6 +47,11 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
   final LocationService _location = LocationService();
   final RoutingService _routing = RoutingService();
   final MapController _map = MapController();
+  final GpsAdaptatif _adaptatif = GpsAdaptatif();
+
+  /// true : véhicule à l'arrêt (vitesse GPS < seuil économie). Alimente le
+  /// voile tamisé de [EcranSuiviActif] : en roulant, l'écran reste net.
+  final ValueNotifier<bool> _arrete = ValueNotifier<bool>(true);
 
   RealtimeChannel? _canal;
   StreamSubscription<Position>? _gps;
@@ -60,11 +67,19 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
   bool _cadre = false;
   bool _loading = true;
   bool _busy = false;
+  bool _horsLigne = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    // Démarrage instantané : hydratation synchrone depuis le cache Hive
+    // (< 500 ms), puis rafraîchissement réseau en arrière-plan.
+    final cache = _service.detailsDepuisCache(widget.rideId);
+    if (cache != null) {
+      _r = cache;
+      _loading = false;
+    }
     _charger();
     _wallets.lireConfig().then((v) {
       if (mounted) setState(() => _config = v);
@@ -77,6 +92,8 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
   @override
   void dispose() {
     _gps?.cancel();
+    unawaited(_adaptatif.arreter());
+    _arrete.dispose();
     final c = _canal;
     if (c != null) _service.arreter(c);
     _map.dispose();
@@ -97,6 +114,9 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
+    // Coupure réseau connue avant l'appel : la course rendue viendra du cache
+    // (details replie sur le dernier état connu) et on l'affiche comme tel.
+    final horsLigne = await OutboxService.reseauIndisponible();
     try {
       final r = await _service.details(widget.rideId);
       if (!mounted) return;
@@ -104,6 +124,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       setState(() {
         _r = r;
         _error = null;
+        _horsLigne = horsLigne;
         if (precedent != null && precedent != r.status) {
           _route = const [];
           _lastRoute = DateTime.fromMillisecondsSinceEpoch(0);
@@ -132,7 +153,8 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
     try {
       final p = await _location.getCurrentLocation();
       _surPosition(p);
-      _gps = _location.watchPosition().listen(_surPosition, onError: (_) {});
+      // GPS adaptatif : ~1 s en mouvement, battement de coeur à l'arrêt.
+      _gps = _adaptatif.demarrer().listen(_surPosition, onError: (_) {});
     } catch (_) {
       _gpsDemarre = false;
       if (mounted) _msg('Activez la localisation pour être guidé et suivi.');
@@ -145,6 +167,8 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
     final me = LatLng(p.latitude, p.longitude);
     setState(() => _me = me);
     _ajusterCarte();
+    final vitesse = p.speed.isNaN ? 0.0 : p.speed;
+    _arrete.value = vitesse < _adaptatif.seuilArret;
 
     final now = DateTime.now();
     if (now.difference(_lastSent) > const Duration(seconds: 8)) {
@@ -309,9 +333,10 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
   @override
   Widget build(BuildContext context) {
     final r = _r;
-    // Conducteur en course : écran maintenu allumé (wakelock + voile
-    // tamisé après 10 s d'inactivité), thème inchangé.
+    // Conducteur en course : écran maintenu allumé (wakelock + voile tamisé
+    // après 10 s d'inactivité à l'arrêt seulement), thème inchangé.
     return EcranSuiviActif(
+      arrete: _arrete,
       child: Scaffold(
         appBar: AppBar(title: const Text('Course')),
         body: _loading && r == null
@@ -340,12 +365,51 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
                   }
                   return Column(
                     children: [
+                      if (_horsLigne) _bandeauHorsLigne(),
                       Expanded(flex: 4, child: _carte(r)),
                       Expanded(flex: 5, child: _panneau(r)),
                     ],
                   );
                 },
               ),
+      ),
+    );
+  }
+
+  /// Bandeau fin affiché quand la course rendue vient du cache local
+  /// (réseau coupé) : le conducteur sait que les données datent du dernier
+  /// échange réussi. Thème inchangé (couleurs sémantiques du thème).
+  Widget _bandeauHorsLigne() {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.secondaryContainer,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(
+            children: [
+              Icon(
+                Icons.cloud_off_rounded,
+                size: 16,
+                color: scheme.onSecondaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Hors ligne — dernières données connues',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -21,6 +22,7 @@ class EcranSuiviActif extends StatefulWidget {
     required this.child,
     this.inactivite = const Duration(seconds: 10),
     this.opaciteVoile = 0.45,
+    this.arrete,
   });
 
   /// Contenu suivi (carte, panneau, etc.).
@@ -32,6 +34,14 @@ class EcranSuiviActif extends StatefulWidget {
   /// Opacité du voile de baisse de luminosité (0 = pas de voile).
   final double opaciteVoile;
 
+  /// Le véhicule est-il à l'arrêt ? Côté travailleur (conducteur,
+  /// prestataire en intervention), l'écran est alimenté par la vitesse GPS :
+  /// en roulant, le voile est toujours levé (il faut voir la navigation) et
+  /// le compte à rebours d'inactivité est gelé ; à l'arrêt, le voile revient
+  /// après [inactivite] sans contact. Null (défaut) : comportement historique
+  /// — le voile ne dépend que de l'inactivité tactile.
+  final ValueListenable<bool>? arrete;
+
   @override
   State<EcranSuiviActif> createState() => _EcranSuiviActifState();
 }
@@ -40,11 +50,13 @@ class _EcranSuiviActifState extends State<EcranSuiviActif>
     with WidgetsBindingObserver {
   Timer? _minuteur;
   bool _tamise = false;
+  DateTime _dernierContact = DateTime.now();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.arrete?.addListener(_surChangementArret);
     _garderAllume();
     _reveiller();
   }
@@ -62,6 +74,7 @@ class _EcranSuiviActifState extends State<EcranSuiviActif>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.arrete?.removeListener(_surChangementArret);
     _minuteur?.cancel();
     try {
       unawaited(
@@ -83,10 +96,32 @@ class _EcranSuiviActifState extends State<EcranSuiviActif>
   /// Contact détecté (ou reprise) : voile levé, écran maintenu allumé,
   /// compte à rebours d'inactivité relancé.
   void _reveiller() {
+    _dernierContact = DateTime.now();
     _minuteur?.cancel();
+    if (_enMouvement) return;
     _minuteur = Timer(widget.inactivite, _tamiser);
     if (!_tamise) return;
     setState(() => _tamise = false);
+  }
+
+  /// En roulant (signal GPS du travailleur), l'écran reste net : la
+  /// navigation doit être lisible, le voile ne sert qu'à l'arrêt.
+  bool get _enMouvement => !(widget.arrete?.value ?? true);
+
+  /// Bascule arrêt / mouvement : en mouvement on lève le voile et on gèle le
+  /// compte à rebours ; dès l'arrêt, on réarme le temps d'inactivité restant.
+  void _surChangementArret() {
+    if (_enMouvement) {
+      _minuteur?.cancel();
+      _minuteur = null;
+      if (!_tamise) return;
+      setState(() => _tamise = false);
+      return;
+    }
+    final ecoule = DateTime.now().difference(_dernierContact);
+    final reste = widget.inactivite - ecoule;
+    _minuteur?.cancel();
+    _minuteur = Timer(reste <= Duration.zero ? Duration.zero : reste, _tamiser);
   }
 
   void _tamiser() {
