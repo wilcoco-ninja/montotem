@@ -19,6 +19,7 @@ import 'package:montotem/core/tracking/suivi_premier_plan.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/emergency/data/emergency_actions.dart'
     show ouvrirNavigation;
@@ -512,6 +513,11 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Protocole nuit : alerte de sécurité + urgence à un geste.
+              if (BandeauSecuriteNuit.dansLeProtocoleNuit()) ...[
+                const BandeauSecuriteNuit(),
+                const SizedBox(height: 10),
+              ],
               Row(
                 children: [
                   Icon(

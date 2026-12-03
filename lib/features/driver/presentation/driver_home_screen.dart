@@ -18,6 +18,7 @@ import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/resume_pause.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
 import 'package:montotem/features/emergency/data/emergency_actions.dart'
@@ -238,10 +239,14 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   Future<void> _basculer() async {
     final info = _info;
     if (info == null) return;
+    final passeHorsLigne = info.disponible;
     setState(() => _toggling = true);
     try {
       await _driver.definirDisponibilite(!info.disponible);
       await _charger();
+      // Fin de service : résumé clair de la journée (courses + gains),
+      // sans formulaire ni divertissement — la pause prime sur tout.
+      if (passeHorsLigne && mounted) await _resumerJournee();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -249,6 +254,38 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       }
     } finally {
       if (mounted) setState(() => _toggling = false);
+    }
+  }
+
+  /// Résumé de fin de service : courses terminées aujourd'hui et gains du
+  /// jour, calculés localement depuis l'historique déjà connu. Silencieux
+  /// si la donnée est indisponible ou si la journée est vide.
+  Future<void> _resumerJournee() async {
+    try {
+      final aujourdhui = DateTime.now();
+      final courses = await _rides.mesCourses();
+      var nb = 0;
+      var gains = 0;
+      for (final r in courses) {
+        if (r.status != RideStatus.completed) continue;
+        final c = r.createdAt;
+        final memeJour =
+            c.year == aujourdhui.year &&
+            c.month == aujourdhui.month &&
+            c.day == aujourdhui.day;
+        if (!memeJour) continue;
+        nb++;
+        gains += r.prixFcfa;
+      }
+      if (!mounted) return;
+      await montrerResumePause(
+        context,
+        libelleAction: 'course',
+        missionsTerminees: nb,
+        gainsFcfa: gains,
+      );
+    } on RideException {
+      // Pas de résumé si la donnée est indisponible : la pause prime.
     }
   }
 
