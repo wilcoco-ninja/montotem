@@ -589,6 +589,7 @@ begin
       haversine_km(p.latitude, p.longitude, p_lat, p_lng) asc
     limit greatest(1, least(coalesce(p_limit, 5), 20))
   ) t;
+end;
 $func$;
 
 -- ---------------------------------------------------------------------------
