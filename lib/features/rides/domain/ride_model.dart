@@ -289,6 +289,10 @@ class NearbyRide {
     required this.createdAt,
     this.pickupAddress,
     this.dropoffAddress,
+    this.pickupLat,
+    this.pickupLng,
+    this.dropoffLat,
+    this.dropoffLng,
   });
 
   factory NearbyRide.fromJson(Map<String, dynamic> j) => NearbyRide(
@@ -301,6 +305,10 @@ class NearbyRide {
     createdAt: _date(j['created_at']) ?? DateTime.now(),
     pickupAddress: j['pickup_address'] as String?,
     dropoffAddress: j['dropoff_address'] as String?,
+    pickupLat: (j['pickup_lat'] as num?)?.toDouble(),
+    pickupLng: (j['pickup_lng'] as num?)?.toDouble(),
+    dropoffLat: (j['dropoff_lat'] as num?)?.toDouble(),
+    dropoffLng: (j['dropoff_lng'] as num?)?.toDouble(),
   );
 
   final String id;
@@ -312,4 +320,11 @@ class NearbyRide {
   final DateTime createdAt;
   final String? pickupAddress;
   final String? dropoffAddress;
+
+  /// Coordonnées réelles des points (migration 20261203000001) : nécessaires
+  /// à l'action rapide « Itinéraire » de l'écran principal opérationnel.
+  final double? pickupLat;
+  final double? pickupLng;
+  final double? dropoffLat;
+  final double? dropoffLng;
 }

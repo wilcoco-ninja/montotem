@@ -3,11 +3,16 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/map/gps_adaptatif.dart';
+import '../../../core/offline/outbox_service.dart';
+import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/totem_palette.dart';
@@ -17,6 +22,7 @@ import '../../../core/utils/travel_fee.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../../auth/data/location_service.dart';
+import '../../emergency/data/emergency_actions.dart' show ouvrirNavigation;
 import '../../requests/data/mission_service.dart';
 import '../../requests/domain/mission_model.dart';
 import '../data/provider_identity_service.dart';
@@ -47,6 +53,9 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   RealtimeChannel? _canalWallet;
   WalletSnapshot? _wallet;
   final MapController _map = MapController();
+  final GpsAdaptatif _adaptatif = GpsAdaptatif();
+  final RoutingService _routing = RoutingService();
+  StreamSubscription<Position>? _gps;
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
@@ -57,18 +66,28 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   Map<String, dynamic>? _stats;
   IdentityStatus? _identity;
   LatLng? _me;
+  List<LatLng> _route = const [];
+  DateTime _lastRoute = DateTime.fromMillisecondsSinceEpoch(0);
 
   bool _mapReady = false;
   bool _centered = false;
   bool _isLoading = true;
   bool _togglingDispo = false;
   bool _premierChargement = true;
+  bool _gpsOk = true;
+  bool _horsLigne = false;
   String? _busyId;
   String? _errorMessage;
   int _indexDemande = 0;
   final Set<String> _vues = <String>{};
 
+  /// La carte suit la position GPS ; un geste de la main la libère,
+  /// le bouton recentrer la réattache.
+  bool _suitGps = true;
+
   bool get _disponible => _stats?['disponible'] == true;
+
+  bool get _enMission => _missions.any((m) => m.status.actif);
 
   @override
   void initState() {
@@ -87,6 +106,8 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   @override
   void dispose() {
     _pulse.dispose();
+    _gps?.cancel();
+    unawaited(_adaptatif.arreter());
     _map.dispose();
     final c = _canal;
     if (c != null) _service.arreter(c);
@@ -106,6 +127,11 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
         _isLoading = true;
         _errorMessage = null;
       });
+    }
+    // État réseau : alimente la pastille et le bandeau opérationnel.
+    final horsLigne = await OutboxService.reseauIndisponible();
+    if (mounted && horsLigne != _horsLigne) {
+      setState(() => _horsLigne = horsLigne);
     }
     try {
       final res = await Future.wait<Object?>([
@@ -144,6 +170,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+    unawaited(_majItineraire());
   }
 
   Future<void> _chargerWallet() async {
@@ -160,13 +187,61 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       final p = await _location.getCurrentLocation();
       if (!mounted) return;
       final pt = LatLng(p.latitude, p.longitude);
-      setState(() => _me = pt);
+      setState(() {
+        _me = pt;
+        _gpsOk = true;
+      });
       if (_mapReady) {
         _centered = true;
         _map.move(pt, 15);
       }
+      // GPS adaptatif : ~1 s en mouvement, battement de coeur à l'arrêt.
+      // La carte suit la position tant qu'aucun geste ne l'a libérée.
+      _gps = _adaptatif.demarrer().listen(
+        (Position q) {
+          if (!mounted) return;
+          final n = LatLng(q.latitude, q.longitude);
+          setState(() {
+            _me = n;
+            _gpsOk = true;
+          });
+          if (_suitGps && _mapReady) _map.move(n, 15);
+          unawaited(_majItineraire());
+        },
+        onError: (_) {
+          if (mounted) setState(() => _gpsOk = false);
+        },
+      );
+      unawaited(_majItineraire());
     } catch (_) {
-      // Position indisponible : la carte reste sur Cotonou.
+      // Position indisponible : la carte reste sur Cotonou, le bandeau
+      // opérationnel l'indique au prestataire.
+      if (mounted) setState(() => _gpsOk = false);
+    }
+  }
+
+  /// Itinéraire actif : trace la route vers le client de la première
+  /// intervention acceptée (mise à jour au plus toutes les 45 s).
+  Future<void> _majItineraire() async {
+    final me = _me;
+    final actives = _missions
+        .where((m) => m.status == MissionStatus.accepted)
+        .toList();
+    if (me == null || actives.isEmpty) {
+      if (mounted && _route.isNotEmpty) setState(() => _route = const []);
+      return;
+    }
+    final now = DateTime.now();
+    if (now.difference(_lastRoute) < const Duration(seconds: 45)) return;
+    _lastRoute = now;
+    try {
+      final res = await _routing.getRoute(
+        origin: me,
+        destination: actives.first.clientPoint,
+      );
+      if (mounted) setState(() => _route = res.geometry);
+    } catch (_) {
+      // Itinéraire indisponible : la ligne droite reste visible.
     }
   }
 
@@ -223,6 +298,24 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   Future<void> _aller(String route) async {
     unawaited(context.push(route));
     if (mounted) unawaited(_charger(silencieux: true));
+  }
+
+  /// Contact rapide client : ouvre le composeur téléphonique.
+  Future<void> _appeler(String? phone) async {
+    final tel = phone?.replaceAll(RegExp(r'[^\d+]'), '') ?? '';
+    if (tel.isEmpty) {
+      _msg('Numéro du client indisponible.');
+      return;
+    }
+    try {
+      final ok = await launchUrl(
+        Uri(scheme: 'tel', path: tel),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!ok) _msg('Impossible d\'ouvrir le composeur téléphonique.');
+    } catch (_) {
+      _msg('Impossible d\'ouvrir le composeur téléphonique.');
+    }
   }
 
   void _changerDemande(int delta, List<Mission> nouvelles) {
@@ -400,12 +493,31 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
             _map.move(me, 15);
           }
         },
+        // Un geste de la main libère la carte du suivi GPS.
+        onPositionChanged: (pos, hasGesture) {
+          if (hasGesture && _suitGps && mounted) {
+            setState(() => _suitGps = false);
+          }
+        },
       ),
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'bj.totem.app',
         ),
+        // Itinéraire actif vers le client de la première intervention.
+        if (_route.length >= 2)
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: _route,
+                color: AppTheme.primaryColor,
+                strokeWidth: 6,
+                borderColor: Colors.white,
+                borderStrokeWidth: 2,
+              ),
+            ],
+          ),
         MarkerLayer(markers: _marqueurs(nouvelles, enCours)),
       ],
     );
@@ -486,6 +598,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   // ── Barre du haut ────────────────────────────────────────────────────────
 
   Widget _barreHaut(int nbAlertes) {
+    final bandeau = _bandeauOps;
     return SafeArea(
       child: Align(
         alignment: Alignment.topCenter,
@@ -496,23 +609,35 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
             children: [
               Row(
                 children: [
+                  _pastilleStatut(),
+                  const SizedBox(width: 8),
+                  _etatsCapteurs(),
+                  const Spacer(),
+                  _RondBouton(
+                    icon: Icons.my_location_rounded,
+                    tooltip: 'Recentrer sur ma position',
+                    onTap: () {
+                      setState(() => _suitGps = true);
+                      _centrer();
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  _rondSos(),
+                  const SizedBox(width: 8),
+                  _PastilleGains(
+                    montant: _gainsDepuis(_aujourdhui),
+                    onTap: _ouvrirGains,
+                  ),
+                  const SizedBox(width: 8),
                   _RondBouton(
                     icon: Icons.account_circle_rounded,
                     tooltip: 'Mon profil',
                     badge: nbAlertes > 0 ? '$nbAlertes' : null,
                     onTap: _ouvrirProfil,
                   ),
-                  const Spacer(),
-                  _PastilleGains(
-                    montant: _gainsDepuis(_aujourdhui),
-                    onTap: _ouvrirGains,
-                  ),
-                  const Spacer(),
-                  const SizedBox(
-                    width: 54,
-                  ), // Espace équilibré sans le bouton taille texte
                 ],
               ),
+              if (bandeau != null) ...[const SizedBox(height: 6), bandeau],
               const SizedBox(height: 6),
               Align(
                 alignment: Alignment.centerLeft,
@@ -536,6 +661,137 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Statut opérationnel : En mission > En ligne > Hors ligne.
+  Widget _pastilleStatut() {
+    final (String label, Color couleur, IconData icone) = _enMission
+        ? ('En mission', AppTheme.warningColor, Icons.navigation_rounded)
+        : _disponible
+        ? ('En ligne', AppTheme.successColor, Icons.power_rounded)
+        : ('Hors ligne', Colors.blueGrey, Icons.power_off_rounded);
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: StatusPill(label: label, color: couleur, icon: icone),
+      ),
+    );
+  }
+
+  /// État des capteurs terrain : GPS et réseau, lisibles d'un coup d'œil.
+  Widget _etatsCapteurs() {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Tooltip(
+              message: _gpsOk ? 'Position GPS active' : 'GPS indisponible',
+              child: Icon(
+                _gpsOk ? Icons.gps_fixed_rounded : Icons.gps_off_rounded,
+                size: 18,
+                color: _gpsOk ? AppTheme.successColor : AppTheme.errorColor,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Tooltip(
+              message: _horsLigne ? 'Réseau coupé' : 'Réseau actif',
+              child: Icon(
+                _horsLigne ? Icons.wifi_off_rounded : Icons.wifi_rounded,
+                size: 18,
+                color: _horsLigne ? AppTheme.errorColor : AppTheme.successColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bandeau opérationnel urgent : il s'affiche dès que l'état le justifie
+  /// et s'efface automatiquement dès qu'il est résolu (réseau revenu,
+  /// GPS retrouvé, jour levé). Priorité : réseau > GPS > mode nuit.
+  Widget? get _bandeauOps {
+    final maintenant = DateTime.now();
+    final nuit = maintenant.hour >= 21 || maintenant.hour < 5;
+
+    final (IconData, String, Color)? etat = _horsLigne
+        ? (
+            Icons.wifi_off_rounded,
+            'Réseau coupé — les données partiront au retour du réseau',
+            AppTheme.errorColor,
+          )
+        : !_gpsOk
+        ? (
+            Icons.gps_off_rounded,
+            'GPS indisponible — position figée',
+            AppTheme.warningColor,
+          )
+        : nuit
+        ? (
+            Icons.dark_mode_rounded,
+            'Mode nuit (21 h – 5 h) — restez vigilant',
+            AppColors.navy,
+          )
+        : null;
+    if (etat == null) return null;
+    final (icone, texte, fond) = etat;
+    return Material(
+      color: fond,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        child: Row(
+          children: [
+            Icon(icone, size: 16, color: Colors.white),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                texte,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bouton SOS : cercle rouge plein, identifiable instantanément en
+  /// situation de stress (couleur universelle de l'urgence).
+  Widget _rondSos() {
+    return Material(
+      color: AppColors.emergency,
+      elevation: 5,
+      shadowColor: Totem.nuit.withValues(alpha: 0.45),
+      shape: const CircleBorder(),
+      child: Tooltip(
+        message: 'Urgence SOS. Ouvrir les secours',
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => _aller('/provider/sos'),
+          child: const SizedBox(
+            width: 54,
+            height: 54,
+            child: Icon(Icons.emergency_rounded, size: 28, color: Colors.white),
           ),
         ),
       ),
@@ -1106,6 +1362,41 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                           ),
                         ),
                       ],
+                      const SizedBox(height: 10),
+                      // Actions rapides en 1 clic, accessibles avant même
+                      // d'accepter : orientation vers le client ou appel.
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                final ok = await ouvrirNavigation(
+                                  lat: m.clientPoint.latitude,
+                                  lng: m.clientPoint.longitude,
+                                  libelle: 'Client',
+                                );
+                                if (!ok && mounted) {
+                                  _msg(
+                                    'Aucune application de navigation trouvée.',
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.route_rounded, size: 20),
+                              label: const Text('Itinéraire'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: m.clientPhone == null
+                                  ? null
+                                  : () => unawaited(_appeler(m.clientPhone)),
+                              icon: const Icon(Icons.phone_rounded, size: 20),
+                              label: const Text('Appeler'),
+                            ),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 16),
                       Row(
                         children: [
