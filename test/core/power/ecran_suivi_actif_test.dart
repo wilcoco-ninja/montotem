@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
@@ -56,6 +57,103 @@ void main() {
       final voile = tester.widget<AnimatedOpacity>(
         find.byType(AnimatedOpacity),
       );
+      expect(voile.opacity, 0);
+    },
+  );
+
+  testWidgets(
+    'EcranSuiviActif : en mouvement, pas de voile même après inactivité',
+    (tester) async {
+      final arrete = ValueNotifier<bool>(false);
+      addTearDown(arrete.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EcranSuiviActif(
+              arrete: arrete,
+              child: Center(child: Text('carte')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // 15 s sans contact mais véhicule en route : l'écran reste net,
+      // la navigation doit rester lisible.
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      final voile = tester.widget<AnimatedOpacity>(
+        find.byType(AnimatedOpacity),
+      );
+      expect(voile.opacity, 0);
+    },
+  );
+
+  testWidgets(
+    'EcranSuiviActif : à l\'arrêt après un trajet, le voile revient',
+    (tester) async {
+      final arrete = ValueNotifier<bool>(false);
+      addTearDown(arrete.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EcranSuiviActif(
+              arrete: arrete,
+              child: Center(child: Text('carte')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // 6 s de route, puis le véhicule s'arrête : le compte à rebours
+      // reprend où il en était (10 s - 6 s = 4 s restantes).
+      await tester.pump(const Duration(seconds: 6));
+      arrete.value = true;
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      final voile = tester.widget<AnimatedOpacity>(
+        find.byType(AnimatedOpacity),
+      );
+      expect(voile.opacity, 0.45);
+    },
+  );
+
+  testWidgets(
+    'EcranSuiviActif : ça roule à nouveau, le voile se lève et reste levé',
+    (tester) async {
+      final arrete = ValueNotifier<bool>(true);
+      addTearDown(arrete.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EcranSuiviActif(
+              arrete: arrete,
+              child: Center(child: Text('carte')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Arrêté 11 s sans contact : voile tamisé.
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+      var voile = tester.widget<AnimatedOpacity>(
+        find.byType(AnimatedOpacity),
+      );
+      expect(voile.opacity, 0.45);
+
+      // Le véhicule repart : voile levé immédiatement, et le compte à
+      // rebours gelé le maintient levé sans nouveau contact.
+      arrete.value = false;
+      await tester.pumpAndSettle();
+      voile = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
+      expect(voile.opacity, 0);
+
+      await tester.pump(const Duration(seconds: 20));
+      await tester.pumpAndSettle();
+      voile = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
       expect(voile.opacity, 0);
     },
   );

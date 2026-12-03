@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/features/requests/domain/mission_item_model.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/requests/domain/mission_payment_model.dart';
@@ -41,10 +44,47 @@ class MissionService {
         .toList();
   });
 
+  /// Clé de cache local de la mission (écriture au fil de l'eau à chaque
+  /// chargement réussi, lecture synchrone pour un démarrage instantané).
+  /// Clé partagée avec l'écran d'intervention du prestataire.
+  static String cleCacheMission(String id) => 'mission_$id';
+
+  /// Dernière mission connue en cache local, ou null. Lecture synchrone
+  /// (boîte Hive déjà ouverte au bootstrap) : l'écran d'intervention
+  /// s'affiche en moins de 500 ms, même réseau coupé.
+  Mission? missionDepuisCache(String id) {
+    final brut = LocalCache.instance.lire(cleCacheMission(id));
+    if (brut == null) return null;
+    try {
+      return Mission.fromJson(
+        Map<String, dynamic>.from(jsonDecode(brut) as Map),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<Mission> obtenir(String id) => _run(() async {
-    final data = await _sb.rpc('mission_to_json', params: {'p_id': id});
-    if (data is! Map) throw const MissionException('Demande introuvable.');
-    return Mission.fromJson(Map<String, dynamic>.from(data));
+    final cle = cleCacheMission(id);
+    try {
+      final data = await _sb.rpc('mission_to_json', params: {'p_id': id});
+      if (data is! Map) throw const MissionException('Demande introuvable.');
+      final map = Map<String, dynamic>.from(data);
+      // Écriture au fil de l'eau : le prochain affichage part du cache.
+      await LocalCache.instance.ecrire(cle, jsonEncode(map));
+      return Mission.fromJson(map);
+    } on MissionException {
+      // Mission introuvable : pas de repli cache (l'état réel a parlé).
+      rethrow;
+    } catch (_) {
+      // Hors ligne ou réseau instable : rendu depuis le dernier état connu,
+      // le travailleur garde son itinéraire et ses informations de contact.
+      final brut = LocalCache.instance.lire(cle);
+      if (brut == null) rethrow;
+      return Mission.fromJson(
+        Map<String, dynamic>.from(jsonDecode(brut) as Map),
+      );
+    }
   });
 
   /// Prestations commandées (prix figés). Visible du client et du prestataire.

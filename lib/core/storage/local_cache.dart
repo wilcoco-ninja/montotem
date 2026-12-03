@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hive_flutter/hive_flutter.dart';
 
 /// Cache local clé/valeur (Hive) pour le mode hors ligne.
@@ -20,6 +21,15 @@ class LocalCache {
   Future<void> init() async {
     if (pret) return;
     await Hive.initFlutter();
+    _boite = await Hive.openBox<String>(_nomBoite);
+  }
+
+  /// Initialisation pour tests unitaires uniquement (repertoire temporaire) :
+  /// meme boite, meme API que [init], sans le chemin d'application Flutter.
+  @visibleForTesting
+  Future<void> initPourTests(String chemin) async {
+    if (pret) return;
+    Hive.init(chemin);
     _boite = await Hive.openBox<String>(_nomBoite);
   }
 
