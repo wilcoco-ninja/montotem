@@ -23,14 +23,14 @@ class _ServiceFixe extends SondageService {
 }
 
 Sondage _sondage({String? monVote}) => Sondage(
-      id: 's1',
-      question: 'Le zémidjan le plus rapide ?',
-      monVote: monVote,
-      options: const [
-        OptionSondage(id: 'o1', libelle: 'Raccourcis', voix: 3),
-        OptionSondage(id: 'o2', libelle: 'Doucement', voix: 1),
-      ],
-    );
+  id: 's1',
+  question: 'Le zémidjan le plus rapide ?',
+  monVote: monVote,
+  options: const [
+    OptionSondage(id: 'o1', libelle: 'Raccourcis', voix: 3),
+    OptionSondage(id: 'o2', libelle: 'Doucement', voix: 1),
+  ],
+);
 
 void main() {
   testWidgets('affiche la question et les options avec pourcentages', (
@@ -66,9 +66,7 @@ void main() {
             child: SondageCommunaute(
               service: _ServiceFixe(
                 _sondage(),
-                votes: {
-                  'o2': _sondage(monVote: 'o2'),
-                },
+                votes: {'o2': _sondage(monVote: 'o2')},
               ),
             ),
           ),

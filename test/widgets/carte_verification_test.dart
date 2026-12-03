@@ -8,7 +8,9 @@ void main() {
     CarteVerificationConducteur carte,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: SingleChildScrollView(child: carte))),
+      MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: carte)),
+      ),
     );
     await tester.pump();
   }
@@ -33,26 +35,24 @@ void main() {
     expect(find.byIcon(Icons.person_rounded), findsOneWidget);
   });
 
-  testWidgets('plaque manquante → libellé explicite, jamais de donnée inventée', (
-    tester,
-  ) async {
-    await pomper(
-      tester,
-      const CarteVerificationConducteur(nom: 'Conducteur', code: '123456'),
-    );
+  testWidgets(
+    'plaque manquante → libellé explicite, jamais de donnée inventée',
+    (tester) async {
+      await pomper(
+        tester,
+        const CarteVerificationConducteur(nom: 'Conducteur', code: '123456'),
+      );
 
-    expect(find.text('Plaque non renseignée'), findsOneWidget);
-  });
+      expect(find.text('Plaque non renseignée'), findsOneWidget);
+    },
+  );
 
   testWidgets('code absent → « Non communiqué », pas de code vide', (
     tester,
   ) async {
     await pomper(
       tester,
-      const CarteVerificationConducteur(
-        nom: 'Conducteur',
-        plaque: 'RB-1',
-      ),
+      const CarteVerificationConducteur(nom: 'Conducteur', plaque: 'RB-1'),
     );
 
     expect(find.text('Non communiqué'), findsOneWidget);
