@@ -444,10 +444,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 ),
               ],
             ),
-            if (bandeau != null) ...[
-              const SizedBox(height: 6),
-              bandeau,
-            ],
+            if (bandeau != null) ...[const SizedBox(height: 6), bandeau],
           ],
         ),
       ),
@@ -585,9 +582,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             child: Icon(
               icon,
               size: 26,
-              color:
-                  iconeCouleur ??
-                  Theme.of(context).colorScheme.onSurface,
+              color: iconeCouleur ?? Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ),
@@ -1012,7 +1007,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               ),
               const Spacer(),
               FilledButton.tonal(
-                onPressed: () => unawaited(context.push('/driver/rides/${r.id}')),
+                onPressed: () =>
+                    unawaited(context.push('/driver/rides/${r.id}')),
                 child: const Text('Ouvrir'),
               ),
             ],
@@ -1041,14 +1037,18 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             Icon(
               icon,
               size: 24,
-              color: enabled ? scheme.primary : scheme.onSurface.withValues(alpha: 0.3),
+              color: enabled
+                  ? scheme.primary
+                  : scheme.onSurface.withValues(alpha: 0.3),
             ),
             Text(
               label,
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: enabled ? scheme.onSurface : scheme.onSurface.withValues(alpha: 0.3),
+                color: enabled
+                    ? scheme.onSurface
+                    : scheme.onSurface.withValues(alpha: 0.3),
               ),
             ),
           ],
