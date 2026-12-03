@@ -1,5 +1,5 @@
 -- ============================================================================
--- 064 — SÉCURITÉ : search_path figé avec pg_temp en dernier recours
+-- 066 — SÉCURITÉ : search_path figé avec pg_temp en dernier recours
 --
 -- Chaque fonction SECURITY DEFINER du schéma public doit avoir un
 -- search_path explicite : sinon un attaquant ayant un CREATE dans un schéma
@@ -17,7 +17,7 @@
 -- sont pas concernées : seules les fonctions definer du schéma public sont
 -- parcourues.
 --
--- Exécution : après 063. Non destructif (aucune donnée touchée).
+-- Exécution : après 065 (renumérotée 064 -> 066 : 064_avis_etoiles existe sur main). Non destructif (aucune donnée touchée).
 -- ============================================================================
 
 begin;
@@ -65,7 +65,7 @@ begin
       if 'pg_temp' = any(elements) then
         continue;
       end if;
-      nouveau := array_to_string(elements || 'pg_temp', ', ');
+      nouveau := array_to_string(array_append(elements, 'pg_temp'), ', ');
       execute format(
         'alter function %I.%I(%s) set search_path = %s',
         r.schema, r.proname, r.identite, nouveau
