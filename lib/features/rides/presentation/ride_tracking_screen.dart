@@ -14,11 +14,13 @@ import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
 import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/core/services/routing_service.dart';
+import 'package:montotem/core/state/machine_etats.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/fun/presentation/widgets/carte_verification_conducteur.dart';
 import 'package:montotem/features/fun/presentation/widgets/espace_apaisement.dart';
@@ -516,6 +518,10 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (BandeauSecuriteNuit.dansLeProtocoleNuit()) ...[
+                const BandeauSecuriteNuit(afficherPartage: true),
+                const SizedBox(height: 10),
+              ],
               Row(
                 children: [
                   Icon(
@@ -981,15 +987,11 @@ class _Etapes extends StatelessWidget {
     'Terminée',
   ];
 
-  int get _index => switch (status) {
-    RideStatus.requested => 0,
-    RideStatus.accepted => 1,
-    RideStatus.arrived => 2,
-    RideStatus.inProgress => 3,
-    RideStatus.verifying => 4,
-    RideStatus.completed => 4,
-    RideStatus.cancelled => -1,
-  };
+  int get _index =>
+      // vérification du code OTP = étape finale affichée comme « Terminée ».
+      status == RideStatus.verifying
+      ? 4
+      : EtatMission.depuisCourse(status.value).etapeCourse;
 
   @override
   Widget build(BuildContext context) {

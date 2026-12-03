@@ -23,10 +23,14 @@ import 'package:montotem/features/emergency/domain/emergency_models.dart';
 /// Aucun appel n'est lancé sans que l'utilisateur l'ait confirmé.
 /// Aucun compte requis, aucune requête réseau nécessaire.
 class SosScreen extends StatefulWidget {
-  const SosScreen({super.key, this.initialType});
+  const SosScreen({super.key, this.initialType, this.partageDirect = false});
 
   /// Ouvre directement les questions d'une situation (ex. accident de la route).
   final EmergencyType? initialType;
+
+  /// Protocole nuit / SOS_ALERT : démarre le partage de position en direct
+  /// dès l'ouverture de l'écran, sans geste supplémentaire.
+  final bool partageDirect;
 
   @override
   State<SosScreen> createState() => _SosScreenState();
@@ -87,6 +91,21 @@ class _SosScreenState extends State<SosScreen> {
       if (mounted) setState(() => _horsLigne = v);
     });
     _localiser();
+    if (widget.partageDirect) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _partageActif) return;
+        _basculerPartage();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Partage de position en direct activé (protocole nuit).',
+            ),
+            backgroundColor: AppColors.navy,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      });
+    }
   }
 
   @override
