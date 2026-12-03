@@ -12,6 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/widgets/sos_button.dart';
 
+import '../../../core/map/gps_adaptatif.dart';
+import '../../../core/offline/outbox_service.dart';
+import '../../../core/power/ecran_suivi_actif.dart';
 import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/totem_palette.dart';
@@ -47,6 +50,11 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   final LocationService _location = LocationService();
   final RoutingService _routing = RoutingService();
   final MapController _map = MapController();
+  final GpsAdaptatif _adaptatif = GpsAdaptatif();
+
+  /// true : véhicule à l'arrêt (vitesse GPS < seuil économie). Alimente le
+  /// voile tamisé de [EcranSuiviActif] : en roulant, l'écran reste net.
+  final ValueNotifier<bool> _arrete = ValueNotifier<bool>(true);
 
   Mission? _m;
   RealtimeChannel? _canal;
@@ -63,11 +71,19 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   bool _lateral = false;
   bool _loading = true;
   bool _busy = false;
+  bool _horsLigne = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    // Démarrage instantané : hydratation synchrone depuis le cache Hive
+    // (< 500 ms), puis rafraîchissement réseau en arrière-plan.
+    final cache = _service.missionDepuisCache(widget.missionId);
+    if (cache != null) {
+      _m = cache;
+      _loading = false;
+    }
     _charger();
     _canal = _service.ecouterMission(widget.missionId, () {
       if (mounted) _charger(silencieux: true);
@@ -81,6 +97,8 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   void dispose() {
     _tick?.cancel();
     _gps?.cancel();
+    unawaited(_adaptatif.arreter());
+    _arrete.dispose();
     final c = _canal;
     if (c != null) _service.arreter(c);
     _map.dispose();
@@ -94,12 +112,16 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
+    // Coupure réseau connue avant l'appel : la mission rendue viendra du
+    // cache (obtenir replie sur le dernier état connu) et on l'affiche.
+    final horsLigne = await OutboxService.reseauIndisponible();
     try {
       final m = await _service.obtenir(widget.missionId);
       if (!mounted) return;
       setState(() {
         _m = m;
         _error = null;
+        _horsLigne = horsLigne;
       });
       await _synchroniserGps(m);
     } on MissionException catch (e) {
@@ -121,7 +143,8 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     try {
       final p = await _location.getCurrentLocation();
       _surPosition(p);
-      _gps = _location.watchPosition().listen(_surPosition);
+      // GPS adaptatif : ~1 s en mouvement, battement de coeur à l'arrêt.
+      _gps = _adaptatif.demarrer().listen(_surPosition, onError: (_) {});
     } catch (e) {
       if (mounted) _msg('Activez la localisation pour être guidé et suivi.');
     }
@@ -140,6 +163,8 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         m.clientPoint.longitude,
       );
     });
+    final vitesse = p.speed.isNaN ? 0.0 : p.speed;
+    _arrete.value = vitesse < _adaptatif.seuilArret;
     _ajusterCarte();
 
     final now = DateTime.now();
@@ -334,38 +359,41 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
       );
     }
 
-    return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, c) {
-          final lateral = c.maxWidth >= 720 || c.maxWidth > c.maxHeight;
-          _lateral = lateral;
-          final proche = _distM != null && _distM! <= _rayonArriveeM;
+    return EcranSuiviActif(
+      arrete: _arrete,
+      child: Scaffold(
+        body: LayoutBuilder(
+          builder: (context, c) {
+            final lateral = c.maxWidth >= 720 || c.maxWidth > c.maxHeight;
+            _lateral = lateral;
+            final proche = _distM != null && _distM! <= _rayonArriveeM;
 
-          final carte = Stack(
-            children: [
-              Positioned.fill(child: _carte(m)),
-              Positioned.fill(child: _overlayHaut(m)),
-            ],
-          );
-
-          if (lateral) {
-            return Row(
+            final carte = Stack(
               children: [
-                Expanded(child: carte),
-                SizedBox(
-                  width: math.min(c.maxWidth * 0.42, 460.0),
-                  child: _contenuPanneau(m, proche, arrondi: false),
-                ),
+                Positioned.fill(child: _carte(m)),
+                Positioned.fill(child: _overlayHaut(m)),
               ],
             );
-          }
-          return Stack(
-            children: [
-              Positioned.fill(child: carte),
-              Positioned.fill(child: _feuille(m, proche, c.maxHeight)),
-            ],
-          );
-        },
+
+            if (lateral) {
+              return Row(
+                children: [
+                  Expanded(child: carte),
+                  SizedBox(
+                    width: math.min(c.maxWidth * 0.42, 460.0),
+                    child: _contenuPanneau(m, proche, arrondi: false),
+                  ),
+                ],
+              );
+            }
+            return Stack(
+              children: [
+                Positioned.fill(child: carte),
+                Positioned.fill(child: _feuille(m, proche, c.maxHeight)),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -487,6 +515,41 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
                   const SosAppBarButton(type: 'accident'),
                 ],
               ),
+              if (_horsLigne) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.cloud_off_rounded,
+                          size: 14,
+                          color: scheme.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Hors ligne — dernières données connues',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSecondaryContainer,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
               const SizedBox(height: 10),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
