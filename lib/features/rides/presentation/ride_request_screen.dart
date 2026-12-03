@@ -533,7 +533,7 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
                   _calcul || distance == null
                       ? 'Calcul de l\'itinéraire…'
                       : 'Distance : ${formaterDistance(distance)}'
-                          '${_dureeTexte()}',
+                            '${_dureeTexte()}',
                   style: const TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.w700,

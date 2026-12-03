@@ -496,7 +496,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       constraints: const BoxConstraints(maxWidth: 640),
       builder: (ctx) => FeuilleQcm(
         titre: 'Où allez-vous ?',
-        sousTitre: 'Choisissez votre transport : l\'arrivée se trace ensuite '
+        sousTitre:
+            'Choisissez votre transport : l\'arrivée se trace ensuite '
             'sur la carte, sans taper un mot.',
         choix: [
           ChoixQcm(
@@ -507,7 +508,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ),
             couleur: AppColors.amber,
             titre: 'Zémidjan · moto-taxi',
-            sousTitre: '${_nbGenre(_Genre.zemidjan)} disponible(s) près de vous',
+            sousTitre:
+                '${_nbGenre(_Genre.zemidjan)} disponible(s) près de vous',
             onTap: () {
               Navigator.pop(ctx);
               unawaited(_allerNouvelleCourse('/ride/new'));
@@ -569,7 +571,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       constraints: const BoxConstraints(maxWidth: 640),
       builder: (ctx) => FeuilleQcm(
         titre: 'Quelle livraison ?',
-        sousTitre: 'Le kloboto transporte vos marchandises. Qualifiez votre '
+        sousTitre:
+            'Le kloboto transporte vos marchandises. Qualifiez votre '
             'besoin en un geste.',
         choix: [
           ChoixQcm(
@@ -639,7 +642,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       constraints: const BoxConstraints(maxWidth: 640),
       builder: (ctx) => FeuilleQcm(
         titre: 'Protocole nuit (21 h – 5 h)',
-        sousTitre: 'Avant de partir, prévenez une personne de confiance : '
+        sousTitre:
+            'Avant de partir, prévenez une personne de confiance : '
             'votre position continuera d\'être suivie pendant la course.',
         choix: [
           if (numero.isNotEmpty)
@@ -647,7 +651,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               icone: const Icon(Icons.sms_rounded),
               couleur: AppColors.success,
               titre: 'Prévenir mon contact de confiance',
-              sousTitre: 'SMS prêt avec votre position — marche même sans '
+              sousTitre:
+                  'SMS prêt avec votre position — marche même sans '
                   'internet.',
               onTap: () {
                 Navigator.pop(ctx);
@@ -694,7 +699,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       ok
           ? 'SMS prêt : envoyez-le pour partager votre position en direct.'
           : 'Impossible d\'ouvrir les SMS. Votre position reste suivie dans '
-              'la course.',
+                'la course.',
     );
   }
 

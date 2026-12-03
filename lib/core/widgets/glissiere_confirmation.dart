@@ -129,7 +129,11 @@ class _GlissiereConfirmationState extends State<GlissiereConfirmation>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.lock_rounded, size: 16, color: couleur),
+                              Icon(
+                                Icons.lock_rounded,
+                                size: 16,
+                                color: couleur,
+                              ),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
