@@ -6,10 +6,12 @@ import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:montotem/core/map/gps_adaptatif.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:montotem/features/emergency/data/emergency_actions.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/emergency/data/emergency_numbers_repository.dart';
@@ -49,6 +51,15 @@ class _SosScreenState extends State<SosScreen> {
   String? _contact;
   String? _appelLance;
 
+  // Partage de position en direct : flux GPS adaptatif tant que la personne
+  // en a besoin ; l'ecran reste allume et les coordonnees se rafraichissent.
+  GpsAdaptatif? _partageGps;
+  StreamSubscription<Position>? _partageSub;
+  Timer? _chronoPartage;
+  DateTime? _debutPartage;
+
+  bool get _partageActif => _partageSub != null;
+
   ResolutionPays get _resolution =>
       _numeros.resolution(lat: _pos?.latitude, lng: _pos?.longitude);
 
@@ -81,6 +92,12 @@ class _SosScreenState extends State<SosScreen> {
   @override
   void dispose() {
     _connSub?.cancel();
+    _partageSub?.cancel();
+    _chronoPartage?.cancel();
+    unawaited(_partageGps?.arreter());
+    try {
+      WakelockPlus.disable();
+    } catch (_) {}
     super.dispose();
   }
 
@@ -92,6 +109,52 @@ class _SosScreenState extends State<SosScreen> {
       setState(() => _pos = a);
       unawaited(EmergencyPreparation.lancer(LatLng(a.latitude, a.longitude)));
     }
+  }
+
+  /// Partage de position en direct : active le flux GPS adaptatif (la
+  /// position affichée se rafraîchit en continu), maintient l'écran allumé
+  /// et chronomètre le partage. Aucune donnée ne quitte le téléphone :
+  /// le proche reçoit les SMS que l'utilisateur envoie d'un geste.
+  void _basculerPartage() {
+    if (_partageActif) {
+      _partageSub?.cancel();
+      _partageSub = null;
+      _chronoPartage?.cancel();
+      _chronoPartage = null;
+      unawaited(_partageGps?.arreter());
+      _partageGps = null;
+      _debutPartage = null;
+      try {
+        WakelockPlus.disable();
+      } catch (_) {}
+      if (mounted) setState(() {});
+      return;
+    }
+    final gps = GpsAdaptatif();
+    _partageGps = gps;
+    _debutPartage = DateTime.now();
+    try {
+      WakelockPlus.enable();
+    } catch (_) {}
+    setState(() {});
+    _partageSub = gps.demarrer().listen(
+      (p) {
+        if (mounted) setState(() => _pos = p);
+      },
+      onError: (_) {},
+    );
+    _chronoPartage = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  String get _dureePartage {
+    final d = _debutPartage;
+    if (d == null) return '00:00';
+    final s = DateTime.now().difference(d).inSeconds;
+    final mm = (s ~/ 60).toString().padLeft(2, '0');
+    final ss = (s % 60).toString().padLeft(2, '0');
+    return '$mm:$ss';
   }
 
   void _msg(String m) =>
@@ -937,6 +1000,44 @@ class _SosScreenState extends State<SosScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                AppButton(
+                  label: _partageActif
+                      ? 'Arrêter le partage en direct'
+                      : 'Partager ma position en direct',
+                  icon: _partageActif
+                      ? Icons.stop_circle_rounded
+                      : Icons.wifi_tethering_rounded,
+                  variant: _partageActif
+                      ? AppButtonVariant.secondary
+                      : AppButtonVariant.primary,
+                  onPressed: _basculerPartage,
+                ),
+                if (_partageActif)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.circle,
+                          size: 12,
+                          color: AppColors.emergency,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Partage en direct depuis $_dureePartage — les '
+                            'coordonnées ci-dessus restent actualisées, '
+                            'écran maintenu allumé.',
+                            style: const TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (_contact != null)
                   TextButton(
                     onPressed: _definirContact,

@@ -21,6 +21,7 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/utils/travel_fee.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_ui.dart';
+import '../../../core/widgets/resume_pause.dart';
 import '../../auth/data/location_service.dart';
 import '../../emergency/data/emergency_actions.dart' show ouvrirNavigation;
 import '../../requests/data/mission_service.dart';
@@ -266,11 +267,40 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       if (!mounted) return;
       setState(() => _stats = {...?_stats, 'disponible': value});
       unawaited(HapticFeedback.mediumImpact());
+      // Fin de service : résumé clair de la journée (missions + gains),
+      // calculé localement — aucune saisie, aucun divertissement.
+      if (!value) await _resumerJournee();
     } on MissionException catch (e) {
       if (mounted) _msg(e.message);
     } finally {
       if (mounted) setState(() => _togglingDispo = false);
     }
+  }
+
+  /// Résumé de fin de service : missions terminées aujourd'hui et gains,
+  /// depuis la liste déjà chargée. Silencieux si la journée est vide.
+  Future<void> _resumerJournee() async {
+    final aujourdhui = DateTime.now();
+    var nb = 0;
+    var gains = 0;
+    for (final m in _missions) {
+      if (m.status != MissionStatus.completed) continue;
+      final c = m.createdAt;
+      final memeJour =
+          c.year == aujourdhui.year &&
+          c.month == aujourdhui.month &&
+          c.day == aujourdhui.day;
+      if (!memeJour) continue;
+      nb++;
+      gains += m.totalFcfa;
+    }
+    if (!mounted) return;
+    await montrerResumePause(
+      context,
+      libelleAction: 'mission',
+      missionsTerminees: nb,
+      gainsFcfa: gains,
+    );
   }
 
   Future<void> _agir(Mission m, String action) async {
