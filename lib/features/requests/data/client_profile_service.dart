@@ -98,6 +98,17 @@ class ClientProfileService {
 
   Future<void> deconnecter() => AuthService().signOut();
 
+  /// Suppression du compte depuis l'application (conformité Google Play /
+  /// App Store et loi n° 2017-20 — APDP, Bénin).
+  ///
+  /// La RPC serveur `supprimer_mon_compte` anonymise le profil, purge les
+  /// jetons de notification et révoque les sessions ; la session locale est
+  /// ensuite fermée.
+  Future<void> supprimerCompte() async {
+    await _sb.rpc('supprimer_mon_compte');
+    await AuthService().signOut();
+  }
+
   /// Photo de profil : photo du compte email en priorite.
   /// 1. photo_profil_url (choix de l'utilisateur),
   /// 2. avatar du compte Google (user_metadata.avatar_url),

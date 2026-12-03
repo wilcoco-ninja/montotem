@@ -6,6 +6,7 @@ import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
 import 'package:montotem/features/auth/data/auth_service.dart'
     show ApiException, AuthService, SignUpSansTelephone;
+import 'package:montotem/features/auth/presentation/consentement_row.dart';
 
 /// Inscription CLIENT par e-mail + mot de passe, sans telephone.
 ///
@@ -34,6 +35,7 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
   final _confirmation = TextEditingController();
 
   bool _chargement = false;
+  bool _consentement = false;
   String? _erreur;
 
   @override
@@ -68,6 +70,14 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _erreur = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_consentement) {
+      setState(() {
+        _erreur =
+            'Veuillez accepter la politique de confidentialité pour '
+            'créer votre compte.';
+      });
+      return;
+    }
     setState(() => _chargement = true);
     try {
       final etat = await _service.inscrireSansTelephone(
@@ -170,6 +180,13 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
               autofillHints: const [AutofillHints.newPassword],
               validator: _validerConfirmation,
               onSubmitted: (_) => _chargement ? null : _soumettre(),
+            ),
+            const SizedBox(height: 16),
+            ConsentementRow(
+              value: _consentement,
+              onChanged: _chargement
+                  ? null
+                  : (v) => setState(() => _consentement = v ?? false),
             ),
             if (_erreur != null) ...[
               const SizedBox(height: 14),

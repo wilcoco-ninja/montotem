@@ -56,6 +56,18 @@ android {
 
     buildTypes {
         release {
+            // Durcissement release : R8 (minification + obfuscation) et
+            // élagage des ressources inutilisées.
+            // DSL Kotlin / AGP 9 : accesseurs isMinifyEnabled / isShrinkResources
+            // (minifyEnabled/shrinkResources n'existent plus).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            // Signature : vraie clé (key.properties, hors dépôt) si présente,
+            // sinon clé debug pour que `flutter run --release` fonctionne.
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
