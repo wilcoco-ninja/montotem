@@ -13,6 +13,8 @@ import '../../../core/constants/app_constants.dart';
 
 import 'package:montotem/features/weather/presentation/weather_alert_banner.dart';
 
+import '../../../core/safety/protocole_nuit.dart';
+import '../../../core/services/distress_service.dart';
 import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -27,6 +29,7 @@ import '../../auth/data/location_service.dart';
 import '../../auth/data/matching_service.dart';
 import '../../tracking/domain/prestataire_model.dart' hide iconePourMetier;
 import 'widgets/auth_gate_sheet.dart';
+import 'widgets/feuille_qcm.dart';
 import 'widgets/provider_detail_sheet.dart';
 import 'widgets/route_overlay.dart';
 
@@ -180,6 +183,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   /// Vrai pendant l'écoute : le bouton micro bascule en « arrêter ».
   bool _ecouteEnCours = false;
 
+  /// Protocole nuit déjà proposé dans cette session (une seule fois).
+  bool _protocoleNuitMontre = false;
+
   List<Prestataire> _tous = [];
   List<Prestataire> _dansRayon = [];
   List<Prestataire> _visibles = [];
@@ -331,11 +337,21 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   int _eta(double km) => math.max(1, (km * 1.25 / 25 * 60).ceil());
 
-  /// Résultats triés par distance croissante.
+  /// Résultats triés : de nuit (21 h – 5 h), les prestataires vérifiés
+  /// passent devant les autres ; sinon (et à égalité) distance croissante.
   void _recalculer() {
     _dansRayon = _tous.where((p) => _km(p) <= _rayonKm).toList();
+    final nuit = estPeriodeNuit(DateTime.now());
     _visibles = _dansRayon.where(_passe).toList()
-      ..sort((a, b) => _km(a).compareTo(_km(b)));
+      ..sort(
+        (a, b) => comparerPrioriteNuit(
+          verifieA: a.verifie,
+          verifieB: b.verifie,
+          kmA: _km(a),
+          kmB: _km(b),
+          nuit: nuit,
+        ),
+      );
   }
 
   int _nbGenre(_Genre g) =>
@@ -362,8 +378,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   /// Dépannage express : on ne garde que les dépanneurs disponibles qui
   /// prennent en charge ce véhicule, et on présélectionne le plus proche.
-  void _lancerDepannage(String vehicule) {
+  Future<void> _lancerDepannage(String vehicule) async {
     _actionDemarree();
+    await _protocoleNuit();
+    if (!mounted) return;
     setState(() {
       _cat = _Cat.depannage;
       _vehiculePanne = vehicule;
@@ -463,6 +481,221 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       case IntentVocal.recherche:
         _ouvrirRecherche();
     }
+  }
+
+  // ── Assistant autonome & protocole nuit ──────────────────────────────
+
+  /// QCM instantané transport : qualifier la demande en un geste, sans
+  /// clavier. L'arrivée se trace ensuite sur la carte (écran de commande).
+  void _ouvrirQcmTransport() {
+    _actionDemarree();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (ctx) => FeuilleQcm(
+        titre: 'Où allez-vous ?',
+        sousTitre: 'Choisissez votre transport : l\'arrivée se trace ensuite '
+            'sur la carte, sans taper un mot.',
+        choix: [
+          ChoixQcm(
+            icone: const TotemIcon(
+              TotemGlyph.zemidjan,
+              size: 28,
+              color: AppColors.amberText,
+            ),
+            couleur: AppColors.amber,
+            titre: 'Zémidjan · moto-taxi',
+            sousTitre: '${_nbGenre(_Genre.zemidjan)} disponible(s) près de vous',
+            onTap: () {
+              Navigator.pop(ctx);
+              unawaited(_allerNouvelleCourse('/ride/new'));
+            },
+          ),
+          ChoixQcm(
+            icone: const TotemIcon(
+              TotemGlyph.clobotoPassager,
+              size: 28,
+              color: Totem.lagune,
+            ),
+            couleur: Totem.lagune,
+            titre: 'Cloboto · passagers',
+            sousTitre: '${_nbGenre(_Genre.cloboto)} disponible(s) près de vous',
+            onTap: () {
+              Navigator.pop(ctx);
+              unawaited(
+                _allerNouvelleCourse('/ride/new?kind=tricycle_passenger'),
+              );
+            },
+          ),
+          ChoixQcm(
+            icone: const TotemIcon(
+              TotemGlyph.klobotoColis,
+              size: 28,
+              color: Totem.palmeFonce,
+            ),
+            couleur: Totem.palmeFonce,
+            titre: 'Kloboto · colis',
+            sousTitre: '${_nbGenre(_Genre.kloboto)} disponible(s) près de vous',
+            onTap: () {
+              Navigator.pop(ctx);
+              unawaited(_allerNouvelleCourse('/ride/new?kind=tricycle_fret'));
+            },
+          ),
+          ChoixQcm(
+            icone: const Icon(Icons.apps_rounded),
+            couleur: Theme.of(ctx).colorScheme.primary,
+            titre: 'Voir tout le monde autour de moi',
+            sousTitre: '${_visibles.length} prestataire(s) au total',
+            onTap: () {
+              Navigator.pop(ctx);
+              _ouvrirListe();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// QCM instantané livraison : commander un kloboto, le repérer sur la
+  /// carte, ou diagnostiquer une panne de tricycle.
+  void _ouvrirQcmLivraison() {
+    _actionDemarree();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (ctx) => FeuilleQcm(
+        titre: 'Quelle livraison ?',
+        sousTitre: 'Le kloboto transporte vos marchandises. Qualifiez votre '
+            'besoin en un geste.',
+        choix: [
+          ChoixQcm(
+            icone: const TotemIcon(
+              TotemGlyph.klobotoColis,
+              size: 28,
+              color: Totem.palmeFonce,
+            ),
+            couleur: Totem.palmeFonce,
+            titre: 'Commander une livraison',
+            sousTitre: 'Départ et arrivée à tracer sur la carte, prix fixe.',
+            onTap: () {
+              Navigator.pop(ctx);
+              unawaited(_allerNouvelleCourse('/ride/new?kind=tricycle_fret'));
+            },
+          ),
+          ChoixQcm(
+            icone: const Icon(Icons.travel_explore_rounded),
+            couleur: Totem.lagune,
+            titre: 'Kloboto autour de moi',
+            sousTitre:
+                '${_nbGenre(_Genre.kloboto)} disponible(s) · le plus proche '
+                'sera sélectionné',
+            onTap: () {
+              Navigator.pop(ctx);
+              _lancerLivraison();
+            },
+          ),
+          ChoixQcm(
+            icone: const TotemIcon(
+              TotemGlyph.depannage,
+              size: 28,
+              color: Totem.laterite,
+            ),
+            couleur: Totem.laterite,
+            titre: 'Mon kloboto est en panne',
+            sousTitre: 'Diagnostic rapide et dépanneurs disponibles.',
+            onTap: () {
+              Navigator.pop(ctx);
+              _ouvrirPanne();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Ouvre l'écran de commande après le protocole nuit éventuel.
+  Future<void> _allerNouvelleCourse(String route) async {
+    await _protocoleNuit();
+    if (!mounted) return;
+    context.push(route);
+  }
+
+  /// Protocole nuit (21 h – 5 h) : propose une fois par session le partage
+  /// de position avec le contact de confiance, avant un déplacement
+  /// nocturne. Reste silencieux de jour. Ne lève jamais.
+  Future<void> _protocoleNuit() async {
+    if (_protocoleNuitMontre || !estPeriodeNuit(DateTime.now())) return;
+    _protocoleNuitMontre = true;
+    final numero = await DistressService.contact();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (ctx) => FeuilleQcm(
+        titre: 'Protocole nuit (21 h – 5 h)',
+        sousTitre: 'Avant de partir, prévenez une personne de confiance : '
+            'votre position continuera d\'être suivie pendant la course.',
+        choix: [
+          if (numero.isNotEmpty)
+            ChoixQcm(
+              icone: const Icon(Icons.sms_rounded),
+              couleur: AppColors.success,
+              titre: 'Prévenir mon contact de confiance',
+              sousTitre: 'SMS prêt avec votre position — marche même sans '
+                  'internet.',
+              onTap: () {
+                Navigator.pop(ctx);
+                unawaited(_partagerPositionNuit());
+              },
+            )
+          else
+            ChoixQcm(
+              icone: const Icon(Icons.contact_page_rounded),
+              couleur: AppColors.success,
+              titre: 'Enregistrer un contact de confiance',
+              sousTitre: 'Une minute suffit, dans le kit de survie.',
+              onTap: () {
+                Navigator.pop(ctx);
+                context.push('/survie');
+              },
+            ),
+          ChoixQcm(
+            icone: const Icon(Icons.lock_outline_rounded),
+            couleur: Totem.lagune,
+            titre: 'Continuer sans partager',
+            sousTitre: 'Votre choix : la demande démarre normalement.',
+            onTap: () => Navigator.pop(ctx),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Compose le SMS de partage de position (canal hors ligne : le réseau
+  /// téléphonique) vers le contact de confiance.
+  Future<void> _partagerPositionNuit() async {
+    final numero = await DistressService.contact();
+    final pos = await DistressService.position();
+    final ok = await DistressService.ouvrirSms(
+      numero: numero,
+      corps: DistressService.composerMessage(
+        pos: pos,
+        maintenant: DateTime.now(),
+      ),
+    );
+    if (!mounted) return;
+    _msg(
+      ok
+          ? 'SMS prêt : envoyez-le pour partager votre position en direct.'
+          : 'Impossible d\'ouvrir les SMS. Votre position reste suivie dans '
+              'la course.',
+    );
   }
 
   // ── Actions ──────────────────────────────────────────────────────────────
@@ -722,7 +955,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                       : '${_nbPanne(e.key)} dépanneur(s) disponible(s)',
                   onTap: () {
                     Navigator.pop(ctx);
-                    _lancerDepannage(e.key);
+                    unawaited(_lancerDepannage(e.key));
                   },
                 ),
                 const SizedBox(height: 10),
@@ -803,8 +1036,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final heure = DateTime.now().hour;
-    final nuit = heure >= 20 || heure < 5;
+    final nuit = estPeriodeNuit(DateTime.now());
     // Les FAB (ma position, SOS) flottent juste au-dessus de la zone basse ;
     // la carte course active les fait monter pour ne jamais les recouvrir.
     final double fabsBas = _course != null ? 356.0 : 172.0;
@@ -927,7 +1159,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
   }
 
-  /// Fine pilule « sécurité nuit » (de 20 h à 5 h) : fait partie de la
+  /// Fine pilule « sécurité nuit » (de 21 h à 5 h) : fait partie de la
   /// bannière contextuelle, effacée par _actionDemarree.
   Widget _piluleNuit(BuildContext context) {
     return Padding(
@@ -1071,7 +1303,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ),
             teinte: AppColors.amber.withValues(alpha: 0.16),
             label: 'Transport',
-            onTap: _ouvrirRecherche,
+            onTap: _ouvrirQcmTransport,
           ),
         ),
         const SizedBox(width: 8),
@@ -1099,7 +1331,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             ),
             teinte: Totem.palmeFonce.withValues(alpha: 0.14),
             label: 'Livraison',
-            onTap: _lancerLivraison,
+            onTap: _ouvrirQcmLivraison,
           ),
         ),
         const SizedBox(width: 8),
