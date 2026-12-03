@@ -136,6 +136,21 @@ class RideService {
   /// connexion. Clé partagée avec les écrans de suivi.
   static String cleCacheCourse(String id) => 'course_$id';
 
+  /// Dernière course connue en cache local, ou null. Lecture synchrone
+  /// (boîte Hive déjà ouverte au bootstrap) : l'écran de suivi du travailleur
+  /// s'affiche en moins de 500 ms, même réseau coupé.
+  Ride? detailsDepuisCache(String id) {
+    final brut = LocalCache.instance.lire(cleCacheCourse(id));
+    if (brut == null) return null;
+    try {
+      return Ride.fromJson(
+        Map<String, dynamic>.from(jsonDecode(brut) as Map),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<Ride> details(String id) => _run(() async {
     final cle = cleCacheCourse(id);
     try {
