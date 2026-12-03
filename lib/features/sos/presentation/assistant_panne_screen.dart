@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/core/state/machine_etats.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
@@ -230,7 +231,9 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
         latitude: _lat,
         longitude: _lng,
         badgesActives: badges,
-        verifiesSeuls: _verifiesSeuls,
+        // Protocole nuit : seuls les prestataires vérifiés sont proposés,
+        // même si l'utilisateur n'a pas coché le filtre lui-même.
+        verifiesSeuls: _verifiesSeuls || ModeNuit.actif(),
       );
       if (!mounted) return;
       // R4 point 4 : aucun professionnel vérifié pour cette panne mais des
@@ -845,6 +848,41 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
                 ),
               ),
               const SizedBox(height: 8),
+            ],
+            if (ModeNuit.actif()) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.warningColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppTheme.warningColor.withValues(alpha: 0.5),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.dark_mode_rounded,
+                      size: 20,
+                      color: AppTheme.warningColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Protocole nuit : seuls les dépanneurs vérifiés par '
+                        'MonTotem sont proposés.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTheme.warningColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
             if (_avertissementDeclares != null) ...[
               // Ambre (jamais le rouge d'urgence, réservé au SOS) : ni
