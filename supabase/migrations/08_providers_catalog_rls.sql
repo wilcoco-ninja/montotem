@@ -392,6 +392,13 @@ $$;
 -- -----------------------------------------------------------------------------
 -- 6. Carte : prestataires visibles (validés + abonnement actif + non suspendus)
 -- -----------------------------------------------------------------------------
+-- Le type de retour est élargi ici (colonnes business_name/adresse) :
+-- PostgreSQL refuse de changer le type d'une fonction existante (42P13),
+-- on supprime donc la version de 045 avant de recréer. Les droits sont
+-- rétablis juste après la nouvelle définition.
+drop function if exists public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+);
 create or replace function public.providers_in_bounds(
   p_min_lat double precision,
   p_min_lng double precision,
@@ -453,6 +460,12 @@ as $$
    order by (pv.palier = 'premium') desc nulls last, pv.note_moyenne desc
    limit least(greatest(coalesce(p_limit, 400), 1), 2000);
 $$;
+revoke all on function public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+) from public, anon;
+grant execute on function public.providers_in_bounds(
+  double precision, double precision, double precision, double precision, integer
+) to authenticated;
 
 create or replace function public.providers_nearby()
 returns table (
