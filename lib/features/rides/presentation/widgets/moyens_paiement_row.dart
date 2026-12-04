@@ -18,7 +18,9 @@ class MoyensPaiementRow extends StatelessWidget {
       children: [
         for (final m in RidePaymentMethod.values) ...[
           if (m != RidePaymentMethod.values.first) const SizedBox(width: 8),
-          Expanded(child: _Pilule(methode: m, active: m == methode)),
+          Expanded(
+            child: _Pilule(methode: m, active: m == methode),
+          ),
         ],
       ],
     );
