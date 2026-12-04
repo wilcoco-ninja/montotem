@@ -206,9 +206,7 @@ class _CoffresScreenState extends State<CoffresScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            _coffreOuvert?.titre ?? 'Coffres d’étoiles',
-          ),
+          title: Text(_coffreOuvert?.titre ?? 'Coffres d’étoiles'),
           leading: IconButton(
             tooltip: 'Retour',
             icon: const Icon(Icons.arrow_back_rounded),
@@ -273,7 +271,9 @@ class _CoffresScreenState extends State<CoffresScreen> {
                         duration: const Duration(milliseconds: 320),
                         switchInCurve: Curves.easeOutCubic,
                         child: _coffreOuvert == null
-                            ? _grilleCoffres(key: const ValueKey<String>('grille'))
+                            ? _grilleCoffres(
+                                key: const ValueKey<String>('grille'),
+                              )
                             : _contenuCoffre(
                                 key: ValueKey<String>(
                                   'coffre-${_coffreOuvert!.categorie}',
@@ -413,7 +413,11 @@ class _CoffresScreenState extends State<CoffresScreen> {
         _enteteCoffre(coffre),
         const SizedBox(height: 16),
         if (blagues.isNotEmpty) ...[
-          _titreSection(Icons.emoji_emotions_rounded, 'Blagues', blagues.length),
+          _titreSection(
+            Icons.emoji_emotions_rounded,
+            'Blagues',
+            blagues.length,
+          ),
           const SizedBox(height: 8),
           for (var i = 0; i < blagues.length; i++)
             Padding(
@@ -596,10 +600,7 @@ class _CarteCoffre extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: coffre.couleur,
-              ),
+              Icon(Icons.chevron_right_rounded, color: coffre.couleur),
             ],
           ),
         ),
@@ -646,8 +647,7 @@ class _CarteItemState extends State<_CarteItem> {
 
   /// Minuscules, sans accents et sans ponctuation, pour comparer calmement.
   String _normaliser(String s) {
-    const avecAccents =
-        'àáâãäçèéêëìíîïñòóôõöùúûüýÿ';
+    const avecAccents = 'àáâãäçèéêëìíîïñòóôõöùúûüýÿ';
     const sansAccents = 'aaaaaceeeeiiiinooooouuuuyy';
     final bas = s.toLowerCase();
     final buf = StringBuffer();
@@ -744,9 +744,7 @@ class _CarteItemState extends State<_CarteItem> {
             const SizedBox(height: 12),
             if (revelee) ...[
               if (estDevinette && _juste == true)
-                const _EtoilesBravo(
-                  texte: 'Bravo ! Bonne réponse :',
-                ),
+                const _EtoilesBravo(texte: 'Bravo ! Bonne réponse :'),
               if (estDevinette && _juste == false)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -758,8 +756,10 @@ class _CarteItemState extends State<_CarteItem> {
                     ),
                   ),
                 ),
-              _blocReponse(estDevinette ? 'La réponse :' : 'La chute :',
-                  item.reponse),
+              _blocReponse(
+                estDevinette ? 'La réponse :' : 'La chute :',
+                item.reponse,
+              ),
             ] else ...[
               if (estDevinette) ..._formulaireReponse(),
               const SizedBox(height: 10),
@@ -794,11 +794,7 @@ class _CarteItemState extends State<_CarteItem> {
           ),
           child: Row(
             children: [
-              Icon(
-                Icons.lock_rounded,
-                size: 16,
-                color: coffre.couleur,
-              ),
+              Icon(Icons.lock_rounded, size: 16, color: coffre.couleur),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -817,9 +813,7 @@ class _CarteItemState extends State<_CarteItem> {
         ),
         const SizedBox(height: 10),
         FilledButton.icon(
-          onPressed: paye
-              ? null
-              : (soldeInsuffisant ? null : widget.onReveler),
+          onPressed: paye ? null : (soldeInsuffisant ? null : widget.onReveler),
           icon: paye
               ? const SizedBox(
                   width: 16,
