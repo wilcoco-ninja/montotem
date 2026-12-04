@@ -492,7 +492,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
 
   /// Bandeau de statistiques : nombre de postes occupes par role.
   Widget _bandeauPostes() {
-    final roles = const <String>[
+    const roles = <String>[
       'support',
       'finance',
       'validator',
@@ -505,9 +505,9 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'Répartition des postes',
-            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
           Row(
@@ -570,7 +570,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
 
   /// Definition claire de chaque poste : ce que le role peut faire.
   Widget _definitionPostes() {
-    final postes = const <(String, IconData, String)>[
+    const postes = <(String, IconData, String)>[
       (
         'Support & Signalements',
         Icons.support_agent_rounded,
@@ -603,9 +603,9 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          const Text(
             'Postes & permissions',
-            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 10),
           for (final (nom, icone, desc) in postes)
