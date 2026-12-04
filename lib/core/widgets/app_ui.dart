@@ -374,16 +374,20 @@ class SkeletonList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      child: Column(
-        children: [
-          for (var i = 0; i < count; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: SkeletonBox(height: itemHeight, width: double.infinity),
-            ),
-        ],
+    // Scrollable : évite tout RenderFlex overflow quand la hauteur de
+    // l'écran est plus courte que la liste fantôme (web, petits téléphones).
+    return SingleChildScrollView(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Column(
+          children: [
+            for (var i = 0; i < count; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: SkeletonBox(height: itemHeight, width: double.infinity),
+              ),
+          ],
+        ),
       ),
     );
   }

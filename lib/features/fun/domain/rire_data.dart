@@ -9,6 +9,10 @@
 
 import 'dart:math';
 
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_colors.dart';
+
 /// Type de contenu d'un coffre.
 enum RireType { blague, devinette }
 
@@ -982,3 +986,112 @@ List<ItemRire> tirerItems(int n, Set<String> dejaVus) {
   }
   return choisies;
 }
+
+/// Un coffre de la bibliothèque « Coffres d'étoiles » : une catégorie,
+/// une apparence visuelle qui lui est propre (icône, couleur, arrondi) et
+/// un coût de révélation en points d'étoiles. Les points viennent des
+/// avis laissés aux prestataires/conducteurs (submit_ride_review : +10,
+/// +5 si le commentaire fait 20 caractères ou plus).
+class CoffreRire {
+  const CoffreRire({
+    required this.categorie,
+    required this.titre,
+    required this.sousTitre,
+    required this.icone,
+    required this.couleur,
+    required this.coutRevelation,
+    required this.rayonBord,
+  });
+
+  /// Catégorie des éléments regroupés dans ce coffre.
+  final String categorie;
+
+  /// Nom affiché du coffre.
+  final String titre;
+
+  /// Courte description (sous le titre, dans la grille).
+  final String sousTitre;
+
+  /// Icône du coffre — chaque coffre a la sienne.
+  final IconData icone;
+
+  /// Couleur d'accent du coffre (palette AppColors uniquement).
+  final Color couleur;
+
+  /// Coût en points d'étoiles pour révéler la réponse d'un élément.
+  /// Deviner correctement une devinette reste gratuit.
+  final int coutRevelation;
+
+  /// Arrondi de la carte : varie d'un coffre à l'autre pour renforcer
+  /// l'identité visuelle de chacun.
+  final double rayonBord;
+
+  /// Blagues du coffre (chute à révéler).
+  List<ItemRire> get blagues => kItemsRire
+      .where((i) => i.categorie == categorie && i.type == RireType.blague)
+      .toList(growable: false);
+
+  /// Devinettes du coffre (réponse à deviner ou à révéler).
+  List<ItemRire> get devinettes => kItemsRire
+      .where((i) => i.categorie == categorie && i.type == RireType.devinette)
+      .toList(growable: false);
+}
+
+/// Les 6 coffres de la bibliothèque, du moins cher au plus cher :
+/// chaque coffre a sa couleur, son icône, sa forme et son coût en étoiles.
+const List<CoffreRire> kCoffresRire = <CoffreRire>[
+  CoffreRire(
+    categorie: 'Enfants',
+    titre: 'Coffre des petits',
+    sousTitre: 'Devinettes faciles pour toute la famille',
+    icone: Icons.child_care_rounded,
+    couleur: AppColors.success,
+    coutRevelation: 2,
+    rayonBord: 28,
+  ),
+  CoffreRire(
+    categorie: 'École',
+    titre: 'Coffre de l’école',
+    sousTitre: 'Le folklore de Toto en classe',
+    icone: Icons.school_rounded,
+    couleur: AppColors.secoursPolice,
+    coutRevelation: 3,
+    rayonBord: 14,
+  ),
+  CoffreRire(
+    categorie: 'Zémidjan',
+    titre: 'Coffre du zémidjan',
+    sousTitre: 'L’humour de la route',
+    icone: Icons.two_wheeler_rounded,
+    couleur: AppColors.amber,
+    coutRevelation: 3,
+    rayonBord: 34,
+  ),
+  CoffreRire(
+    categorie: 'Animaux',
+    titre: 'Coffre des animaux',
+    sousTitre: 'Des bêtes très drôles',
+    icone: Icons.pets_rounded,
+    couleur: AppColors.lateriteText,
+    coutRevelation: 4,
+    rayonBord: 18,
+  ),
+  CoffreRire(
+    categorie: 'Loufoque',
+    titre: 'Coffre loufoque',
+    sousTitre: 'Absurde assumé, rires garantis',
+    icone: Icons.auto_awesome_rounded,
+    couleur: AppColors.brandYellow,
+    coutRevelation: 5,
+    rayonBord: 30,
+  ),
+  CoffreRire(
+    categorie: 'Futé',
+    titre: 'Coffre des futés',
+    sousTitre: 'Devinettes qui font réfléchir',
+    icone: Icons.psychology_rounded,
+    couleur: AppColors.navy,
+    coutRevelation: 6,
+    rayonBord: 12,
+  ),
+];
