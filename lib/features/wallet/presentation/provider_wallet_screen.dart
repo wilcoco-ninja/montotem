@@ -229,7 +229,7 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
     if (suggere < kRechargeMinFcfa) suggere = kRechargeMinFcfa;
     if (suggere > kRechargeMaxFcfa) suggere = kRechargeMaxFcfa;
 
-    final ok = await showModalBottomSheet<bool>(
+    final ok = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -245,13 +245,19 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
         ),
       ),
     );
-    if (ok == true && mounted) {
+    if (ok != null && ok.isNotEmpty && mounted) {
+      // 'approved' : crédit automatique (>= seuil du pays) ; sinon la
+      // déclaration rejoint la file de vérification administrateur.
+      final autoCreditee = ok == 'approved';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Recharge déclarée. L\'administrateur la vérifie puis crédite votre wallet.',
+            autoCreditee
+                ? 'Recharge créditée automatiquement. Votre wallet est à jour.'
+                : 'Recharge déclarée. L’administrateur la vérifie puis '
+                    'crédite votre wallet.',
           ),
-          duration: Duration(seconds: 6),
+          duration: const Duration(seconds: 6),
         ),
       );
       unawaited(_charger(silencieux: true));
@@ -1114,14 +1120,14 @@ class _TopupSheetState extends State<_TopupSheet> {
 
     setState(() => _envoi = true);
     try {
-      await widget.service.declarerRecharge(
+      final statut = await widget.service.declarerRecharge(
         montantFcfa: int.parse(_montant.text.trim()),
         operateur: op,
         payerPhone: AuthService.normalizePhone(_phone.text),
         reference: _ref.text,
       );
       if (!mounted) return;
-      Navigator.pop(context, true);
+      Navigator.pop(context, statut);
     } on WalletException catch (e) {
       if (!mounted) return;
       setState(() => _envoi = false);
@@ -1144,8 +1150,9 @@ class _TopupSheetState extends State<_TopupSheet> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Renseignez le paiement que vous venez d\'envoyer. Votre wallet '
-              'est crédité après vérification.',
+              'Renseignez le paiement que vous venez d\'envoyer. À partir de '
+              '500 FCFA, votre wallet est crédité automatiquement ; en '
+              'dessous, l’équipe vérifie votre déclaration.',
               style: TextStyle(
                 fontSize: 16,
                 height: 1.4,

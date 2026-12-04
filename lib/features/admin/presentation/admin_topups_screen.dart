@@ -313,8 +313,14 @@ class _AdminTopupsScreenState extends State<AdminTopupsScreen> {
     final enAttente = statut == 'awaiting_validation';
     final enCours = _actionEnCoursId == id;
 
+    // reviewed_by est NULL uniquement sur les crédits automatiques
+    // (submit_wallet_topup, seuil recharge_auto_min_<devise>).
+    final autoValidee = statut == 'approved' && d['reviewed_by'] == null;
     final (couleur, libelle) = switch (statut) {
-      'approved' => (scheme.secondary, 'Validée'),
+      'approved' => (
+        scheme.secondary,
+        autoValidee ? 'Validée automatiquement' : 'Validée',
+      ),
       'rejected' => (scheme.error, 'Refusée'),
       _ => (scheme.tertiary, 'À vérifier'),
     };
