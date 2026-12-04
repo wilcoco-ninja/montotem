@@ -255,7 +255,7 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
             autoCreditee
                 ? 'Recharge créditée automatiquement. Votre wallet est à jour.'
                 : 'Recharge déclarée. L’administrateur la vérifie puis '
-                    'crédite votre wallet.',
+                      'crédite votre wallet.',
           ),
           duration: const Duration(seconds: 6),
         ),
