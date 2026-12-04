@@ -805,7 +805,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 icon: const TotemIcon(TotemGlyph.zemidjan, size: 30),
                 color: _Genre.zemidjan.color,
                 titre: 'Démarrer une course',
-                sousTitre: 'Zémidjan, cloboto ou kloboto : le plus proche '
+                sousTitre:
+                    'Zémidjan, cloboto ou kloboto : le plus proche '
                     'vient à vous.',
                 onTap: () {
                   Navigator.pop(ctx);
