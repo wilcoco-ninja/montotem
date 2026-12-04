@@ -29,6 +29,7 @@ import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/features/rides/presentation/widgets/section_avis.dart';
 import 'package:montotem/features/wallet/domain/montant_local.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 /// Suivi d'une course côté client : carte en direct, état, conducteur,
 /// paiement, annulation. Se met à jour par Supabase Realtime.
@@ -429,10 +430,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
         },
       ),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'bj.totem.app',
-        ),
+        const TuilesMonTotem(),
         PolylineLayer(
           polylines: [
             Polyline(

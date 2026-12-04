@@ -6,6 +6,7 @@ import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 /// Choix d'un point sur la carte (départ ou destination d'une course).
 /// Retourne la position choisie (LatLng).
@@ -101,10 +102,7 @@ class _RidePointPickerScreenState extends State<RidePointPickerScreen> {
               onTap: (_, point) => setState(() => _position = point),
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'bj.totem.app',
-              ),
+              const TuilesMonTotem(),
               MarkerLayer(
                 markers: [
                   Marker(

@@ -18,6 +18,7 @@ import 'package:montotem/features/emergency/data/emergency_places_repository.dar
 import 'package:montotem/features/emergency/data/emergency_preparation.dart';
 import 'package:montotem/features/emergency/data/emergency_tile_provider.dart';
 import 'package:montotem/features/emergency/domain/emergency_models.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 class EmergencyServicesScreen extends StatefulWidget {
   const EmergencyServicesScreen({super.key});
@@ -32,7 +33,6 @@ class _EmergencyServicesScreenState extends State<EmergencyServicesScreen> {
       EmergencyNumbersRepository.instance;
   final EmergencyPlacesRepository _lieux = EmergencyPlacesRepository.instance;
   final MapController _map = MapController();
-  final CachedTileProvider _tuiles = CachedTileProvider();
 
   LatLng _centre = const LatLng(
     AppConstants.initialLatitude,
@@ -253,11 +253,7 @@ class _EmergencyServicesScreenState extends State<EmergencyServicesScreen> {
               },
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'bj.totem.app',
-                tileProvider: _tuiles,
-              ),
+              const TuilesMonTotem(),
               MarkerLayer(
                 markers: [
                   if (_positionReelle)

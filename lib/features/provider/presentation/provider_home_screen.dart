@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/map/gps_adaptatif.dart';
@@ -531,10 +532,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
         },
       ),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'bj.totem.app',
-        ),
+        const TuilesMonTotem(),
         // Itinéraire actif vers le client de la première intervention.
         if (_route.length >= 2)
           PolylineLayer(

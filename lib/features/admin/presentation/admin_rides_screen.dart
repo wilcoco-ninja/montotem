@@ -14,6 +14,7 @@ import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/features/admin/data/admin_ride_service.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 /// Écran de production de supervision et gestion des courses (Zémidjan / Tricycle Fret).
 class AdminRidesScreen extends StatefulWidget {
@@ -512,10 +513,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
             initialZoom: 12,
           ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'bj.totem.app',
-            ),
+            const TuilesMonTotem(),
             PolylineLayer(polylines: lignes),
             MarkerLayer(markers: markers),
             const RichAttributionWidget(

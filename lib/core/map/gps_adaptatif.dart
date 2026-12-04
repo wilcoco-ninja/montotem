@@ -29,7 +29,19 @@ class GpsAdaptatif {
     this.filtreRapide = 5,
     this.filtreArret = 25,
     this.coeurArret = const Duration(seconds: 8),
+    this.precisionMax = 30.0,
+    this.sautMaxArret = 20.0,
   });
+
+  /// Précision horizontale maximale acceptée (m) : au-delà, la position est
+  /// du bruit (sauf si aucun bon point récent n'existe — on affiche quand
+  /// même plutôt qu'une carte figée).
+  final double precisionMax;
+
+  /// Déplacement maximal (m) considéré comme du bruit quand le véhicule est
+  /// à l'arrêt : en dessous, le repère ne bouge PAS (anti micro-sauts sur le
+  /// bas-côté ou les pistes en terre).
+  final double sautMaxArret;
 
   /// Vitesse (m/s) au-delà de laquelle on considère que ça roule.
   final double seuilMouvement;
@@ -54,7 +66,12 @@ class GpsAdaptatif {
   Timer? _coeur;
   Timer? _minuteurArret;
   Position? _derniere;
+
+  /// Dernier point JUGÉ fiable (après filtre anti-saut) : c'est lui qui est
+  /// diffusé aux écrans et rejoué par le battement de cœur.
+  Position? _derniereAffichee;
   DateTime _derniereDate = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _derniereDateAffichee = DateTime.fromMillisecondsSinceEpoch(0);
   bool _eco = false;
 
   /// Vitesse en m/s : celle du capteur si elle est plausible, sinon
@@ -74,8 +91,8 @@ class GpsAdaptatif {
   /// Le mode économie d'énergie est-il actif ?
   bool get economieActive => _eco;
 
-  /// Dernière position connue (rejouée par le battement de cœur).
-  Position? get derniere => _derniere;
+  /// Dernière position fiable connue (rejouée par le battement de cœur).
+  Position? get derniere => _derniereAffichee ?? _derniere;
 
   /// Flux de positions adaptatif. Un service à la fois : appelez [arreter]
   /// avant de redémarrer sur une autre écran ou mission.
@@ -98,6 +115,8 @@ class GpsAdaptatif {
     _sortie = null;
     _eco = false;
     _derniere = null;
+    _derniereAffichee = null;
+    _derniereDateAffichee = DateTime.fromMillisecondsSinceEpoch(0);
   }
 
   /// (Re)lance l'écoute GPS avec les réglages du mode courant.
@@ -130,9 +149,48 @@ class GpsAdaptatif {
   void _surPosition(Position p) {
     final precedente = _derniere;
     final avant = _derniereDate;
+    final maintenant = DateTime.now();
+    final affichee = _derniereAffichee;
+
     _derniere = p;
-    _derniereDate = DateTime.now();
-    _sortie?.add(p);
+    _derniereDate = maintenant;
+
+    // ---- Filtre anti-saut (affichage uniquement) ---------------------------
+    // L'état interne (vitesse, hystérésis éco) avance TOUJOURS ; seule la
+    // position diffusée aux écrans est filtrée. La lecture locale reste
+    // fluide (1-2 s) : c'est le réseau, pas le GPS, qui est espacé en 3G.
+    var aAfficher = p;
+    if (affichee != null) {
+      final distanceAffichee = Geolocator.distanceBetween(
+        affichee.latitude,
+        affichee.longitude,
+        p.latitude,
+        p.longitude,
+      );
+      final vitesseBrute = vitesseEffective(
+        vitesseCapteur: p.speed,
+        distanceMetres: distanceAffichee,
+        duree: maintenant.difference(_derniereDateAffichee),
+      );
+      final fixRecent =
+          maintenant.difference(_derniereDateAffichee) <
+          const Duration(seconds: 15);
+
+      if (vitesseBrute < seuilArret && distanceAffichee < sautMaxArret) {
+        // Micro-sauts à l'arrêt (bruit GPS sur le bas-côté, pistes en
+        // terre) : le repère reste exactement où il est.
+        aAfficher = affichee;
+      } else if (p.accuracy > precisionMax && fixRecent) {
+        // Précision inutilisable alors qu'un bon point date de moins de
+        // 15 s : on garde le dernier point fiable.
+        aAfficher = affichee;
+      }
+    }
+    if (aAfficher != affichee) {
+      _derniereAffichee = p;
+      _derniereDateAffichee = maintenant;
+    }
+    _sortie?.add(aAfficher);
 
     final vitesse = vitesseEffective(
       vitesseCapteur: p.speed,
@@ -176,7 +234,7 @@ class GpsAdaptatif {
   /// Rejoue la dernière position pour garder l'affichage à jour pendant
   /// les périodes d'arrêt (le GPS ne parle presque plus).
   void _battement() {
-    final p = _derniere;
+    final p = _derniereAffichee ?? _derniere;
     if (p != null && _sortie != null) _sortie!.add(p);
   }
 }

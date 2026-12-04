@@ -25,6 +25,7 @@ import 'package:montotem/features/requests/presentation/widgets/pro_pieces_factu
 import 'package:montotem/features/requests/presentation/widgets/mission_payments_card.dart';
 import 'package:montotem/features/requests/presentation/widgets/report_provider_sheet.dart';
 import 'package:montotem/features/rides/presentation/widgets/section_avis.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 class ClientRequestDetailScreen extends StatefulWidget {
   const ClientRequestDetailScreen({super.key, required this.requestId});
@@ -325,10 +326,7 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
                 initialZoom: 14.5,
               ),
               children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'bj.totem.app',
-                ),
+                const TuilesMonTotem(),
                 if (prov != null)
                   PolylineLayer(
                     polylines: [
