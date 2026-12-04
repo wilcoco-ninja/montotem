@@ -10,6 +10,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/features/rides/presentation/widgets/moyens_paiement_row.dart';
+
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
 import 'package:montotem/core/storage/local_cache.dart';
@@ -619,7 +621,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                       icon: Icons.payments_outlined,
                       label: r.status == RideStatus.completed
                           ? 'Prix final'
-                          : 'Prix convenu',
+                          : 'Prix fixe officiel',
                       value: MontantLocal.formater(r.prixFcfa, devise: _devise),
                     ),
                     InfoRow(
@@ -753,6 +755,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          MoyensPaiementRow(methode: r.payment),
           const SizedBox(height: 12),
           _cartePaiement(r),
         ];

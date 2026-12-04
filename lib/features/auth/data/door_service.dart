@@ -102,8 +102,8 @@ class DoorService {
         actionRoute: '/admin/login',
       );
     }
-    // Ecran d'intention : une seule question apres connexion.
-    return p.complete ? '/intention' : '/register/quick/name';
+    // Accueil : la carte plein écran (assistant + SOS).
+    return p.complete ? '/' : '/register/quick/name';
   }
 
   // ── Porte prestataire ───────────────────────────────────────────────────

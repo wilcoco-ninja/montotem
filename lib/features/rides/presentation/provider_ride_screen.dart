@@ -26,6 +26,7 @@ import 'package:montotem/features/emergency/data/emergency_actions.dart'
     show ouvrirNavigation;
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
+import 'package:montotem/features/rides/presentation/widgets/moyens_paiement_row.dart';
 import 'package:montotem/features/wallet/data/wallet_service.dart';
 import 'package:montotem/features/wallet/domain/wallet_model.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
@@ -556,12 +557,25 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      TravelFee.fcfa(r.prixFcfa),
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          TravelFee.fcfa(r.prixFcfa),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Montant à encaisser',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: context.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   StatusPill(
@@ -607,6 +621,8 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
                 label: 'Trajet',
                 value: r.distanceLibelle,
               ),
+              const SizedBox(height: 10),
+              MoyensPaiementRow(methode: r.payment),
               const SizedBox(height: 10),
               _cartePaiement(r),
               const SizedBox(height: 16),

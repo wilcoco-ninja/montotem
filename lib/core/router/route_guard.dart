@@ -53,17 +53,26 @@ class AuthSnapshot {
 ///  2. Chaque rôle est enfermé dans SON espace : forcer une URL d'un autre
 ///     rôle renvoie chez soi, jamais dans l'espace étranger.
 ///  3. Profil incomplet → le formulaire d'inscription de son application.
-///  4. La carte '/' est publique pour l'app client ; les autres applications
-///     y sont renvoyées à leur porte ou leur espace.
+///  4. L'app client ouvre sur l'écran de découverte '/decouverte' pour un
+///     visiteur (avant la carte et sa position) ; une fois la découverte
+///     validée, la carte '/' redevient directement accessible. Les autres
+///     applications sont renvoyées à leur porte ou leur espace.
 ///  5. Session ouverte mais compte non vérifié (OTP non confirmé) → la porte :
 ///     aucun écran protégé ni création de profil tant que le code n'est pas
 ///     confirmé.
 class RouteGuard {
   RouteGuard._();
 
+  /// Session courante : le visiteur a vu et validé l'écran de découverte
+  /// ('Entrer comme visiteur' ou carte Client). Tant qu'il ne l'a pas fait,
+  /// la racine de l'app client le renvoie vers '/decouverte'. Réinitialisé
+  /// à chaque lancement de l'application.
+  static bool decouverteValidee = false;
+
   /// Routes accessibles sans compte.
   static List<String> publics({bool releaseMode = false}) => [
     '/',
+    '/decouverte',
     '/explore',
     '/welcome',
     '/join',
@@ -92,7 +101,6 @@ class RouteGuard {
 
   /// Écrans réservés au rôle client (prefixes).
   static const List<String> _ecransClient = [
-    '/intention',
     '/home',
     '/matching',
     '/nouvelle-demande',
@@ -173,7 +181,7 @@ class RouteGuard {
   static String? _racine(AppFlavor flavor, AuthSnapshot auth, bool isWeb) {
     if (flavor != AppFlavor.client) return _espaceOuPorte(flavor, auth, isWeb);
 
-    if (!auth.connected) return null;
+    if (!auth.connected) return decouverteValidee ? null : '/decouverte';
     if (auth.role == 'provider') return '/pro/login';
     if (auth.role == 'admin') return isWeb ? '/admin/dashboard' : null;
     if (!auth.inscriptionComplete) return '/register/client';

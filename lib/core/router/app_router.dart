@@ -54,7 +54,6 @@ import 'package:montotem/features/auth/presentation/quick_signup_screen.dart';
 import 'package:montotem/features/auth/presentation/role_selection_screen.dart';
 
 // ── Urgence & SOS ──────────────────────────────────────────────────────
-import 'package:montotem/features/intent/presentation/intent_screen.dart';
 import 'package:montotem/features/sos/presentation/provider_sos_detail_screen.dart';
 import 'package:montotem/features/sos/presentation/provider_sos_screen.dart';
 import 'package:montotem/features/sos/presentation/sos_suivi_screen.dart';
@@ -69,6 +68,7 @@ import 'package:montotem/features/map/presentation/matching_screen.dart';
 import 'package:montotem/features/map/presentation/map_home_screen.dart';
 import 'package:montotem/features/fun/presentation/coffres_screen.dart';
 import 'package:montotem/features/home/presentation/client_profile_screen.dart';
+import 'package:montotem/features/home/presentation/decouverte_screen.dart';
 
 import 'package:montotem/features/payment/presentation/payment_screen.dart';
 import 'package:montotem/features/requests/presentation/client_request_detail_screen.dart';
@@ -196,6 +196,9 @@ class AppRouter {
     routes: [
       GoRoute(path: '/', builder: (_, _) => const MapHomeScreen()),
       GoRoute(path: '/explore', redirect: (_, _) => '/'),
+      // Découverte : premier écran d'un visiteur de l'app client, avant la
+      // carte et sa position (présentation des 3 interfaces MonTotem).
+      GoRoute(path: '/decouverte', builder: (_, _) => const DecouverteScreen()),
       GoRoute(path: '/welcome', redirect: (_, _) => '/login'),
       GoRoute(path: '/login', builder: (_, _) => const ClientAuthScreen()),
 
@@ -345,7 +348,6 @@ class AppRouter {
       ),
 
       // Après connexion, le client revient sur la carte.
-      GoRoute(path: '/intention', builder: (_, _) => const IntentScreen()),
       GoRoute(
         path: '/sos/intervention/:id',
         builder: (_, s) =>
