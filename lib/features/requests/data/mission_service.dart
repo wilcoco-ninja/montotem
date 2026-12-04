@@ -277,12 +277,44 @@ class MissionService {
     }
   }
 
-  Future<void> envoyerMessage(String id, String texte) => _run(
-    () => _sb.rpc(
-      'send_mission_message',
-      params: {'p_mission': id, 'p_body': texte},
-    ),
-  );
+  /// Envoie un message de mission. Réseau coupé : le message est mis en
+  /// file d'attente locale (outbox) et PARTIRA SEUL au retour du réseau —
+  /// l'utilisateur peut toujours écrire, même avec un signal minimal.
+  Future<void> envoyerMessage(String id, String texte) async {
+    if (await OutboxService.reseauIndisponible()) {
+      await OutboxService.instance.enregistrer(
+        kind: 'mission_message',
+        clientRequestId: OutboxService.cleAction(
+          'mission',
+          id,
+          'msg-${texte.hashCode}',
+        ),
+        payload: {'id': id, 'texte': texte},
+      );
+      return;
+    }
+    return _run(
+      () => _sb.rpc(
+        'send_mission_message',
+        params: {'p_mission': id, 'p_body': texte},
+      ),
+    );
+  }
+
+  /// Rejoue un message mis en file hors ligne. Même contrat que
+  /// [rejouerAgir] : true = consommé, false = refus définitif (retiré),
+  /// exception = coupure (conservé, nouvelle tentative plus tard).
+  Future<bool> rejouerMessage(Map<String, dynamic> p) async {
+    try {
+      await _sb.rpc(
+        'send_mission_message',
+        params: {'p_mission': p['id'], 'p_body': p['texte']},
+      );
+      return true;
+    } on PostgrestException {
+      return false;
+    }
+  }
 
   Stream<List<Map<String, dynamic>>> messages(String id) => _sb
       .from('mission_messages')

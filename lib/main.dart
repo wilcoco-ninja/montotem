@@ -226,6 +226,9 @@ Future<void> runMonTotemApp() async {
             ..enregistrerHandler('mission_action', missions.rejouerAgir)
             ..enregistrerHandler('mission_cancel', missions.rejouerAnnulation)
             ..enregistrerHandler('mission_avis', missions.rejouerAvis)
+            // Messages de mission écrits hors ligne : partent au retour
+            // du réseau (signal minimal, file d'attente locale).
+            ..enregistrerHandler('mission_message', missions.rejouerMessage)
             // Justificatifs du profil pro (phase R3) : idempotents côté
             // serveur par client_request_id.
             ..enregistrerHandler(

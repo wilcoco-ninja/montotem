@@ -12,6 +12,7 @@ import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/requests/domain/report_motifs.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
 import 'package:montotem/features/admin/presentation/widgets/admin_style.dart';
+import 'package:montotem/core/map/carte_config.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // PALETTE locale (raccourcis vers AdminStyle pour les 700+ références)
@@ -690,9 +691,9 @@ class _MapTab extends StatelessWidget {
           ),
           children: [
             TileLayer(
-              urlTemplate: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+              urlTemplate: CarteConfig.urlTuilesSombres,
               subdomains: const ['a', 'b', 'c', 'd'],
-              userAgentPackageName: 'bj.totem.app',
+              userAgentPackageName: CarteConfig.userAgent,
             ),
             PolylineLayer(polylines: lines),
             MarkerLayer(markers: markers),

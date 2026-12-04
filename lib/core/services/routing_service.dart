@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'package:montotem/core/map/carte_config.dart';
+
 /// Résultat d'un calcul d'itinéraire
 class RouteResult {
   final int index; // Index de la route (0 = principale, 1+ = alternatives)
@@ -83,7 +85,7 @@ class RouteResult {
 /// Service de calcul d'itinéraires utilisant OSRM (Open Source Routing Machine)
 /// API gratuite, pas de clé requise
 class RoutingService {
-  static const String _baseUrl = 'https://router.project-osrm.org/route/v1';
+  static const String _baseUrl = CarteConfig.osrmBaseUrl;
 
   /// Client unique, timeouts courts taillés pour la 3G : un itinéraire qui
   /// tarde n'est plus un itinéraire — le fallback ligne droite prend le
