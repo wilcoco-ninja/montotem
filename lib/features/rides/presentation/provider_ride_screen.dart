@@ -226,7 +226,9 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       }
     } else {
       // Réseau OK : le tracé est rangé pour les prochaines coupures.
-      unawaited(ResilienceMission.sauverItineraire(widget.rideId, res.geometry));
+      unawaited(
+        ResilienceMission.sauverItineraire(widget.rideId, res.geometry),
+      );
     }
     setState(() => _route = res.geometry);
   }

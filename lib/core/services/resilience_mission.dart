@@ -161,8 +161,7 @@ class ContactMission {
   final double? longitude;
 
   /// Point navigable, ou null si inconnu.
-  LatLng? get point =>
-      latitude == null || longitude == null
-          ? null
-          : LatLng(latitude!, longitude!);
+  LatLng? get point => latitude == null || longitude == null
+      ? null
+      : LatLng(latitude!, longitude!);
 }
