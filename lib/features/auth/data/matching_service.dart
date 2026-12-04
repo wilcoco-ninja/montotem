@@ -17,7 +17,7 @@ class MatchingException implements Exception {
 
 /// Prestataires visibles sur la carte, lus depuis Supabase
 /// (fonction SQL `providers_nearby` : uniquement les prestataires validés
-/// par l'administrateur et dont l'abonnement est actif).
+/// par l'administrateur et actuellement disponibles).
 class MatchingService {
   MatchingService();
 
@@ -169,9 +169,6 @@ class MatchingService {
       missionsCompletees: (m['missions_completees'] as num?)?.toInt() ?? 0,
       statutMission: m['statut_mission'] as String?,
       nbAvis: (m['nb_avis'] as num?)?.toInt() ?? 0,
-      finAbonnement: m['fin_abonnement'] != null
-          ? DateTime.tryParse('${m['fin_abonnement']}')
-          : null,
     );
   }
 }

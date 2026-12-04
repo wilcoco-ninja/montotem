@@ -20,6 +20,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
   RealtimeChannel? _canal;
 
   List<Map<String, dynamic>> _items = [];
+  String _filtre = 'ouverts';
   bool _loading = true;
   bool _isRefreshing = false;
   String? _error;
@@ -168,6 +169,34 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
     }
   }
 
+  Map<String, int> get _compteurs {
+    final c = <String, int>{};
+    for (final r in _items) {
+      final st = '${r['status']}';
+      final cle = switch (st) {
+        'resolved' => 'resolus',
+        'dismissed' => 'classes',
+        'reviewing' => 'examen',
+        _ => 'ouverts',
+      };
+      c[cle] = (c[cle] ?? 0) + 1;
+    }
+    return c;
+  }
+
+  List<Map<String, dynamic>> get _signalementsFiltres {
+    return _items.where((r) {
+      final st = '${r['status']}';
+      return switch (_filtre) {
+        'resolus' => st == 'resolved',
+        'classes' => st == 'dismissed',
+        'examen' => st == 'reviewing',
+        'ouverts' => st == 'open' || st == 'reviewing',
+        _ => true,
+      };
+    }).toList();
+  }
+
   String _nomClient(dynamic profil) {
     final p = profil is Map ? profil : const {};
     final n = '${p['first_name'] ?? ''} ${p['last_name'] ?? ''}'.trim();
@@ -236,14 +265,75 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
       );
     }
 
+    final compteurs = _compteurs;
+    final liste = _signalementsFiltres;
+    final scheme = Theme.of(context).colorScheme;
+
+    Widget puce(String cle, String label, int total) {
+      final selectionnee = _filtre == cle;
+      final actif = cle == 'ouverts' || cle == 'examen';
+      return ChoiceChip(
+        label: Text('$label ($total)'),
+        selected: selectionnee,
+        showCheckmark: false,
+        labelStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: selectionnee
+              ? scheme.onPrimary
+              : AppColors.textSecondaryLight,
+        ),
+        selectedColor: actif ? scheme.error : scheme.secondary,
+        onSelected: (_) => setState(() => _filtre = cle),
+      );
+    }
+
     return RefreshIndicator(
       onRefresh: () => _chargerDonnees(silencieux: true),
-      child: ListView.separated(
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        itemCount: _items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (context, i) => _carteSignalement(_items[i]),
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                puce('ouverts', 'À traiter', compteurs['ouverts'] ?? 0),
+                const SizedBox(width: 8),
+                puce('examen', 'En examen', compteurs['examen'] ?? 0),
+                const SizedBox(width: 8),
+                puce('resolus', 'Résolus', compteurs['resolus'] ?? 0),
+                const SizedBox(width: 8),
+                puce('classes', 'Classés', compteurs['classes'] ?? 0),
+                const SizedBox(width: 8),
+                puce('tous', 'Tous', _items.length),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${liste.length} signalement(s) affiché(s)',
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondaryLight,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (liste.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 60),
+              child: EmptyState(
+                icon: Icons.check_circle_outline_rounded,
+                title: 'Aucun signalement dans cette catégorie',
+                message: 'Changez de filtre pour voir les autres dossiers.',
+              ),
+            )
+          else
+            for (final r in liste) ...[
+              _carteSignalement(r),
+              const SizedBox(height: 12),
+            ],
+        ],
       ),
     );
   }

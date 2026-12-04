@@ -73,6 +73,23 @@ class AdminFinanceService {
     }
   }
 
+  /// Synthese financiere sur [jours] jours (RPC admin_finance_summary,
+  /// migration 041) : series quotidiennes de commissions, volumes courses /
+  /// missions, dette cash et prestataires bloques. Repli : carte vide,
+  /// l'onglet Synthese affiche alors un message explicite.
+  Future<Map<String, dynamic>> resumeFinancier(int jours) async {
+    try {
+      final data = await _sb.rpc(
+        'admin_finance_summary',
+        params: {'p_days': jours},
+      );
+      return Map<String, dynamic>.from(data as Map);
+    } on PostgrestException catch (e) {
+      if (e.code == '42883' || e.code == 'PGRST202') return <String, dynamic>{};
+      throw Exception('Synthese financiere indisponible : ${e.message}');
+    }
+  }
+
   /// Resume des taux en vigueur par categorie (RPC 043). Repli : carte vide,
   /// l'onglet Commissions reste utilisable avec la liste brute.
   Future<Map<String, dynamic>> resumeCommission() async {

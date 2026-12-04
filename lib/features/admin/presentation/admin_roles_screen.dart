@@ -16,6 +16,8 @@ class AdminRolesScreen extends StatefulWidget {
 class _AdminRolesScreenState extends State<AdminRolesScreen> {
   final SupabaseClient _sb = Supabase.instance.client;
   List<Map<String, dynamic>> _admins = [];
+  List<Map<String, dynamic>> _journal = [];
+  Map<String, int> _statsPostes = {};
   bool _isLoading = true;
   bool _isRefreshing = false;
   String? _errorMessage;
@@ -51,10 +53,14 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
         _admins = (response as List)
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
+        _statsPostes = _compterPostes(_admins);
         _isLoading = false;
         _isRefreshing = false;
         _errorMessage = null;
       });
+      // Journal d'audit : chargement secondaire, sans jamais faire echouer
+      // l'ecran si la table n'est pas encore deploree.
+      await _chargerJournal(silencieux: true);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -62,6 +68,37 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
         _isLoading = false;
         _isRefreshing = false;
       });
+    }
+  }
+
+  Map<String, int> _compterPostes(List<Map<String, dynamic>> admins) {
+    final stats = <String, int>{};
+    for (final a in admins) {
+      final role = (a['admin_role'] as String?) ?? 'support';
+      stats[role] = (stats[role] ?? 0) + 1;
+    }
+    return stats;
+  }
+
+  Future<void> _chargerJournal({bool silencieux = false}) async {
+    try {
+      final rows = await _sb
+          .from('admin_audit_log')
+          .select('id, admin_id, action, cible, details, created_at')
+          .inFilter(
+            'action',
+            ['ROLE_ADMIN_ATTRIBUE', 'ROLE_ADMIN_MODIFIE', 'ROLE_ADMIN_RETIRE'],
+          )
+          .order('created_at', ascending: false)
+          .limit(20);
+      if (!mounted) return;
+      setState(() {
+        _journal = (rows as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      });
+    } catch (_) {
+      // Journal indisponible (table absente) : l'ecran reste utilisable.
     }
   }
 
@@ -295,6 +332,16 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     final prenom = admin['first_name'] as String? ?? '';
     final nom = admin['last_name'] as String? ?? '';
     final nomComplet = '$prenom $nom'.trim();
+
+    // Garde-fou : impossible de revoquer son propre compte (anti-lockout).
+    if (admin['id'] == _sb.auth.currentUser?.id) {
+      _afficherMessage(
+        'Vous ne pouvez pas révoquer votre propre compte administrateur.',
+        erreur: true,
+      );
+      return;
+    }
+
     final confirme = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -412,14 +459,251 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
 
     return RefreshIndicator(
       onRefresh: () => _chargerAdmins(silencieux: true),
-      child: ListView.separated(
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
-        itemCount: _admins.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, index) => _carteAdmin(_admins[index]),
+        children: [
+          _bandeauPostes(),
+          const SizedBox(height: 12),
+          _definitionPostes(),
+          const SizedBox(height: 12),
+          if (_journal.isNotEmpty) ...[
+            _journalAudit(),
+            const SizedBox(height: 12),
+          ],
+          Text(
+            '${_admins.length} poste(s) administratif(s) occupé(s)',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondaryLight,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final admin in _admins) ...[
+            _carteAdmin(admin),
+            const SizedBox(height: 10),
+          ],
+        ],
       ),
     );
+  }
+
+  /// Bandeau de statistiques : nombre de postes occupes par role.
+  Widget _bandeauPostes() {
+    final roles = const <String>['support', 'finance', 'validator', 'supervisor'];
+    final scheme = Theme.of(context).colorScheme;
+
+    return SoftCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Répartition des postes',
+            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (var i = 0; i < roles.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.navy.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          '${_statsPostes[roles[i]] ?? 0}',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            color: scheme.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          switch (roles[i]) {
+                            'finance' => 'Finance',
+                            'validator' => 'Validateur',
+                            'supervisor' => 'Superviseur',
+                            _ => 'Support',
+                          },
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondaryLight,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if ((_statsPostes['super_admin'] ?? 0) > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Administrateur principal présent : ${_statsPostes['super_admin']}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondaryLight,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Definition claire de chaque poste : ce que le role peut faire.
+  Widget _definitionPostes() {
+    final postes = const <(String, IconData, String)>[
+      (
+        'Support & Signalements',
+        Icons.support_agent_rounded,
+        'Traite les litiges et signalements client / prestataire (arbitrage, notes internes).',
+      ),
+      (
+        'Finances & Mobile Money',
+        Icons.payments_rounded,
+        'Valide les recharges MoMo, ajuste le grand livre, pilote plafonds et commissions.',
+      ),
+      (
+        'Validation des dossiers',
+        Icons.verified_user_outlined,
+        'Approuve ou rejette les dossiers d’identité des prestataires (KYC, CNI, selfie).',
+      ),
+      (
+        'Superviseur général',
+        Icons.travel_explore_rounded,
+        'Accès à la Tour de Contrôle : missions live, carte, supervision SOS et capacité.',
+      ),
+      (
+        'Administrateur principal',
+        Icons.workspace_premium_rounded,
+        'Accès total : paramètres système, rôles & postes, révocation d’accès, audit complet.',
+      ),
+    ];
+
+    return SoftCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Postes & permissions',
+            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          for (final (nom, icone, desc) in postes)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icone, size: 18, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nom,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          desc,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            height: 1.35,
+                            color: AppColors.textSecondaryLight,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Journal des changements de roles (table admin_audit_log, triggers F-24).
+  Widget _journalAudit() {
+    String libelleAction(String action) => switch (action) {
+      'ROLE_ADMIN_ATTRIBUE' => 'Rôle attribué',
+      'ROLE_ADMIN_MODIFIE' => 'Rôle modifié',
+      _ => 'Rôle retiré',
+    };
+
+    return SoftCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.history_rounded,
+                size: 18,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Journal des changements (${_journal.length})',
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final j in _journal)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${libelleAction('${j['action']}')}'
+                      '${j['cible'] != null ? ' — ${j['cible']}' : ''}',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                  Text(
+                    _dateCourte(j['created_at']),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondaryLight,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _dateCourte(dynamic iso) {
+    final d = DateTime.tryParse('$iso')?.toLocal();
+    if (d == null) return '';
+    String pad(int n) => n.toString().padLeft(2, '0');
+    return '${pad(d.day)}/${pad(d.month)}/${d.year} ${pad(d.hour)}:${pad(d.minute)}';
   }
 
   Widget _carteAdmin(Map<String, dynamic> admin) {
@@ -487,6 +771,14 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                   style: const TextStyle(
                     fontSize: 13.5,
                     color: AppColors.textSecondaryLight,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _dateCourte(admin['created_at']),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textTertiaryLight,
                   ),
                 ),
                 const SizedBox(height: 8),

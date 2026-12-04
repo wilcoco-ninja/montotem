@@ -291,8 +291,6 @@ class PushService {
       'provider_approved' ||
       'provider_rejected' ||
       'provider_pending' => '/provider/profile',
-      'subscription_approved' ||
-      'subscription_rejected' => '/provider/subscription',
       'provider_registration' || 'identity_submitted' => '/admin/providers',
       'payment_declared' => '/admin/control?tab=2',
       'provider_reported' => '/admin/control?tab=3',

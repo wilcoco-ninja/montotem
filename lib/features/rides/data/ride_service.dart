@@ -459,7 +459,7 @@ class RideService {
       return 'Votre compte est suspendu. Contactez le support MONTOTEM.';
     }
     if (m.contains('PRESTATAIRE_NON_ACTIF')) {
-      return 'Votre compte doit être validé et votre abonnement actif.';
+      return 'Votre compte doit être validé pour recevoir des courses.';
     }
     if (m.contains('SERVICE_INCOMPATIBLE')) {
       return 'Cette course ne correspond pas à votre type de service.';
