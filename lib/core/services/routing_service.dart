@@ -117,7 +117,8 @@ class RoutingService {
     String profile = 'driving',
     int alternatives = 2, // Demande jusqu'à 2 alternatives
   }) async {
-    final cleCache = '$profile|${origin.latitude.toStringAsFixed(3)},'
+    final cleCache =
+        '$profile|${origin.latitude.toStringAsFixed(3)},'
         '${origin.longitude.toStringAsFixed(3)}|'
         '${destination.latitude.toStringAsFixed(3)},'
         '${destination.longitude.toStringAsFixed(3)}';
@@ -261,11 +262,7 @@ class RoutingService {
     }
     var meilleur = double.infinity;
     for (var i = 0; i < route.length - 1; i++) {
-      final d = _distancePointSegmentMetres(
-        point,
-        route[i],
-        route[i + 1],
-      );
+      final d = _distancePointSegmentMetres(point, route[i], route[i + 1]);
       if (d < meilleur) meilleur = d;
     }
     return meilleur;
