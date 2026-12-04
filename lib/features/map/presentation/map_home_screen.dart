@@ -60,15 +60,6 @@ extension on _Genre {
     _Genre.depanneur => Totem.laterite,
   };
 
-  /// Encre lisible SUR un aplat de [color] (disques pleins, marqueurs
-  /// sélectionnés). Additif — vise ≥ 4,5:1 sur son aplat.
-  Color get onColor => switch (this) {
-    _Genre.zemidjan => Totem.onSafran,
-    _Genre.cloboto => Totem.onLagune,
-    _Genre.kloboto => Totem.onLagune,
-    _Genre.depanneur => Totem.onLaterite,
-  };
-
   /// Pictogramme Totem dédié (même iconographie que l'accueil, le
   /// sélecteur de course et les métiers prestataire).
   TotemGlyph get glyphe => switch (this) {
@@ -819,10 +810,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       ),
     );
   }
-
-  /// Un visiteur ne voit jamais le nom : seulement le type de prestataire.
-  String _titre(Prestataire p) =>
-      _connecte ? p.nomAffiche : '${_genreDe(p).label} près de vous';
 
   // ── UI : accueil plein écran (zéro-friction) ─────────────────────────
 
