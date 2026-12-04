@@ -42,13 +42,6 @@ enum _Cat { tous, zemidjan, cloboto, kloboto, depannage }
 enum _Genre { zemidjan, cloboto, kloboto, depanneur }
 
 extension on _Genre {
-  String get label => switch (this) {
-    _Genre.zemidjan => 'Zémidjan',
-    _Genre.cloboto => 'Cloboto',
-    _Genre.kloboto => 'Kloboto',
-    _Genre.depanneur => 'Dépanneur',
-  };
-
   // Sources uniques de la palette (Totem) — plus aucune couleur hex locale.
   // Le rouge d'urgence (#D32F2F/#A31515/#FF9C94) reste réservé : la catégorie
   // « Dépanneur » utilise l'accent Latérite (décor « atelier et outils »),
