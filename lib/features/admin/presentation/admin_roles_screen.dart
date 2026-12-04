@@ -90,11 +90,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       }
       for (final entry in ficheParId.entries) {
         if (!dejaVus.contains(entry.key)) {
-          fusion.add({
-            ...entry.value,
-            'user_id': entry.key,
-            'level': null,
-          });
+          fusion.add({...entry.value, 'user_id': entry.key, 'level': null});
         }
       }
 
@@ -221,8 +217,9 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       'Tour de Contrôle : missions live, carte, supervision SOS, capacité.',
     'support' =>
       'Traite les litiges et signalements client / prestataire (arbitrage).',
-    _ => 'Compte marqué admin sans poste : accès console minimal, '
-        'attribuez-lui un poste via le menu de sa carte.',
+    _ =>
+      'Compte marqué admin sans poste : accès console minimal, '
+          'attribuez-lui un poste via le menu de sa carte.',
   };
 
   IconData _iconeNiveau(String? niveau, {bool estMoi = false}) =>
@@ -232,9 +229,8 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
         'validator' => Icons.verified_user_outlined,
         'supervisor' => Icons.travel_explore_rounded,
         'support' => Icons.support_agent_rounded,
-        _ => estMoi
-            ? Icons.account_circle_rounded
-            : Icons.person_outline_rounded,
+        _ =>
+          estMoi ? Icons.account_circle_rounded : Icons.person_outline_rounded,
       };
 
   Color _couleurNiveau(String? niveau) {
@@ -275,7 +271,9 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text(
             'Attribuer un poste admin',
             style: TextStyle(fontWeight: FontWeight.w800),
@@ -407,10 +405,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     if (ok != true || !mounted) return;
 
     try {
-      await _sb.rpc('admin_attribuer_poste', params: {
-        'p_email': email,
-        'p_level': niveauChoisi,
-      });
+      await _sb.rpc(
+        'admin_attribuer_poste',
+        params: {'p_email': email, 'p_level': niveauChoisi},
+      );
       if (!mounted) return;
       _afficherMessage('Poste « ${_libelleNiveau(niveauChoisi)} » attribué.');
       await _chargerPostes(silencieux: true);
@@ -440,7 +438,9 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text(
             'Modifier le poste',
             style: TextStyle(fontWeight: FontWeight.w800),
@@ -543,13 +543,16 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     if (ok != true || !mounted) return;
 
     try {
-      await _sb.rpc('admin_modifier_poste', params: {
-        'p_user_id': uid,
-        'p_level': niveauChoisi,
-        'p_prenom': prenom,
-        'p_nom': nom,
-        'p_tel': tel,
-      });
+      await _sb.rpc(
+        'admin_modifier_poste',
+        params: {
+          'p_user_id': uid,
+          'p_level': niveauChoisi,
+          'p_prenom': prenom,
+          'p_nom': nom,
+          'p_tel': tel,
+        },
+      );
       if (!mounted) return;
       _afficherMessage('Poste mis à jour : ${_libelleNiveau(niveauChoisi)}.');
       await _chargerPostes(silencieux: true);
