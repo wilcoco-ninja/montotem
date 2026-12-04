@@ -133,9 +133,8 @@ class _PrimaryNeon extends StatelessWidget {
   Widget build(BuildContext context) {
     if (action == null) return FilledButton(onPressed: null, child: child);
 
-    final shape = Theme.of(
-      context,
-    ).filledButtonTheme.style?.shape?.resolve(const {});
+    final shape = Theme.of(context).filledButtonTheme.style?.shape
+        ?.resolve(const {});
     final rayon = _rayon(shape);
 
     return DecoratedBox(

@@ -62,9 +62,8 @@ class AdaptiveScaffold extends StatelessWidget {
                 borderRadius: BorderRadius.circular(50),
                 boxShadow: [
                   BoxShadow(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: 0.28),
+                    color: Theme.of(context).colorScheme.primary
+                        .withValues(alpha: 0.28),
                     blurRadius: 18,
                     offset: const Offset(0, 6),
                   ),
@@ -78,16 +77,14 @@ class AdaptiveScaffold extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Theme.of(context).brightness == Brightness.dark
                           ? AppColors.verre
-                          : Theme.of(
-                              context,
-                            ).colorScheme.surface.withValues(alpha: 0.82),
+                          : Theme.of(context).colorScheme.surface
+                                .withValues(alpha: 0.82),
                       borderRadius: BorderRadius.circular(50),
                       border: Border.all(
                         color: Theme.of(context).brightness == Brightness.dark
                             ? AppColors.verreBord
-                            : Theme.of(
-                                context,
-                              ).colorScheme.outline.withValues(alpha: 0.22),
+                            : Theme.of(context).colorScheme.outline
+                                  .withValues(alpha: 0.22),
                       ),
                     ),
                     child: NavigationBar(
