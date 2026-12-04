@@ -30,6 +30,7 @@ import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/features/rides/presentation/widgets/section_avis.dart';
 import 'package:montotem/features/wallet/domain/montant_local.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
+import 'package:montotem/core/services/resilience_mission.dart';
 
 /// Suivi d'une course côté client : carte en direct, état, conducteur,
 /// paiement, annulation. Se met à jour par Supabase Realtime.
@@ -195,11 +196,33 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   }
 
   Future<void> _chargerRoute(Ride r) async {
+    // Résilience côté client : contact du conducteur/prestataire (nom,
+    // téléphone, point exact) et tracé complet en cache disque — appel
+    // `tel:` et suivi du trajet possibles même réseau coupé.
+    unawaited(
+      ResilienceMission.sauverContact(
+        r.id,
+        nom: r.providerName,
+        telephone: r.providerPhone,
+        latitude: r.pickup.latitude,
+        longitude: r.pickup.longitude,
+      ),
+    );
     final res = await _routing.getRoute(
       origin: r.pickup,
       destination: r.dropoff,
     );
-    if (mounted) setState(() => _route = res.geometry);
+    if (!mounted) return;
+    if (res.isFallback) {
+      final cache = ResilienceMission.lireItineraire(r.id);
+      if (cache != null) {
+        setState(() => _route = cache);
+        return;
+      }
+    } else {
+      unawaited(ResilienceMission.sauverItineraire(r.id, res.geometry));
+    }
+    setState(() => _route = res.geometry);
   }
 
   void _ajusterCarte() {

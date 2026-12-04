@@ -12,10 +12,11 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:montotem/core/map/carte_config.dart';
 import 'package:montotem/core/state/machine_etats.dart';
 
-const String _userAgent = 'MonTotem/1.0 (bj.totem.app)';
-const String _urlTuiles = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const String _userAgent = CarteConfig.userAgent;
+const String _urlTuiles = CarteConfig.urlTuilesOsm;
 
 /// Client unique des tuiles : timeouts courts, réponse en octets.
 final Dio _dioTuiles = Dio(

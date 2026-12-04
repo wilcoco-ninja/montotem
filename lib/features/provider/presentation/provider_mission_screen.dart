@@ -26,6 +26,7 @@ import '../../../core/widgets/app_ui.dart';
 
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
+import 'package:montotem/core/services/resilience_mission.dart';
 
 import '../../auth/data/location_service.dart';
 import '../../requests/data/mission_service.dart';
@@ -122,6 +123,17 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     try {
       final m = await _service.obtenir(widget.missionId);
       if (!mounted) return;
+      // Résilience : point exact du client (ajustable) + téléphone en cache
+      // disque dès qu'il y a du réseau (appel `tel:` possible hors ligne).
+      unawaited(
+        ResilienceMission.sauverContact(
+          widget.missionId,
+          nom: m.clientName,
+          telephone: m.clientPhone,
+          latitude: m.clientPoint.latitude,
+          longitude: m.clientPoint.longitude,
+        ),
+      );
       setState(() {
         _m = m;
         _error = null;
@@ -198,7 +210,20 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
 
   Future<void> _actualiserItineraire(LatLng from, LatLng to) async {
     final r = await _routing.getRoute(origin: from, destination: to);
-    if (mounted) setState(() => _route = r.geometry);
+    if (!mounted) return;
+    if (r.isFallback) {
+      // OSRM injoignable : on suit localement le dernier tracé complet.
+      final cache = ResilienceMission.lireItineraire(widget.missionId);
+      if (cache != null) {
+        setState(() => _route = cache);
+        return;
+      }
+    } else {
+      unawaited(
+        ResilienceMission.sauverItineraire(widget.missionId, r.geometry),
+      );
+    }
+    setState(() => _route = r.geometry);
   }
 
   void _ajusterCarte() {

@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
+import 'package:montotem/core/services/resilience_mission.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/map/gps_adaptatif.dart';
@@ -236,14 +237,38 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     final now = DateTime.now();
     if (now.difference(_lastRoute) < const Duration(seconds: 45)) return;
     _lastRoute = now;
+    final mission = actives.first;
     try {
       final res = await _routing.getRoute(
         origin: me,
-        destination: actives.first.clientPoint,
+        destination: mission.clientPoint,
       );
-      if (mounted) setState(() => _route = res.geometry);
+      if (!mounted) return;
+      // Résilience : contact client (point exact + téléphone) et tracé en
+      // cache disque dès qu'il y a du réseau — suivi local si ça coupe.
+      unawaited(
+        ResilienceMission.sauverContact(
+          mission.id,
+          nom: mission.clientName,
+          telephone: mission.clientPhone,
+          latitude: mission.clientPoint.latitude,
+          longitude: mission.clientPoint.longitude,
+        ),
+      );
+      if (res.isFallback) {
+        final cache = ResilienceMission.lireItineraire(mission.id);
+        if (cache != null) {
+          setState(() => _route = cache);
+          return;
+        }
+      } else {
+        unawaited(ResilienceMission.sauverItineraire(mission.id, res.geometry));
+      }
+      setState(() => _route = res.geometry);
     } catch (_) {
-      // Itinéraire indisponible : la ligne droite reste visible.
+      // Itinéraire indisponible : reprise du tracé en cache si présent.
+      final cache = ResilienceMission.lireItineraire(mission.id);
+      if (mounted && cache != null) setState(() => _route = cache);
     }
   }
 

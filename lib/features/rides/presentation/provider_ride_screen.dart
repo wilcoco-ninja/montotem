@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:montotem/core/map/gps_adaptatif.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
+import 'package:montotem/core/services/resilience_mission.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
@@ -123,6 +124,17 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       final r = await _service.details(widget.rideId);
       if (!mounted) return;
       final precedent = _r?.status;
+      // Résilience : point exact du client + téléphone en cache disque dès
+      // qu'il y a du réseau (appel `tel:` et navigation possibles hors ligne).
+      unawaited(
+        ResilienceMission.sauverContact(
+          widget.rideId,
+          nom: r.clientName,
+          telephone: r.clientPhone,
+          latitude: r.pickup.latitude,
+          longitude: r.pickup.longitude,
+        ),
+      );
       setState(() {
         _r = r;
         _error = null;
@@ -203,7 +215,20 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
 
   Future<void> _actualiserItineraire(LatLng from, LatLng to) async {
     final res = await _routing.getRoute(origin: from, destination: to);
-    if (mounted) setState(() => _route = res.geometry);
+    if (!mounted) return;
+    if (res.isFallback) {
+      // OSRM injoignable (coupure, 3G minimale) : on reprend le tracé
+      // complet mis en cache au dernier calcul réussi.
+      final cache = ResilienceMission.lireItineraire(widget.rideId);
+      if (cache != null) {
+        setState(() => _route = cache);
+        return;
+      }
+    } else {
+      // Réseau OK : le tracé est rangé pour les prochaines coupures.
+      unawaited(ResilienceMission.sauverItineraire(widget.rideId, res.geometry));
+    }
+    setState(() => _route = res.geometry);
   }
 
   void _ajusterCarte() {
