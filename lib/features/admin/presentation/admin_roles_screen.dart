@@ -492,12 +492,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
 
   /// Bandeau de statistiques : nombre de postes occupes par role.
   Widget _bandeauPostes() {
-    const roles = <String>[
-      'support',
-      'finance',
-      'validator',
-      'supervisor',
-    ];
+    const roles = <String>['support', 'finance', 'validator', 'supervisor'];
     final scheme = Theme.of(context).colorScheme;
 
     return SoftCard(
