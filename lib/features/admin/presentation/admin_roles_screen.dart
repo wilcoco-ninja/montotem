@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
@@ -262,9 +262,6 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
 
   Future<void> _attribuerPoste() async {
     final emailController = TextEditingController();
-    final prenomController = TextEditingController();
-    final nomController = TextEditingController();
-    final telController = TextEditingController();
     String niveau = 'support';
 
     final ok = await showDialog<bool>(
@@ -290,35 +287,6 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                     icon: Icons.email_outlined,
                     controller: emailController,
                     textInputAction: TextInputAction.next,
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AppTextField(
-                          label: 'Prénom (optionnel)',
-                          icon: Icons.person_outline,
-                          controller: prenomController,
-                          textInputAction: TextInputAction.next,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: AppTextField(
-                          label: 'Nom (optionnel)',
-                          icon: Icons.person_outline,
-                          controller: nomController,
-                          textInputAction: TextInputAction.next,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  AppTextField(
-                    label: 'Téléphone (optionnel)',
-                    icon: Icons.phone_outlined,
-                    controller: telController,
-                    textInputAction: TextInputAction.done,
                   ),
                   const SizedBox(height: 16),
                   const Text(
@@ -391,16 +359,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       ),
     );
 
-    // Copier les valeurs AVANT de disposer les contrôleurs.
+    // Copier les valeurs AVANT de disposer le contrôleur.
     final email = emailController.text.trim();
-    final prenom = prenomController.text.trim();
-    final nom = nomController.text.trim();
-    final tel = telController.text.trim();
     final niveauChoisi = niveau;
     emailController.dispose();
-    prenomController.dispose();
-    nomController.dispose();
-    telController.dispose();
 
     if (ok != true || !mounted) return;
 
