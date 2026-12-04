@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
@@ -67,7 +69,105 @@ class SectionTitle extends StatelessWidget {
 // Card
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Carte : radius dérivé du thème de l'espace, bordure fine, ombre douce.
+/// Surface en verre dépoli (glassmorphism) : ClipRRect + BackdropFilter,
+/// fond translucide et bordure lumineuse — « le futur n'est pas plat ».
+///
+/// Le verre est thémé : en mode sombre on devine nettement ce qui passe
+/// derrière ; en mode jour la surface reste voilée mais lisible (le
+/// contraste AAA du contenu est garanti par le thème de l'espace).
+class GlassCard extends StatelessWidget {
+  const GlassCard({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 24,
+    this.blur = 10,
+    this.showGlow = true,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  /// Rayon des coins (24 par défaut : look futuriste Bento).
+  final double radius;
+
+  /// Intensité du flou d'arrière-plan (sigma). 0 = pas de BackdropFilter.
+  final double blur;
+
+  /// Lueur colorée (glow) sous la carte.
+  final bool showGlow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final sombre = theme.brightness == Brightness.dark;
+
+    // Verre dépoli : blanc translucide sur fond riche la nuit, surface
+    // voilée le jour (le blanc pur à 8 % serait invisible sur sable clair).
+    final rempli = sombre
+        ? AppColors.verre
+        : scheme.surface.withValues(alpha: 0.72);
+    final bord = sombre
+        ? AppColors.verreBord
+        : scheme.outline.withValues(alpha: 0.22);
+
+    final content = Padding(padding: padding, child: child);
+
+    Widget verre = ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: blur > 0
+          ? BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+              child: _face(rempli, bord, content),
+            )
+          : _face(rempli, bord, content),
+    );
+
+    if (showGlow) {
+      verre = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          boxShadow: [
+            BoxShadow(
+              color: scheme.primary.withValues(alpha: sombre ? 0.30 : 0.14),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: verre,
+      );
+    }
+    return verre;
+  }
+
+  Widget _face(Color rempli, Color bord, Widget content) {
+    return Material(
+      color: rempli,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: bord),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: content,
+              ),
+            ),
+    );
+  }
+}
+
+/// Carte douce : l'API historique de MonTotem, désormais rendue en verre
+/// dépoli via [GlassCard] (radius dérivé du thème de l'espace). Un
+/// [color] opaque fourni court-circuite le verre (aplats de marque).
 class SoftCard extends StatelessWidget {
   const SoftCard({
     super.key,
@@ -86,44 +186,46 @@ class SoftCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final shape = theme.cardTheme.shape is RoundedRectangleBorder
-        ? theme.cardTheme.shape as RoundedRectangleBorder
-        : RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(_themeRadius(context)),
-          );
-    final content = Padding(padding: padding, child: child);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: shape.borderRadius,
-        boxShadow: showShadow
-            ? [
-                BoxShadow(
-                  color: scheme.shadow.withValues(alpha: 0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : null,
-      ),
-      child: Material(
-        color: color ?? scheme.surface,
-        clipBehavior: Clip.antiAlias,
-        shape: shape.copyWith(
-          side: BorderSide(color: scheme.outline.withValues(alpha: 0.35)),
+    // Aplat opaque demandé : Material plein, pas de flou inutile derrière.
+    if (color != null) {
+      final content = Padding(padding: padding, child: child);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(_themeRadius(context)),
+          boxShadow: showShadow
+              ? [
+                  BoxShadow(
+                    color: color!.withValues(alpha: 0.30),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : null,
         ),
-        child: onTap == null
-            ? content
-            : InkWell(
-                onTap: onTap,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  child: content,
+        child: Material(
+          color: color,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(_themeRadius(context)),
+          ),
+          child: onTap == null
+              ? content
+              : InkWell(
+                  onTap: onTap,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    child: content,
+                  ),
                 ),
-              ),
-      ),
+        ),
+      );
+    }
+    return GlassCard(
+      onTap: onTap,
+      padding: padding,
+      radius: _themeRadius(context),
+      showGlow: showShadow,
+      child: child,
     );
   }
 }
@@ -435,11 +537,11 @@ class _PulseDotState extends State<PulseDot>
       animation: _c,
       builder: (_, _) {
         final t = _c.value;
-        final scale = 1 + (t * 2.2);
+        final scale = 1 + (t * 3.2);
         final opacity = (1 - t).clamp(0.0, 1.0);
         return SizedBox(
-          width: widget.size * 3,
-          height: widget.size * 3,
+          width: widget.size * 4.4,
+          height: widget.size * 4.4,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -468,6 +570,14 @@ class _PulseDotState extends State<PulseDot>
     decoration: BoxDecoration(
       color: color.withValues(alpha: opacity),
       shape: BoxShape.circle,
+      // Lueur (glow) du point central : effet sonar.
+      boxShadow: [
+        BoxShadow(
+          color: color.withValues(alpha: 0.65),
+          blurRadius: widget.size * 1.6,
+          spreadRadius: 1,
+        ),
+      ],
     ),
   );
 }
@@ -795,6 +905,9 @@ class QuickTile extends StatelessWidget {
     required this.color,
     required this.onTap,
     this.badge,
+    this.height,
+    this.width,
+    this.large = false,
   });
 
   final IconData icon;
@@ -803,12 +916,25 @@ class QuickTile extends StatelessWidget {
   final VoidCallback onTap;
   final String? badge;
 
+  /// Hauteur imposée : pour les grilles Bento asymétriques (une grande
+  /// carte pour le choix principal, de plus petites pour les options).
+  final double? height;
+
+  /// Largeur imposée (même usage Bento, en Row).
+  final double? width;
+
+  /// Carte principale du Bento : icône et libellé agrandis.
+  final bool large;
+
   @override
   Widget build(BuildContext context) {
     final r = _themeRadius(context);
-    return SoftCard(
+    final tile = SoftCard(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      padding: EdgeInsets.symmetric(
+        horizontal: large ? 18 : 12,
+        vertical: large ? 24 : 16,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -816,13 +942,17 @@ class QuickTile extends StatelessWidget {
             isLabelVisible: badge != null,
             label: badge == null ? null : Text(badge!),
             child: Container(
-              width: 52,
-              height: 52,
+              width: large ? 64 : 52,
+              height: large ? 64 : 52,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(r),
               ),
-              child: Icon(icon, size: 28, color: context.readable(color)),
+              child: Icon(
+                icon,
+                size: large ? 34 : 28,
+                color: context.readable(color),
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -831,11 +961,16 @@ class QuickTile extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              fontSize: large ? 18 : 15,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ],
       ),
     );
+    if (height == null && width == null) return tile;
+    return SizedBox(height: height, width: width, child: tile);
   }
 }
 

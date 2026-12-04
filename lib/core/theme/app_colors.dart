@@ -88,6 +88,36 @@ class AppColors {
   static const Color action = success;
   static const Color actionDark = Color(0xFF1B5E20);
 
+  // ── Verre (glassmorphism) : DECOR uniquement, jamais porteur de texte ──
+  /// Aplat translucide des surfaces en verre dépoli (GlassCard, pilules).
+  static const Color verre = Color(0x14FFFFFF); // blanc 8 %
+
+  /// Bordure lumineuse des surfaces en verre.
+  static const Color verreBord = Color(0x33FFFFFF); // blanc 20 %
+
+  /// Verre sombre des bottom sheets translucides (laisse deviner la
+  /// carte derrière). Contenu AAA posé par-dessus via le thème.
+  static const Color verreSombre = Color(0x99000000); // noir 60 %
+
+  // ── Néons : réservés aux lueurs (BoxShadow, glow), sans texte dessus ──
+  static const Color neonAmbre = Color(0xFFFFD54A);
+  static const Color neonCyan = Color(0xFF6FE0FF);
+
+  // ── Dégradés de marque (source unique côté thèmes communs) ──────────
+  /// Dégradé Safran : jaune des Zémidjans vers l'orange signal.
+  static const LinearGradient safranGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFFFC21A), Color(0xFFFF8A1F)],
+  );
+
+  /// Dégradé Lagune : bleu profond du lac Nokoué vers la nuit sur l'eau.
+  static const LinearGradient laguneGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF0B4F6C), Color(0xFF123A6B)],
+  );
+
   // ── Bandeau informatif neutre (SurvivalShell) ─────────────────────────────────
   static const Color proSurface = navySoft;
   static const Color proInk = Colors.white;

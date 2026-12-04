@@ -1,5 +1,8 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
+import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/responsive.dart';
 
 class AdaptiveDestination {
@@ -44,20 +47,71 @@ class AdaptiveScaffold extends StatelessWidget {
     final size = context.screenSize;
 
     if (size == ScreenSize.compact) {
+      // « Floating Navigation Pill » : la barre flotte au-dessus du contenu
+      // en verre dépoli, coins très arrondis — la carte respire derrière.
       return Scaffold(
         body: body,
         floatingActionButton: floatingActionButton,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: currentIndex,
-          onDestinationSelected: onDestinationSelected,
-          destinations: [
-            for (final d in destinations)
-              NavigationDestination(
-                icon: _destinationIcon(d.icon, d.showBadge),
-                selectedIcon: _destinationIcon(d.selectedIcon, d.showBadge),
-                label: d.label,
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: DecoratedBox(
+              // Lueur (glow) posée HORS du clip : sinon elle serait rognée.
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(50),
+                boxShadow: [
+                  BoxShadow(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.28),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
               ),
-          ],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(50),
+                child: BackdropFilter(
+                  filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.verre
+                          : Theme.of(
+                              context,
+                            ).colorScheme.surface.withValues(alpha: 0.82),
+                      borderRadius: BorderRadius.circular(50),
+                      border: Border.all(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.verreBord
+                            : Theme.of(
+                                context,
+                              ).colorScheme.outline.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    child: NavigationBar(
+                      backgroundColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      selectedIndex: currentIndex,
+                      onDestinationSelected: onDestinationSelected,
+                      destinations: [
+                        for (final d in destinations)
+                          NavigationDestination(
+                            icon: _destinationIcon(d.icon, d.showBadge),
+                            selectedIcon: _destinationIcon(
+                              d.selectedIcon,
+                              d.showBadge,
+                            ),
+                            label: d.label,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       );
     }
@@ -83,7 +137,7 @@ class AdaptiveScaffold extends StatelessWidget {
                           : NavigationRailLabelType.all,
                       selectedIndex: currentIndex,
                       onDestinationSelected: onDestinationSelected,
-                      backgroundColor: scheme.surface,
+                      backgroundColor: scheme.surface.withValues(alpha: 0.85),
                       indicatorColor: scheme.primary.withValues(alpha: 0.14),
                       selectedIconTheme: IconThemeData(color: scheme.onSurface),
                       unselectedIconTheme: IconThemeData(
@@ -129,10 +183,8 @@ class AdaptiveScaffold extends StatelessWidget {
                 ),
               ),
             ),
-            VerticalDivider(
-              width: 1,
-              color: scheme.onSurface.withValues(alpha: 0.12),
-            ),
+            // Séparateur plein supprimé : whitespace pur (épuré).
+            const SizedBox(width: 8),
             Expanded(
               child: Align(
                 alignment: Alignment.topCenter,

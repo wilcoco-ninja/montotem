@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'app_colors.dart';
 import 'app_space.dart';
 import 'app_theme.dart';
 
@@ -267,14 +268,16 @@ class SpaceTheme {
         titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(color: p.ink),
         systemOverlayStyle: overlay,
       ),
+      // « Le futur n'est pas plat » : plus de bordure fine, une ombre
+      // colorée (glow) teintée par la couleur primaire de l'espace.
       cardTheme: CardThemeData(
         color: p.surface,
-        elevation: 0,
+        elevation: 6,
         margin: EdgeInsets.zero,
+        shadowColor: p.primary.withValues(alpha: 0.35),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(p.radius + 2),
-          side: BorderSide(color: p.line),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -425,7 +428,11 @@ class SpaceTheme {
         side: BorderSide(color: p.line),
         shape: const StadiumBorder(),
       ),
-      dividerTheme: DividerThemeData(color: p.line, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(
+        color: p.line.withValues(alpha: 0.45),
+        thickness: 1,
+        space: 1,
+      ),
       listTileTheme: base.listTileTheme.copyWith(iconColor: p.primary),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: p.primary),
       snackBarTheme: base.snackBarTheme.copyWith(
@@ -446,8 +453,12 @@ class SpaceTheme {
           borderRadius: BorderRadius.circular(p.radius + 4),
         ),
       ),
+      // Feuilles inférieures translucides (verre sombre en mode nuit,
+      // surface voilée en mode jour) : la carte se devine derrière.
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: p.surface,
+        backgroundColor: p.brightness == Brightness.dark
+            ? AppColors.verreSombre
+            : p.surface.withValues(alpha: 0.92),
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
         shape: RoundedRectangleBorder(

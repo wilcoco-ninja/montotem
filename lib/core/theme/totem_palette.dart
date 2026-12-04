@@ -38,6 +38,25 @@ class Totem {
   static const Color laterite = Color(0xFFD9542B); // décor uniquement
   static const Color sable = Color(0xFFFAF5EC);
 
+  // ── Dégradés de marque (Le futur n'est pas plat) ──────────────────────
+  // Réservés aux aplats décoratifs, en-têtes et effets de lueur : JAMAIS
+  // de texte normal posé directement dessus (les extrémités dégradées
+  // n'ont pas de ratio WCAG garanti).
+
+  /// Dégradé Safran : du jaune des Zémidjans vers l'orange signal.
+  static const LinearGradient safranDeg = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [safran, signalOrange],
+  );
+
+  /// Dégradé Lagune : du bleu du lac Nokoué vers la nuit sur l'eau.
+  static const LinearGradient laguneDeg = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [lagune, Color(0xFF123A6B)],
+  );
+
   // ── Encres sur aplats (source unique : ne plus écrire `Colors.white` sur
   // un aplat de marque — utiliser l'encre documentée ici) ──────
   /// Sur lagune #0B4F6C : 8,9:1 (AAA tout texte).
