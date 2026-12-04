@@ -60,6 +60,12 @@ Règles de conversion appliquées :
   migration ne sont PAS re-converties (le script source est supprimé comme
   « supersedé »).
 
+## Migrations postérieures au lot 1
+
+| Migration | Contenu | Écrans / code concernés |
+| --- | --- | --- |
+| `20261204000001_admin_postes_tour_controle` | Socle admin complet : postes (contrainte `admin_roles.level` à 5 niveaux, RPC `admin_attribuer_poste` / `admin_modifier_poste` / `admin_retirer_poste` super_admin-only avec garde-fous anti-lockout), sous-tables mission (`mission_events`, `mission_payments`, `mission_messages`), `provider_reports` + RLS lecture admin, RPC `admin_finance_summary` / `admin_resolve_report` / `admin_dashboard_stats` (041), table `admin_audit_log` + déclencheurs d'audit (F-24) | `admin_roles_screen.dart` (réécrit sur le vrai schéma `admin_roles`), Tour de Contrôle (finance, signalements, détail mission) |
+
 ## Correspondance scripts F-18 → F-31
 
 | Script source (supprimé) | Destination | Note |
