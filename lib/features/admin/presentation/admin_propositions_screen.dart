@@ -56,6 +56,12 @@ class _AdminPropositionsScreenState extends State<AdminPropositionsScreen> {
     );
   }
 
+  @override
+  void dispose() {
+    _rafraichissement?.cancel();
+    super.dispose();
+  }
+
   Future<void> _charger({bool silencieux = false}) async {
     if (!mounted) return;
     setState(() {
@@ -494,7 +500,6 @@ class _DialogueRefusState extends State<_DialogueRefus> {
 
   @override
   void dispose() {
-    _rafraichissement?.cancel();
     _controleur.dispose();
     super.dispose();
   }
