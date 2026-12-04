@@ -284,9 +284,7 @@ class _TuilesMonTotemState extends State<TuilesMonTotem> {
           tileProvider: CachedTileProvider(),
         ),
         if (_nuit)
-          const IgnorePointer(
-            child: ColoredBox(color: Color(0x5A0E1A2B)),
-          ),
+          const IgnorePointer(child: ColoredBox(color: Color(0x5A0E1A2B))),
       ],
     );
   }
