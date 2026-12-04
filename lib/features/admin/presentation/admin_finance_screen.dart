@@ -178,23 +178,10 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
           backgroundColor: AdminStyle.bg,
           appBar: AppBar(
             title: const Text('FINANCE'),
-            actions: [
-              IconButton(
-                icon: _isRefreshing
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.refresh_rounded),
-                tooltip: 'Actualiser',
-                onPressed: _loading ? null : () => _chargerTout(),
-              ),
-            ],
             bottom: const TabBar(
               isScrollable: true,
               tabs: [
-                Tab(text: 'Synthese'),
+                Tab(text: 'Synthèse'),
                 Tab(text: 'Devises'),
                 Tab(text: 'Zones'),
                 Tab(text: 'Commissions'),

@@ -1,5 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -28,10 +30,23 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
   String? _errorMessage;
   String? _actionEnCoursId;
 
+  /// Actualisation automatique (plus aucun bouton Actualiser).
+  Timer? _rafraichissement;
+
   @override
   void initState() {
     super.initState();
     _chargerDonnees();
+    _rafraichissement = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => unawaited(_chargerDonnees(silencieux: true)),
+    );
+  }
+
+  @override
+  void dispose() {
+    _rafraichissement?.cancel();
+    super.dispose();
   }
 
   Future<void> _chargerDonnees({bool silencieux = false}) async {
@@ -180,11 +195,6 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
             icon: const Icon(Icons.place_outlined),
             tooltip: 'Lieux de travail à vérifier',
             onPressed: () => context.push('/admin/partenaires/lieux'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
-            onPressed: _isLoading ? null : () => _chargerDonnees(),
           ),
           const SizedBox(width: 8),
         ],

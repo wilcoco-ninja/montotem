@@ -230,13 +230,7 @@ class _AdminTopupsScreenState extends State<AdminTopupsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Recharges de wallet'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
-            onPressed: _isLoading ? null : _charger,
-          ),
-        ],
+        actions: const [],
       ),
       body: ContentWidth(
         maxWidth: 800,

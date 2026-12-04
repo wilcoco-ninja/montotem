@@ -131,7 +131,6 @@ class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
           backgroundColor: _MC.bg,
           appBar: _McAppBar(
             isRefreshing: _isRefreshing,
-            onRefresh: _loading ? null : () => _chargerDonnees(),
             missionCount: _missions.length,
             activeCount: _missions
                 .where(
@@ -182,13 +181,11 @@ class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
 class _McAppBar extends StatelessWidget implements PreferredSizeWidget {
   const _McAppBar({
     required this.isRefreshing,
-    required this.onRefresh,
     required this.missionCount,
     required this.activeCount,
   });
 
   final bool isRefreshing;
-  final VoidCallback? onRefresh;
   final int missionCount;
   final int activeCount;
 
@@ -241,12 +238,7 @@ class _McAppBar extends StatelessWidget implements PreferredSizeWidget {
               child: CircularProgressIndicator(strokeWidth: 2, color: _MC.info),
             ),
           ),
-        IconButton(
-          icon: const Icon(Icons.refresh_rounded, color: _MC.inkDim),
-          tooltip: 'Resynchroniser',
-          onPressed: onRefresh,
-        ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 8),
       ],
       bottom: const PreferredSize(
         preferredSize: Size.fromHeight(56),

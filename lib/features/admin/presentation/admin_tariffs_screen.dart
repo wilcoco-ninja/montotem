@@ -306,13 +306,6 @@ class _AdminTariffsScreenState extends State<AdminTariffsScreen> {
                       loading: _enregistrement,
                       onPressed: _enregistrer,
                     ),
-                    const SizedBox(height: 12),
-                    AppButton(
-                      label: 'Recharger',
-                      icon: Icons.refresh_rounded,
-                      variant: AppButtonVariant.text,
-                      onPressed: _charger,
-                    ),
                   ],
                 ),
               ),
