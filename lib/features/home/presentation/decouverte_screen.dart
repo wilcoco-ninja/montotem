@@ -63,7 +63,8 @@ class DecouverteScreen extends StatelessWidget {
               const SizedBox(height: 22),
               const _CarteInterface(
                 titre: 'Client',
-                sousTitre: 'Commandez une course ou un dépannage en 2 clics, '
+                sousTitre:
+                    'Commandez une course ou un dépannage en 2 clics, '
                     'suivez votre chauffeur en direct.',
                 icone: Icons.person_pin_circle_rounded,
                 accent: AppColors.brandYellow,
@@ -74,7 +75,8 @@ class DecouverteScreen extends StatelessWidget {
               const SizedBox(height: 14),
               const _CarteInterface(
                 titre: 'Pro métier',
-                sousTitre: 'Atelier, garage, boutique : recevez les clients '
+                sousTitre:
+                    'Atelier, garage, boutique : recevez les clients '
                     'en panne près de vous, appelez-les, échangez.',
                 icone: Icons.build_circle_rounded,
                 accent: AppColors.amber,
@@ -84,7 +86,8 @@ class DecouverteScreen extends StatelessWidget {
               const SizedBox(height: 14),
               const _CarteInterface(
                 titre: 'Conducteur',
-                sousTitre: 'Zémidjan, cloboto, kloboto : gagnez en conduisant, '
+                sousTitre:
+                    'Zémidjan, cloboto, kloboto : gagnez en conduisant, '
                     'au prix officiel.',
                 icone: Icons.two_wheeler_rounded,
                 accent: AppColors.gold,
@@ -215,10 +218,7 @@ class _CarteInterface extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: accent,
-                  ),
+                  Icon(Icons.chevron_right_rounded, color: accent),
                 ],
               ),
               const SizedBox(height: 10),
