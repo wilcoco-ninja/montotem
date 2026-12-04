@@ -85,10 +85,11 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       final rows = await _sb
           .from('admin_audit_log')
           .select('id, admin_id, action, cible, details, created_at')
-          .inFilter(
-            'action',
-            ['ROLE_ADMIN_ATTRIBUE', 'ROLE_ADMIN_MODIFIE', 'ROLE_ADMIN_RETIRE'],
-          )
+          .inFilter('action', [
+            'ROLE_ADMIN_ATTRIBUE',
+            'ROLE_ADMIN_MODIFIE',
+            'ROLE_ADMIN_RETIRE',
+          ])
           .order('created_at', ascending: false)
           .limit(20);
       if (!mounted) return;
@@ -491,7 +492,12 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
 
   /// Bandeau de statistiques : nombre de postes occupes par role.
   Widget _bandeauPostes() {
-    final roles = const <String>['support', 'finance', 'validator', 'supervisor'];
+    final roles = const <String>[
+      'support',
+      'finance',
+      'validator',
+      'supervisor',
+    ];
     final scheme = Theme.of(context).colorScheme;
 
     return SoftCard(
@@ -608,7 +614,11 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icone, size: 18, color: Theme.of(context).colorScheme.primary),
+                  Icon(
+                    icone,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

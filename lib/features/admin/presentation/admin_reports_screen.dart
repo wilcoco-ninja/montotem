@@ -279,9 +279,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
         labelStyle: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w700,
-          color: selectionnee
-              ? scheme.onPrimary
-              : AppColors.textSecondaryLight,
+          color: selectionnee ? scheme.onPrimary : AppColors.textSecondaryLight,
         ),
         selectedColor: actif ? scheme.error : scheme.secondary,
         onSelected: (_) => setState(() => _filtre = cle),
