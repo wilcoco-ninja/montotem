@@ -1,0 +1,45 @@
+name: Format rattrapage
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: fix-format-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Dépendances
+        run: flutter pub get
+
+      - name: dart format (rattrapage)
+        run: dart format lib test
+
+      - name: Commit si changements
+        run: |
+          git config user.name "montotem-bot"
+          git config user.email "bot@montotem.local"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Déjà conforme."
+          else
+            git commit -m "style: dart format (rattrapage automatique)"
+            git push
+          fi
