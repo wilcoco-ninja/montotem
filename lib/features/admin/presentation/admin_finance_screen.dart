@@ -307,10 +307,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
         'Courses kloboto fret',
         _entier(_resumeFin['commission_ride_tricycle_fret']),
       ),
-      (
-        'Depannages (total)',
-        _entier(_resumeFin['commission_mission_total']),
-      ),
+      ('Depannages (total)', _entier(_resumeFin['commission_mission_total'])),
     ];
 
     return RefreshIndicator(
@@ -485,10 +482,9 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                                   margin: const EdgeInsets.symmetric(
                                     horizontal: 1,
                                   ),
-                                  height:
-                                      (_entier(e['income']) / maxInc * 100)
-                                          .clamp(3.0, 100.0)
-                                          .toDouble(),
+                                  height: (_entier(e['income']) / maxInc * 100)
+                                      .clamp(3.0, 100.0)
+                                      .toDouble(),
                                   decoration: const BoxDecoration(
                                     gradient: LinearGradient(
                                       begin: Alignment.bottomCenter,

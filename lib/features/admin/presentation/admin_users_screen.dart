@@ -207,9 +207,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: _couleurRole(u.role).withValues(
-                      alpha: 0.15,
-                    ),
+                    backgroundColor: _couleurRole(u.role)
+                        .withValues(alpha: 0.15),
                     child: Text(
                       nom.isNotEmpty ? nom[0].toUpperCase() : '?',
                       style: TextStyle(
@@ -265,11 +264,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     icone: Icons.storefront_rounded,
                   ),
                 if ((u.metier ?? '').isNotEmpty)
-                  _ligneFiche(
-                    'Métier',
-                    u.metier!,
-                    icone: Icons.build_rounded,
-                  ),
+                  _ligneFiche('Métier', u.metier!, icone: Icons.build_rounded),
                 if ((u.ville ?? '').isNotEmpty)
                   _ligneFiche(
                     'Ville',
@@ -277,11 +272,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     icone: Icons.location_city_rounded,
                   ),
                 if ((u.ifu ?? '').isNotEmpty)
-                  _ligneFiche(
-                    'IFU',
-                    u.ifu!,
-                    icone: Icons.badge_outlined,
-                  ),
+                  _ligneFiche('IFU', u.ifu!, icone: Icons.badge_outlined),
                 if (u.latitude != null && u.longitude != null)
                   _ligneFiche(
                     'Position',
@@ -294,7 +285,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               OutlinedButton.icon(
                 icon: const Icon(Icons.close_rounded, size: 18),
                 label: const Text('Fermer'),
-                style: OutlinedButton.styleFrom(foregroundColor: scheme.primary),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: scheme.primary,
+                ),
                 onPressed: () => Navigator.pop(ctx),
               ),
             ],
@@ -310,11 +303,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       child: Row(
         children: [
           if (icone != null) ...[
-            Icon(
-              icone,
-              size: 16,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            Icon(icone, size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
           ],
           Text('$label : ', style: const TextStyle(fontSize: 14)),
@@ -322,10 +311,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             child: Text(
               valeur,
               textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -398,49 +384,46 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     onTap: () => _afficherFiche(u),
                     borderRadius: BorderRadius.circular(16),
                     child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 22,
-                        backgroundColor: couleur.withValues(alpha: 0.15),
-                        child: Text(
-                          initiale,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: couleur,
+                      children: [
+                        CircleAvatar(
+                          radius: 22,
+                          backgroundColor: couleur.withValues(alpha: 0.15),
+                          child: Text(
+                            initiale,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: couleur,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              nom,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                nom,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              u.phone,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textSecondaryLight,
+                              const SizedBox(height: 2),
+                              Text(
+                                u.phone,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondaryLight,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                          StatusPill(
-                            label: _libelleRole(u.role),
-                            color: couleur,
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        StatusPill(label: _libelleRole(u.role), color: couleur),
+                      ],
+                    ),
                   ),
                 );
               },

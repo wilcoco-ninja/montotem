@@ -106,7 +106,7 @@ class Prestataire {
       statutMission: json['statut_mission'] as String?,
       verifie:
           json['verifie'] as bool? ?? json['is_verified'] as bool? ?? false,
-        missionsCompletees: (json['missions_completees'] as num?)?.toInt() ?? 0,
+      missionsCompletees: (json['missions_completees'] as num?)?.toInt() ?? 0,
       missionsRefusees: (json['missions_refusees'] as num?)?.toInt() ?? 0,
       clientsSatisfaits: (json['clients_satisfaits'] as num?)?.toInt() ?? 0,
       clientsInsatisfaits: (json['clients_insatisfaits'] as num?)?.toInt() ?? 0,

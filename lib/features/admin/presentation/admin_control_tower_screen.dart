@@ -876,7 +876,12 @@ class _FinanceTabState extends State<_FinanceTab>
         _MC.purple,
         Icons.timer_outlined,
       ),
-      _KpiData('NOTATION', '${d['avg_rating']}/5', _MC.warn, Icons.star_rounded),
+      _KpiData(
+        'NOTATION',
+        '${d['avg_rating']}/5',
+        _MC.warn,
+        Icons.star_rounded,
+      ),
       _KpiData(
         'INCIDENTS',
         '${_int(d['open_reports'])}',
