@@ -13,8 +13,24 @@ AuthSnapshot _role(String role, {bool complete = true, bool admin = false}) =>
     );
 
 void main() {
+  setUp(() {
+    RouteGuard.decouverteValidee = false;
+  });
+
   group('RouteGuard — visiteur non connecté', () {
-    test('la carte reste publique dans l’app client', () {
+    test('le visiteur de l’app client ouvre sur l’écran de découverte', () {
+      expect(
+        RouteGuard.decide(
+          location: '/',
+          flavor: AppFlavor.client,
+          auth: _visiteur(),
+        ),
+        '/decouverte',
+      );
+    });
+
+    test('une fois la découverte validée, la carte redevient publique', () {
+      RouteGuard.decouverteValidee = true;
       expect(
         RouteGuard.decide(
           location: '/',
