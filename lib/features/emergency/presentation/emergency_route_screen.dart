@@ -18,7 +18,6 @@ import 'package:montotem/features/emergency/data/emergency_actions.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/emergency/data/emergency_numbers_repository.dart';
 import 'package:montotem/features/emergency/data/emergency_places_repository.dart';
-import 'package:montotem/core/map/tuiles_osm.dart';
 import 'package:montotem/features/emergency/domain/emergency_models.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 
