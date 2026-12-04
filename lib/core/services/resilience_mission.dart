@@ -94,10 +94,10 @@ class ResilienceMission {
       await LocalCache.instance.ecrire(
         cleContact(missionId),
         jsonEncode({
-          if (nom != null) 'nom': nom,
-          if (telephone != null) 'tel': telephone,
-          if (latitude != null) 'lat': latitude,
-          if (longitude != null) 'lng': longitude,
+          'nom': ?nom,
+          'tel': ?telephone,
+          'lat': ?latitude,
+          'lng': ?longitude,
         }),
       );
     } catch (_) {}
