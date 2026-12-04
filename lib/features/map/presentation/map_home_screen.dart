@@ -176,8 +176,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   final RideService _rideService = RideService();
 
-  /// Reconnaissance vocale de la barre « Où allez-vous ou de quoi avez-vous
-  /// besoin ? » (accueil zéro-friction) : micro initialisé à la demande.
+  /// Reconnaissance vocale de la barre « Réparateur ou course ?
+  /// Laissez-vous guider… » (accueil zéro-friction) : micro initialisé
+  /// à la demande.
   final stt.SpeechToText _parole = stt.SpeechToText();
 
   /// Vrai pendant l'écoute : le bouton micro bascule en « arrêter ».
@@ -409,14 +410,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     if (_banniereVisible) setState(() => _banniereVisible = false);
   }
 
-  /// Livraison : filtre kloboto (fret) autour de l'utilisateur.
-  void _lancerLivraison() {
-    _choisirCat(_Cat.kloboto);
-    if (_visibles.isEmpty) {
-      _msg('Aucun kloboto disponible pour une livraison pour le moment.');
-    }
-  }
-
   /// Démarre/arrête l'écoute vocale. Ne lève jamais : sans micro ni
   /// permission, l'utilisateur reste sur la recherche classique.
   Future<void> _ecouter() async {
@@ -479,7 +472,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       case IntentVocal.urgence:
         context.push('/emergency');
       case IntentVocal.recherche:
-        _ouvrirRecherche();
+        _ouvrirPanne();
     }
   }
 
@@ -543,76 +536,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             onTap: () {
               Navigator.pop(ctx);
               unawaited(_allerNouvelleCourse('/ride/new?kind=tricycle_fret'));
-            },
-          ),
-          ChoixQcm(
-            icone: const Icon(Icons.apps_rounded),
-            couleur: Theme.of(ctx).colorScheme.primary,
-            titre: 'Voir tout le monde autour de moi',
-            sousTitre: '${_visibles.length} prestataire(s) au total',
-            onTap: () {
-              Navigator.pop(ctx);
-              _ouvrirListe();
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// QCM instantané livraison : commander un kloboto, le repérer sur la
-  /// carte, ou diagnostiquer une panne de tricycle.
-  void _ouvrirQcmLivraison() {
-    _actionDemarree();
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (ctx) => FeuilleQcm(
-        titre: 'Quelle livraison ?',
-        sousTitre:
-            'Le kloboto transporte vos marchandises. Qualifiez votre '
-            'besoin en un geste.',
-        choix: [
-          ChoixQcm(
-            icone: const TotemIcon(
-              TotemGlyph.klobotoColis,
-              size: 28,
-              color: Totem.palmeFonce,
-            ),
-            couleur: Totem.palmeFonce,
-            titre: 'Commander une livraison',
-            sousTitre: 'Départ et arrivée à tracer sur la carte, prix fixe.',
-            onTap: () {
-              Navigator.pop(ctx);
-              unawaited(_allerNouvelleCourse('/ride/new?kind=tricycle_fret'));
-            },
-          ),
-          ChoixQcm(
-            icone: const Icon(Icons.travel_explore_rounded),
-            couleur: Totem.lagune,
-            titre: 'Kloboto autour de moi',
-            sousTitre:
-                '${_nbGenre(_Genre.kloboto)} disponible(s) · le plus proche '
-                'sera sélectionné',
-            onTap: () {
-              Navigator.pop(ctx);
-              _lancerLivraison();
-            },
-          ),
-          ChoixQcm(
-            icone: const TotemIcon(
-              TotemGlyph.depannage,
-              size: 28,
-              color: Totem.laterite,
-            ),
-            couleur: Totem.laterite,
-            titre: 'Mon kloboto est en panne',
-            sousTitre: 'Diagnostic rapide et dépanneurs disponibles.',
-            onTap: () {
-              Navigator.pop(ctx);
-              _ouvrirPanne();
             },
           ),
         ],
@@ -804,96 +727,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   // ── Feuilles (recherche, panne, liste) ──────────────────────────────────
 
-  void _ouvrirRecherche() {
-    _actionDemarree();
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (ctx) => _FeuilleQuestion(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Que cherchez-vous ?',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 14),
-              _OptionTile(
-                icon: const TotemIcon(TotemGlyph.zemidjan, size: 30),
-                color: _Genre.zemidjan.color,
-                titre: 'Zémidjan',
-                sousTitre:
-                    '${_nbGenre(_Genre.zemidjan)} disponible(s) près '
-                    'de vous',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _choisirCat(_Cat.zemidjan);
-                },
-              ),
-              const SizedBox(height: 10),
-              _OptionTile(
-                icon: const TotemIcon(TotemGlyph.clobotoPassager, size: 30),
-                color: _Genre.cloboto.color,
-                titre: 'Cloboto (passagers)',
-                sousTitre:
-                    '${_nbGenre(_Genre.cloboto)} disponible(s) près '
-                    'de vous',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _choisirCat(_Cat.cloboto);
-                },
-              ),
-              const SizedBox(height: 10),
-              _OptionTile(
-                icon: const TotemIcon(TotemGlyph.klobotoColis, size: 30),
-                color: _Genre.kloboto.color,
-                titre: 'Kloboto (colis, marchandises)',
-                sousTitre:
-                    '${_nbGenre(_Genre.kloboto)} disponible(s) près '
-                    'de vous',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _choisirCat(_Cat.kloboto);
-                },
-              ),
-              const SizedBox(height: 10),
-              _OptionTile(
-                icon: const TotemIcon(TotemGlyph.depannage, size: 30),
-                color: _Genre.depanneur.color,
-                titre: 'Dépannage express',
-                sousTitre: 'Moto, voiture, camion ou kloboto en panne',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _ouvrirPanne();
-                },
-              ),
-              const SizedBox(height: 10),
-              _OptionTile(
-                icon: Icon(
-                  Icons.apps_rounded,
-                  size: 30,
-                  color: Theme.of(ctx).colorScheme.primary,
-                ),
-                color: Theme.of(ctx).colorScheme.primary,
-                titre: 'Voir tout le monde autour de moi',
-                sousTitre: '${_visibles.length} prestataire(s) au total',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _ouvrirListe();
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   void _ouvrirPanne() {
     _actionDemarree();
     showModalBottomSheet<void>(
@@ -909,13 +742,14 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Quel véhicule est en panne ?',
+                'Assistant MonTotem',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               Text(
-                'Nous affichons les dépanneurs disponibles les plus proches '
-                'de vous, pour une réparation express.',
+                'Démarrer la discussion : dites-nous quel véhicule vous '
+                'conduisez, répondez à 2 questions, et nous cherchons les '
+                'réparateurs disponibles les plus proches de vous.',
                 style: TextStyle(
                   fontSize: 15,
                   height: 1.4,
@@ -932,9 +766,10 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   color: AppColors.emergencyStrong,
                 ),
                 color: AppColors.emergency,
-                titre: 'Diagnostic rapide SOS',
+                titre: 'Démarrer la discussion (diagnostic guidé)',
                 sousTitre:
-                    'Je signale mon véhicule et ma panne, avec devis garanti.',
+                    'Quel véhicule ? Quelle panne ? Devis garanti en '
+                    '4 étapes.',
                 onTap: () {
                   Navigator.pop(ctx);
                   context.push('/assistant/panne');
@@ -942,7 +777,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Ou choisir directement un type de véhicule :',
+                'Ou choisir directement votre véhicule :',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -965,70 +800,21 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 ),
                 const SizedBox(height: 10),
               ],
+              const SizedBox(height: 4),
+              _OptionTile(
+                icon: const TotemIcon(TotemGlyph.zemidjan, size: 30),
+                color: _Genre.zemidjan.color,
+                titre: 'Démarrer une course',
+                sousTitre: 'Zémidjan, cloboto ou kloboto : le plus proche '
+                    'vient à vous.',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _ouvrirQcmTransport();
+                },
+              ),
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  void _ouvrirListe() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.6,
-        minChildSize: 0.35,
-        maxChildSize: 0.95,
-        builder: (ctx, controller) {
-          if (_visibles.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Rien à proximité pour le moment.',
-                  style: TextStyle(fontSize: 16),
-                ),
-              ),
-            );
-          }
-          return ListView.separated(
-            controller: controller,
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-            itemCount: _visibles.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (ctx, i) {
-              final p = _visibles[i];
-              final g = _genreDe(p);
-              final km = _km(p);
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: g.color,
-                  foregroundColor: g.onColor,
-                  child: TotemIcon(g.glyphe, size: 24, color: g.onColor),
-                ),
-                title: Text(
-                  _titre(p),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                subtitle: Text(
-                  '${km.toStringAsFixed(1)} km · ≈ ${_eta(km)} min'
-                  ' · ${p.disponible ? 'Disponible' : 'Indisponible'}',
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _voirInfos(p);
-                },
-              );
-            },
-          );
-        },
       ),
     );
   }
@@ -1293,7 +1079,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
   }
 
-  /// 4 boutons d'action rapide larges : Transport, Dépannage, Livraison,
+  /// 3 boutons d'action rapide larges : Course, Réparateur (assistant),
   /// Urgence. Le rouge d'urgence reste réservé au FAB SOS (règle visuelle).
   Widget _actionsRapides(BuildContext context) {
     return Row(
@@ -1307,12 +1093,13 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               color: AppColors.amberText,
             ),
             teinte: AppColors.amber.withValues(alpha: 0.16),
-            label: 'Transport',
+            label: 'Course',
             onTap: _ouvrirQcmTransport,
           ),
         ),
         const SizedBox(width: 8),
         Expanded(
+          flex: 2,
           child: _actionRapide(
             context,
             icone: const TotemIcon(
@@ -1321,22 +1108,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               color: Totem.laterite,
             ),
             teinte: Totem.laterite.withValues(alpha: 0.14),
-            label: 'Dépannage',
+            label: 'Trouver un réparateur',
             onTap: _ouvrirPanne,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _actionRapide(
-            context,
-            icone: const TotemIcon(
-              TotemGlyph.klobotoColis,
-              size: 20,
-              color: Totem.palmeFonce,
-            ),
-            teinte: Totem.palmeFonce.withValues(alpha: 0.14),
-            label: 'Livraison',
-            onTap: _ouvrirQcmLivraison,
           ),
         ),
         const SizedBox(width: 8),
@@ -1421,18 +1194,18 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       elevation: 3,
       shadowColor: Colors.black26,
       child: InkWell(
-        onTap: _ouvrirRecherche,
+        onTap: _ouvrirPanne,
         customBorder: const StadiumBorder(),
         child: SizedBox(
           height: 58,
           child: Row(
             children: [
               const SizedBox(width: 18),
-              Icon(Icons.search_rounded, size: 24, color: scheme.primary),
+              Icon(Icons.forum_rounded, size: 24, color: scheme.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Où allez-vous ou de quoi avez-vous besoin ?',
+                  'Réparateur ou course ? Laissez-vous guider…',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
