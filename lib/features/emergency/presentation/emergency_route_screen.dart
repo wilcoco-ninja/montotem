@@ -18,8 +18,9 @@ import 'package:montotem/features/emergency/data/emergency_actions.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/emergency/data/emergency_numbers_repository.dart';
 import 'package:montotem/features/emergency/data/emergency_places_repository.dart';
-import 'package:montotem/features/emergency/data/emergency_tile_provider.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 import 'package:montotem/features/emergency/domain/emergency_models.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 /// Aller vers un établissement de secours.
 /// Avec internet : itinéraire routier. Hors ligne : itinéraire enregistré s'il
@@ -50,7 +51,6 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
   final EmergencyNumbersRepository _numeros =
       EmergencyNumbersRepository.instance;
   final MapController _map = MapController();
-  final CachedTileProvider _tuiles = CachedTileProvider();
 
   StreamSubscription<Position>? _gps;
   GpsAdaptatif? _adaptatif;
@@ -228,11 +228,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
         },
       ),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'bj.totem.app',
-          tileProvider: _tuiles,
-        ),
+        const TuilesMonTotem(),
         if (lignes.length >= 2)
           PolylineLayer(
             polylines: [

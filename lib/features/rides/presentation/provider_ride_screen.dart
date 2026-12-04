@@ -27,6 +27,7 @@ import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/features/wallet/data/wallet_service.dart';
 import 'package:montotem/features/wallet/domain/wallet_model.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 /// Course en cours côté conducteur : itinéraire, GPS, arrivée, démarrage,
 /// fin de course avec prix final et commission.
@@ -176,8 +177,12 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       _lastSent = now;
       _envoyerPosition(p);
     }
+    // 3G : on ne redemande l'itinéraire à OSRM QUE si on s'est réellement
+    // écarté du tracé (> 150 m) — jamais à chaque position GPS. Le délai de
+    // 45 s reste un garde-fou maximum entre deux recalculs.
     if (r.status.actif &&
-        now.difference(_lastRoute) > const Duration(seconds: 45)) {
+        now.difference(_lastRoute) > const Duration(seconds: 45) &&
+        RoutingService.deviationFromRouteMeters(me, _route) > 150) {
       _lastRoute = now;
       _actualiserItineraire(me, _cible(r));
     }
@@ -433,10 +438,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
         },
       ),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'bj.totem.app',
-        ),
+        const TuilesMonTotem(),
         if (ligne.length >= 2)
           PolylineLayer(
             polylines: [

@@ -13,6 +13,7 @@ import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
 import 'package:montotem/features/admin/data/admin_service.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 class AdminTrackingScreen extends StatefulWidget {
   const AdminTrackingScreen({super.key});
@@ -203,10 +204,7 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen>
               initialZoom: AppConstants.defaultZoom,
             ),
             children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'bj.totem.app',
-              ),
+              const TuilesMonTotem(),
               MarkerLayer(markers: _markers),
               const RichAttributionWidget(
                 attributions: [

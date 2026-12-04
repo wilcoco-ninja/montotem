@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/constants/app_constants.dart';
 
 import 'package:montotem/features/weather/presentation/weather_alert_banner.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 import '../../../core/safety/protocole_nuit.dart';
 import '../../../core/services/distress_service.dart';
@@ -1350,10 +1351,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         },
       ),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'bj.totem.app',
-        ),
+        const TuilesMonTotem(),
         if (_routeGeometry.length >= 2) createPolylineLayer(_routeGeometry),
         MarkerLayer(markers: _markers()),
       ],

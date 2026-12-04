@@ -25,6 +25,7 @@ import 'package:montotem/features/emergency/data/emergency_actions.dart'
     show ouvrirNavigation;
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 /// Pictogramme Totem d'un mode de course (mapping ADDITIF — le contrat
 /// [RideKind.icone] reste intact et sert de repli). Même iconographie que
@@ -370,10 +371,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         },
       ),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'bj.totem.app',
-        ),
+        const TuilesMonTotem(),
         // Offres de course à proximité (points de prise en charge).
         if (_proches.isNotEmpty) MarkerLayer(markers: _marqueursOffres()),
         if (_me != null)

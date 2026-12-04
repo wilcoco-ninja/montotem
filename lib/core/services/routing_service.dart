@@ -85,15 +85,23 @@ class RouteResult {
 class RoutingService {
   static const String _baseUrl = 'https://router.project-osrm.org/route/v1';
 
-  /// Client unique, timeouts courts : un itinéraire qui tarde n'est
-  /// plus un itinéraire — le fallback ligne droite prend le relais.
+  /// Client unique, timeouts courts taillés pour la 3G : un itinéraire qui
+  /// tarde n'est plus un itinéraire — le fallback ligne droite prend le
+  /// relais et l'écran ne se fige jamais.
   static final Dio _dio = Dio(
     BaseOptions(
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 15),
-      sendTimeout: const Duration(seconds: 8),
+      connectTimeout: const Duration(seconds: 4),
+      receiveTimeout: const Duration(seconds: 8),
+      sendTimeout: const Duration(seconds: 4),
     ),
   );
+
+  /// Mini-cache mémoire : évite de redemander deux fois le même itinéraire
+  /// à quelques secondes d'intervalle (deux écrans, GPS qui bavarde).
+  /// Clé = profil + coordonnées arrondies à 3 décimales (~110 m).
+  static final Map<String, (DateTime, List<RouteResult>)> _cacheMemoire = {};
+  static const Duration _cacheTtl = Duration(seconds: 30);
+  static const int _cacheTailleMax = 16;
 
   /// Calcule un itinéraire entre deux points
   ///
@@ -109,6 +117,16 @@ class RoutingService {
     String profile = 'driving',
     int alternatives = 2, // Demande jusqu'à 2 alternatives
   }) async {
+    final cleCache = '$profile|${origin.latitude.toStringAsFixed(3)},'
+        '${origin.longitude.toStringAsFixed(3)}|'
+        '${destination.latitude.toStringAsFixed(3)},'
+        '${destination.longitude.toStringAsFixed(3)}';
+    final entreCache = _cacheMemoire[cleCache];
+    if (entreCache != null &&
+        DateTime.now().difference(entreCache.$1) < _cacheTtl) {
+      return entreCache.$2;
+    }
+
     try {
       // Construction de l'URL OSRM avec alternatives
       // OSRM retourne naturellement plusieurs routes si disponibles
@@ -159,6 +177,11 @@ class RoutingService {
       for (var i = 0; i < results.length; i++) {
         results[i] = results[i].copyWith(index: i);
       }
+
+      if (_cacheMemoire.length >= _cacheTailleMax) {
+        _cacheMemoire.remove(_cacheMemoire.keys.first);
+      }
+      _cacheMemoire[cleCache] = (DateTime.now(), results);
 
       return results;
     } catch (e) {
@@ -226,5 +249,58 @@ class RoutingService {
   /// Calcule la distance à vol d'oiseau entre deux points
   double calculateDistance(LatLng point1, LatLng point2) {
     return _haversineDistance(point1, point2);
+  }
+
+  /// Écart minimal (en mètres) entre un point et une polyligne : sert à ne
+  /// redemander un itinéraire à OSRM QUE quand le conducteur s'en écarte
+  /// vraiment (économie de données en 3G, ~150 m recommandé).
+  static double deviationFromRouteMeters(LatLng point, List<LatLng> route) {
+    if (route.isEmpty) return double.infinity;
+    if (route.length == 1) {
+      return _instance._haversineDistance(point, route.first) * 1000;
+    }
+    var meilleur = double.infinity;
+    for (var i = 0; i < route.length - 1; i++) {
+      final d = _distancePointSegmentMetres(
+        point,
+        route[i],
+        route[i + 1],
+      );
+      if (d < meilleur) meilleur = d;
+    }
+    return meilleur;
+  }
+
+  static final RoutingService _instance = RoutingService();
+
+  /// Distance point → segment [a,b] en mètres (projection orthogonale).
+  static double _distancePointSegmentMetres(LatLng p, LatLng a, LatLng b) {
+    // Passage en coordonnées locales métriques autour de `a`.
+    const rTerre = 6371000.0;
+    final latRef = a.latitude * math.pi / 180;
+    double mx(double lat, double lon) =>
+        lon * math.pi / 180 * rTerre * math.cos(latRef);
+    double my(double lat) => lat * math.pi / 180 * rTerre;
+
+    final px = mx(p.latitude, p.longitude);
+    final py = my(p.latitude);
+    final ax = mx(a.latitude, a.longitude);
+    final ay = my(a.latitude);
+    final bx = mx(b.latitude, b.longitude);
+    final by = my(b.latitude);
+
+    final dx = bx - ax;
+    final dy = by - ay;
+    final longueur2 = dx * dx + dy * dy;
+    if (longueur2 == 0) {
+      final ex = px - ax;
+      final ey = py - ay;
+      return math.sqrt(ex * ex + ey * ey);
+    }
+    var t = ((px - ax) * dx + (py - ay) * dy) / longueur2;
+    t = t.clamp(0.0, 1.0);
+    final ex = px - (ax + t * dx);
+    final ey = py - (ay + t * dy);
+    return math.sqrt(ex * ex + ey * ey);
   }
 }

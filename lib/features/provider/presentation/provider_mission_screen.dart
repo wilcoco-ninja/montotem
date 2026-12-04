@@ -25,6 +25,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_ui.dart';
 
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 
 import '../../auth/data/location_service.dart';
 import '../../requests/data/mission_service.dart';
@@ -416,10 +417,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         },
       ),
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'bj.totem.app',
-        ),
+        const TuilesMonTotem(),
         if (_route.length >= 2)
           PolylineLayer(
             polylines: [
