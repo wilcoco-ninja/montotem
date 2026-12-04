@@ -1,7 +1,7 @@
 // lib/features/map/domain/commande_vocale.dart
 
 /// Intention reconnue dans une commande vocale dictée sur l'accueil
-/// (barre « Où allez-vous ou de quoi avez-vous besoin ? »).
+/// (barre « Réparateur ou course ? Laissez-vous guider… »).
 enum IntentVocal {
   /// Transport zémidjan (moto-taxi).
   zemidjan,
