@@ -144,9 +144,14 @@ class _TotemPainter extends CustomPainter {
     ..strokeCap = StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
 
-  Paint _plein(Color c) => Paint()
+  /// Aplat plein. [halo] > 0 ajoute un flou (MaskFilter.blur) : effet de
+  /// lueur réservé aux éléments importants (SOS, casque du Zémidjan).
+  Paint _plein(Color c, [double halo = 0]) => Paint()
     ..color = c
-    ..style = PaintingStyle.fill;
+    ..style = PaintingStyle.fill
+    ..maskFilter = halo > 0
+        ? const MaskFilter.blur(BlurStyle.normal, 4.0)
+        : null;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -174,7 +179,12 @@ class _TotemPainter extends CustomPainter {
           const Offset(23, 23),
           _trait(color, 4.5),
         );
-        // Pilote : casque safran + buste
+        // Pilote : casque safran (halo de lueur) + buste
+        canvas.drawCircle(
+          const Offset(18, 11.5),
+          5.4,
+          _plein(accent.withValues(alpha: 0.45), 4.0),
+        );
         canvas.drawCircle(const Offset(18, 11.5), 4.8, _plein(accent));
         canvas.drawLine(const Offset(18, 17), const Offset(21, 23), trait);
         // Bloc moteur + pot d'échappement : c'est une moto, pas un vélo
@@ -347,6 +357,7 @@ class _TotemPainter extends CustomPainter {
             _trait(accent.withValues(alpha: (1 - p) * 0.6), 2.6),
           );
         }
+        canvas.drawCircle(c, 9.6, _plein(accent.withValues(alpha: 0.5), 5.0));
         canvas.drawCircle(c, 9, _plein(accent));
         canvas.drawCircle(c, 3.4, _plein(Colors.white));
         break;

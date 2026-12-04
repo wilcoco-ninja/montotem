@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -75,35 +77,78 @@ class _AppTextFieldState extends State<AppTextField> {
               ? const Icon(Icons.lock_outline, size: 18)
               : widget.suffix);
 
-    return TextFormField(
-      controller: widget.controller,
-      enabled: widget.enabled,
-      readOnly: widget.readOnly,
-      obscureText: _hidden,
-      autofocus: widget.autofocus,
-      keyboardType: widget.keyboardType,
-      textInputAction: widget.textInputAction,
-      textAlign: widget.textAlign,
-      // Un champ masqué ne peut avoir qu'une seule ligne (sinon exception).
-      maxLines: widget.obscure ? 1 : widget.maxLines,
-      maxLength: widget.maxLength,
-      autofillHints: widget.autofillHints,
-      inputFormatters: widget.inputFormatters,
-      validator: widget.validator,
-      onChanged: widget.onChanged,
-      onFieldSubmitted: widget.onSubmitted,
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        hintText: widget.hint,
-        helperText: widget.helper,
-        counterText: '',
-        prefixIcon: widget.icon != null ? Icon(widget.icon, size: 22) : null,
-        suffixIcon: suffix,
-        fillColor: widget.readOnly
-            ? Theme.of(context).colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.5)
-            : null,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    // Verre dépoli : fond translucide, on devine ce qui passe derrière.
+    final rempli = widget.readOnly
+        ? scheme.surfaceContainerHighest.withValues(alpha: 0.5)
+        : scheme.surface.withValues(alpha: 0.72);
+
+    // Rayon dérivé du thème de l'espace (cohérence des bordures de champ).
+    final bord = theme.inputDecorationTheme.border;
+    final rayon = bord is OutlineInputBorder
+        ? bord.borderRadius
+        : BorderRadius.circular(14);
+
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      child: Builder(
+        builder: (context) {
+          // Le champ est focus : la bordure s'illumine (halo coloré).
+          final focus = Focus.of(context).hasFocus;
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: rayon,
+              boxShadow: focus
+                  ? [
+                      BoxShadow(
+                        color: scheme.primary.withValues(alpha: 0.40),
+                        blurRadius: 14,
+                        spreadRadius: 1,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: ClipRRect(
+              borderRadius: rayon,
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                child: TextFormField(
+                  controller: widget.controller,
+                  enabled: widget.enabled,
+                  readOnly: widget.readOnly,
+                  obscureText: _hidden,
+                  autofocus: widget.autofocus,
+                  keyboardType: widget.keyboardType,
+                  textInputAction: widget.textInputAction,
+                  textAlign: widget.textAlign,
+                  // Un champ masqué ne peut avoir qu'une seule ligne
+                  // (sinon exception).
+                  maxLines: widget.obscure ? 1 : widget.maxLines,
+                  maxLength: widget.maxLength,
+                  autofillHints: widget.autofillHints,
+                  inputFormatters: widget.inputFormatters,
+                  validator: widget.validator,
+                  onChanged: widget.onChanged,
+                  onFieldSubmitted: widget.onSubmitted,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  decoration: InputDecoration(
+                    labelText: widget.label,
+                    hintText: widget.hint,
+                    helperText: widget.helper,
+                    counterText: '',
+                    prefixIcon: widget.icon != null
+                        ? Icon(widget.icon, size: 22)
+                        : null,
+                    suffixIcon: suffix,
+                    fillColor: rempli,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

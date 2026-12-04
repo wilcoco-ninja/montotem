@@ -49,16 +49,19 @@ class AppTheme {
         ? AppColors.inkLight
         : AppColors.inkDark;
     // La police est appliquée style par style (évite le conflit de types
-    // TextTheme selon la version de google_fonts/Flutter).
+    // TextTheme selon la version de google_fonts/Flutter). Les titres
+    // reçoivent un letterSpacing négatif : look « technologique » compact.
     TextStyle? f(TextStyle? s) =>
         s == null ? null : GoogleFonts.plusJakartaSans(textStyle: s);
+    TextStyle? titre(TextStyle? s) =>
+        s == null ? null : f(s)?.copyWith(letterSpacing: -0.5);
 
     return base
         .copyWith(
-          displayLarge: f(base.displayLarge),
-          displayMedium: f(base.displayMedium),
+          displayLarge: titre(base.displayLarge),
+          displayMedium: titre(base.displayMedium),
           displaySmall: f(base.displaySmall),
-          headlineLarge: f(base.headlineLarge),
+          headlineLarge: titre(base.headlineLarge),
           headlineMedium: f(base.headlineMedium),
           headlineSmall: f(base.headlineSmall),
           titleLarge: f(base.titleLarge),
@@ -190,15 +193,15 @@ class AppTheme {
       ),
 
       // ── Cartes (« SoftCards » : profondeur élégante) ───────────────────
+      // « Le futur n'est pas plat » : ombre colorée (glow) au lieu de la
+      // bordure fine.
       cardTheme: CardThemeData(
         color: surface,
-        elevation: 0,
+        elevation: 6,
         margin: EdgeInsets.zero,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: AppColors.navy.withValues(alpha: 0.10),
+        shadowColor: accent.withValues(alpha: 0.30),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusLg),
-          side: BorderSide(color: line),
         ),
       ),
 
@@ -389,7 +392,11 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         side: BorderSide(color: line),
       ),
-      dividerTheme: DividerThemeData(color: line, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(
+        color: line.withValues(alpha: 0.45),
+        thickness: 1,
+        space: 1,
+      ),
       listTileTheme: ListTileThemeData(
         iconColor: isLight ? AppColors.navy : AppColors.navyOnDark,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -416,8 +423,11 @@ class AppTheme {
           borderRadius: BorderRadius.circular(radiusLg),
         ),
       ),
+      // Feuille inférieure translucide : la carte se devine derrière.
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: surface,
+        backgroundColor: isLight
+            ? surface.withValues(alpha: 0.92)
+            : AppColors.verreSombre,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
         shape: const RoundedRectangleBorder(

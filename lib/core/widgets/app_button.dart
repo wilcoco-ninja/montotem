@@ -65,7 +65,15 @@ class AppButton extends StatelessWidget {
           );
 
     final Widget button = switch (variant) {
-      AppButtonVariant.primary => FilledButton(onPressed: action, child: child),
+      // Primary « futur » : dégradé de la couleur primaire de l'espace vers
+      // son accent, ombre néon (glow) de la couleur du bouton. Le fond du
+      // FilledButton devient transparent pour laisser voir le dégradé ;
+      // Material 3 génère ses reflets de survol normalement.
+      AppButtonVariant.primary => _PrimaryNeon(
+        action: action,
+        scheme: scheme,
+        child: child,
+      ),
       AppButtonVariant.secondary => OutlinedButton(
         onPressed: action,
         child: child,
@@ -96,6 +104,67 @@ class AppButton extends StatelessWidget {
       label: semanticsLabel,
       excludeSemantics: true,
       child: sized,
+    );
+  }
+}
+
+/// Bouton primaire en dégradé + ombre néon. Désactivé : retour au rendu
+/// du thème (aplat atténué), pas de glow trompeur sur une action morte.
+class _PrimaryNeon extends StatelessWidget {
+  const _PrimaryNeon({
+    required this.action,
+    required this.scheme,
+    required this.child,
+  });
+
+  final VoidCallback? action;
+  final ColorScheme scheme;
+  final Widget child;
+
+  static BorderRadius _rayon(OutlinedBorder? shape) {
+    if (shape is StadiumBorder) return BorderRadius.circular(999);
+    if (shape is RoundedRectangleBorder) {
+      return shape.borderRadius.resolve(TextDirection.ltr);
+    }
+    return BorderRadius.circular(16);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (action == null) return FilledButton(onPressed: null, child: child);
+
+    final shape = Theme.of(
+      context,
+    ).filledButtonTheme.style?.shape?.resolve(const {});
+    final rayon = _rayon(shape);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: rayon,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [scheme.primary, scheme.tertiary],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: scheme.primary.withValues(alpha: 0.45),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: FilledButton(
+        onPressed: action,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          foregroundColor: scheme.onPrimary,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+        ),
+        child: child,
+      ),
     );
   }
 }
