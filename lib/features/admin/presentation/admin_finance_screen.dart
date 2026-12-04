@@ -75,7 +75,6 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
   String _filtreLedger = 'tous';
   bool _configChargee = false;
   bool _loading = true;
-  bool _isRefreshing = false;
   String? _error;
 
   @override
@@ -97,8 +96,6 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
         _loading = true;
         _error = null;
       });
-    } else {
-      setState(() => _isRefreshing = true);
     }
     try {
       final devises = await _service.listerDevises();
@@ -124,14 +121,12 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
         _ledger = ledger;
         _majControllers();
         _loading = false;
-        _isRefreshing = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = '$e'.replaceFirst('Exception: ', '');
         _loading = false;
-        _isRefreshing = false;
       });
     }
   }
