@@ -122,9 +122,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Annuaire des Utilisateurs'),
-        actions: [
-          const SizedBox(width: 8),
-        ],
+        actions: [const SizedBox(width: 8)],
       ),
       body: ContentWidth(
         maxWidth: 900,
