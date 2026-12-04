@@ -68,7 +68,9 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
   List<Map<String, dynamic>> _regles = [];
   List<Map<String, dynamic>> _ledger = [];
   Map<String, dynamic> _summary = {};
+  Map<String, dynamic> _resumeFin = {};
   Map<String, int> _config = {};
+  int _joursFin = 30;
 
   String _filtreLedger = 'tous';
   bool _configChargee = false;
@@ -105,12 +107,19 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       final summary = await _service.resumeCommission();
       final config = await _service.chargerConfigCles(_clesConfig);
       final ledger = await _service.chargerLedger();
+      // Synthese financiere : chargement secondaire, sans jamais faire
+      // echouer l'ecran si le RPC 041 n'est pas encore deploye.
+      Map<String, dynamic> resumeFin = {};
+      try {
+        resumeFin = await _service.resumeFinancier(_joursFin);
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _devises = devises;
         _zones = zones;
         _regles = regles;
         _summary = summary;
+        _resumeFin = resumeFin;
         _config = config;
         _ledger = ledger;
         _majControllers();
@@ -164,7 +173,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     return Theme(
       data: AdminStyle.theme(),
       child: DefaultTabController(
-        length: 5,
+        length: 6,
         child: Scaffold(
           backgroundColor: AdminStyle.bg,
           appBar: AppBar(
@@ -185,6 +194,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
             bottom: const TabBar(
               isScrollable: true,
               tabs: [
+                Tab(text: 'Synthese'),
                 Tab(text: 'Devises'),
                 Tab(text: 'Zones'),
                 Tab(text: 'Commissions'),
@@ -212,6 +222,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     }
     return TabBarView(
       children: [
+        _ongletSynthese(),
         _ongletDevises(),
         _ongletZones(),
         _ongletCommissions(),
@@ -238,6 +249,275 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       ),
     ),
   ];
+
+  // -- SYNTHESE (RPC admin_finance_summary, migration 041) --------------------
+  Widget _ongletSynthese() {
+    final series = ((_resumeFin['series'] as List?) ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final incomes = series.map((e) => _entier(e['income'])).toList();
+    final maxInc = incomes.fold<int>(1, (a, b) => b > a ? b : a);
+
+    final kpis = <(String, String, Color, IconData)>[
+      (
+        'Volume courses',
+        MontantLocal.formater(_entier(_resumeFin['rides_volume_fcfa'])),
+        AdminStyle.live,
+        Icons.two_wheeler_rounded,
+      ),
+      (
+        'Courses terminees',
+        '${_entier(_resumeFin['rides_completed'])}',
+        AdminStyle.info,
+        Icons.check_circle_outline_rounded,
+      ),
+      (
+        'Missions creees',
+        '${_entier(_resumeFin['missions_total'])}',
+        AdminStyle.accent,
+        Icons.build_rounded,
+      ),
+      (
+        'Missions terminees',
+        '${_entier(_resumeFin['missions_completed'])}',
+        AdminStyle.info,
+        Icons.task_alt_rounded,
+      ),
+      (
+        'Dette cash',
+        MontantLocal.formater(_entier(_resumeFin['wallet_debt_fcfa'])),
+        AdminStyle.danger,
+        Icons.account_balance_wallet_outlined,
+      ),
+      (
+        'Prestataires bloques',
+        '${_entier(_resumeFin['providers_blocked'])}',
+        AdminStyle.warn,
+        Icons.block_rounded,
+      ),
+    ];
+
+    final commissions = <(String, int)>[
+      ('Courses zemidjan', _entier(_resumeFin['commission_ride_zemidjan'])),
+      (
+        'Courses kloboto passager',
+        _entier(_resumeFin['commission_ride_tricycle_passenger']),
+      ),
+      (
+        'Courses kloboto fret',
+        _entier(_resumeFin['commission_ride_tricycle_fret']),
+      ),
+      (
+        'Depannages (total)',
+        _entier(_resumeFin['commission_mission_total']),
+      ),
+    ];
+
+    return RefreshIndicator(
+      onRefresh: _chargerTout,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(0, 4, 0, 32),
+        children: [
+          // Selecteur de periode
+          Row(
+            children: [
+              for (final j in const [7, 30, 90]) ...[
+                ChoiceChip(
+                  label: Text('$j j'),
+                  selected: _joursFin == j,
+                  showCheckmark: false,
+                  labelStyle: AdminStyle.label(
+                    12,
+                    color: _joursFin == j ? AdminStyle.bg : AdminStyle.inkDim,
+                  ),
+                  selectedColor: AdminStyle.info,
+                  onSelected: (_) async {
+                    setState(() => _joursFin = j);
+                    try {
+                      final r = await _service.resumeFinancier(j);
+                      if (mounted) setState(() => _resumeFin = r);
+                    } catch (_) {}
+                  },
+                ),
+                const SizedBox(width: 8),
+              ],
+              const Spacer(),
+              Text(
+                'Sur $_joursFin jours',
+                style: AdminStyle.label(11, color: AdminStyle.inkFaint),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          if (series.isEmpty && _resumeFin.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(
+                child: Text(
+                  'Synthese indisponible : executez la migration 041 '
+                  '(admin_finance_summary) dans Supabase.',
+                  style: TextStyle(fontSize: 13, color: AdminStyle.inkDim),
+                ),
+              ),
+            )
+          else ...[
+            // KPI en grille
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 2.6,
+              ),
+              itemCount: kpis.length,
+              itemBuilder: (_, i) {
+                final (label, valeur, couleur, icone) = kpis[i];
+                return Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AdminStyle.panel,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AdminStyle.lineSoft),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(icone, size: 18, color: couleur),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              label,
+                              style: AdminStyle.label(
+                                10,
+                                color: AdminStyle.inkDim,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              valeur,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AdminStyle.label(
+                                13,
+                                color: couleur,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+
+            // Commissions par categorie
+            McPanel(
+              title: 'COMMISSIONS PAR CATEGORIE',
+              child: Column(
+                children: [
+                  for (final (label, montant) in commissions)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              label,
+                              style: AdminStyle.label(
+                                12,
+                                color: AdminStyle.inkDim,
+                                w: FontWeight.w600,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            MontantLocal.formater(montant),
+                            style: AdminStyle.label(
+                              13,
+                              color: montant > 0
+                                  ? AdminStyle.live
+                                  : AdminStyle.inkFaint,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Pulsation quotidienne des commissions
+            McPanel(
+              title: 'COMMISSIONS PAR JOUR',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (series.isEmpty)
+                    const Text(
+                      '-',
+                      style: TextStyle(color: AdminStyle.inkFaint),
+                    )
+                  else
+                    SizedBox(
+                      height: 110,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          for (final e in series)
+                            Expanded(
+                              child: Tooltip(
+                                message:
+                                    '${e['day']} - '
+                                    '${MontantLocal.formater(_entier(e['income']))}',
+                                child: Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 1,
+                                  ),
+                                  height:
+                                      (_entier(e['income']) / maxInc * 100)
+                                          .clamp(3.0, 100.0)
+                                          .toDouble(),
+                                  decoration: const BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.bottomCenter,
+                                      end: Alignment.topCenter,
+                                      colors: [
+                                        AdminStyle.info,
+                                        AdminStyle.accent,
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.vertical(
+                                      top: Radius.circular(2),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  int _entier(dynamic v) => (v as num?)?.toInt() ?? 0;
 
   // -- DEVISES ----------------------------------------------------------------
 

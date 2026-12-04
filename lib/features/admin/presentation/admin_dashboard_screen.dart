@@ -399,12 +399,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       onTap: () => context.push('/admin/settings'),
                     ),
                     QuickTile(
-                      icon: Icons.workspace_premium_outlined,
-                      label: "Formules d'abonnement",
-                      color: AppColors.gold,
-                      onTap: () => context.push('/admin/plans'),
-                    ),
-                    QuickTile(
                       icon: Icons.admin_panel_settings_outlined,
                       label: 'Rôles & postes',
                       color: ConsolePalette.purple,

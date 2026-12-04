@@ -10,7 +10,6 @@ class DriverInfo {
     required this.kind,
     required this.disponible,
     required this.statutValidation,
-    required this.finAbonnement,
     required this.momoOperateur,
     required this.momoNumero,
   });
@@ -18,7 +17,6 @@ class DriverInfo {
   final String? kind;
   final bool disponible;
   final String statutValidation;
-  final DateTime? finAbonnement;
   final String? momoOperateur;
   final String? momoNumero;
 
@@ -33,9 +31,6 @@ class DriverInfo {
   bool get conducteur => rideKind != null;
 
   bool get valide => statutValidation == 'approved';
-
-  bool get abonnementActif =>
-      finAbonnement != null && finAbonnement!.isAfter(DateTime.now());
 
   bool get momoConfigure => (momoNumero ?? '').isNotEmpty;
 
@@ -55,7 +50,7 @@ class RideDriverService {
           .from('providers')
           .select(
             'provider_kind, disponible, statut_validation, '
-            'fin_abonnement, momo_operateur, momo_numero',
+            'momo_operateur, momo_numero',
           )
           .eq('id', uid)
           .maybeSingle();
@@ -65,8 +60,6 @@ class RideDriverService {
         disponible: row['disponible'] == true,
         // Évite la chaîne "null" quand le statut est absent.
         statutValidation: (row['statut_validation'] as String?) ?? 'pending',
-        finAbonnement: DateTime.tryParse('${row['fin_abonnement'] ?? ''}')
-            ?.toLocal(),
         momoOperateur: row['momo_operateur'] as String?,
         momoNumero: row['momo_numero'] as String?,
       );

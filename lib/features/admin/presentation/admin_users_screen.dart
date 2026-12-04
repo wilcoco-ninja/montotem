@@ -18,6 +18,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   final AdminService _adminService = AdminService();
   List<AppUser> _users = [];
   String _recherche = '';
+  String _filtre = 'tous';
   bool _isLoading = true;
   bool _isRefreshing = false;
   String? _errorMessage;
@@ -60,14 +61,31 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
   List<AppUser> get _utilisateursFiltres {
     final q = _recherche.trim().toLowerCase();
-    if (q.isEmpty) return _users;
     return _users.where((u) {
+      final matchRole = switch (_filtre) {
+        'clients' => u.role == UserRole.client,
+        'prestataires' => u.role == UserRole.provider,
+        'admins' => u.role == UserRole.admin,
+        _ => true,
+      };
+      if (!matchRole) return false;
+      if (q.isEmpty) return true;
       return (u.name ?? '').toLowerCase().contains(q) ||
           (u.firstName ?? '').toLowerCase().contains(q) ||
+          (u.businessName ?? '').toLowerCase().contains(q) ||
+          (u.metier ?? '').toLowerCase().contains(q) ||
+          (u.ville ?? '').toLowerCase().contains(q) ||
           u.phone.toLowerCase().contains(q) ||
           u.role.value.contains(q);
     }).toList();
   }
+
+  Map<String, int> get _compteRoles => {
+    'clients': _users.where((u) => u.role == UserRole.client).length,
+    'prestataires': _users.where((u) => u.role == UserRole.provider).length,
+    'admins': _users.where((u) => u.role == UserRole.admin).length,
+    'tous': _users.length,
+  };
 
   Color _couleurRole(UserRole role) {
     final scheme = Theme.of(context).colorScheme;
@@ -121,6 +139,35 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             ),
             if (_isRefreshing) const LinearProgressIndicator(minHeight: 2),
             Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final entry in {
+                      'tous': 'Tous',
+                      'clients': 'Clients',
+                      'prestataires': 'Prestataires',
+                      'admins': 'Admins',
+                    }.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(
+                            '${entry.value} '
+                            '(${_compteRoles[entry.key] ?? 0})',
+                          ),
+                          selected: _filtre == entry.key,
+                          showCheckmark: false,
+                          onSelected: (_) =>
+                              setState(() => _filtre = entry.key),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -136,6 +183,152 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             Expanded(child: _buildCorps()),
           ],
         ),
+      ),
+    );
+  }
+
+  void _afficherFiche(AppUser u) {
+    final scheme = Theme.of(context).colorScheme;
+    final nom = u.name ?? u.phone;
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: _couleurRole(u.role).withValues(
+                      alpha: 0.15,
+                    ),
+                    child: Text(
+                      nom.isNotEmpty ? nom[0].toUpperCase() : '?',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: _couleurRole(u.role),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nom,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          u.phone,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: AppColors.textSecondaryLight,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  StatusPill(
+                    label: _libelleRole(u.role),
+                    color: _couleurRole(u.role),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _ligneFiche(
+                'Inscription complète',
+                u.inscriptionComplete ? 'Oui' : 'Non',
+                icone: Icons.check_circle_outline_rounded,
+              ),
+              if (u.role == UserRole.provider) ...[
+                _ligneFiche(
+                  'Validation du dossier',
+                  u.isApproved ? 'Approuvé' : 'En attente / rejeté',
+                  icone: Icons.verified_user_outlined,
+                ),
+                if ((u.businessName ?? '').isNotEmpty)
+                  _ligneFiche(
+                    'Enseigne',
+                    u.businessName!,
+                    icone: Icons.storefront_rounded,
+                  ),
+                if ((u.metier ?? '').isNotEmpty)
+                  _ligneFiche(
+                    'Métier',
+                    u.metier!,
+                    icone: Icons.build_rounded,
+                  ),
+                if ((u.ville ?? '').isNotEmpty)
+                  _ligneFiche(
+                    'Ville',
+                    u.ville!,
+                    icone: Icons.location_city_rounded,
+                  ),
+                if ((u.ifu ?? '').isNotEmpty)
+                  _ligneFiche(
+                    'IFU',
+                    u.ifu!,
+                    icone: Icons.badge_outlined,
+                  ),
+                if (u.latitude != null && u.longitude != null)
+                  _ligneFiche(
+                    'Position',
+                    '${u.latitude!.toStringAsFixed(4)}, '
+                        '${u.longitude!.toStringAsFixed(4)}',
+                    icone: Icons.location_on_rounded,
+                  ),
+              ],
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                label: const Text('Fermer'),
+                style: OutlinedButton.styleFrom(foregroundColor: scheme.primary),
+                onPressed: () => Navigator.pop(ctx),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _ligneFiche(String label, String valeur, {IconData? icone}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          if (icone != null) ...[
+            Icon(
+              icone,
+              size: 16,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(width: 8),
+          ],
+          Text('$label : ', style: const TextStyle(fontSize: 14)),
+          Expanded(
+            child: Text(
+              valeur,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -201,7 +394,10 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     horizontal: 16,
                     vertical: 12,
                   ),
-                  child: Row(
+                  child: InkWell(
+                    onTap: () => _afficherFiche(u),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Row(
                     children: [
                       CircleAvatar(
                         radius: 22,
@@ -239,8 +435,12 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                           ],
                         ),
                       ),
-                      StatusPill(label: _libelleRole(u.role), color: couleur),
-                    ],
+                          StatusPill(
+                            label: _libelleRole(u.role),
+                            color: couleur,
+                          ),
+                        ],
+                      ),
                   ),
                 );
               },

@@ -126,7 +126,6 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
       if (info != null &&
           info.conducteur &&
           info.valide &&
-          info.abonnementActif &&
           info.disponible &&
           wallet?.blocked != true &&
           pos != null &&
@@ -357,17 +356,6 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
           onAction: () => context.push('/provider/identity'),
         ),
       );
-    } else if (!info.abonnementActif) {
-      ajouter(
-        _Bandeau(
-          icone: Icons.workspace_premium_outlined,
-          couleur: scheme.error,
-          titre: 'Abonnement inactif',
-          texte: 'Sans abonnement actif, vous ne recevez aucune course.',
-          action: 'Choisir une formule',
-          onAction: () => context.push('/provider/subscription'),
-        ),
-      );
     }
 
     final w = _wallet;
@@ -457,10 +445,7 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
 
   List<Widget> _listeProches() {
     final info = _info;
-    if (info == null ||
-        !info.conducteur ||
-        !info.valide ||
-        !info.abonnementActif) {
+    if (info == null || !info.conducteur || !info.valide) {
       return const [];
     }
     if (_wallet?.blocked == true) return const [];

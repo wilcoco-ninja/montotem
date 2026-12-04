@@ -42,7 +42,6 @@ class Prestataire {
 
   final String? statutMission;
   final bool verifie;
-  final DateTime? finAbonnement;
   final int missionsCompletees;
   final int missionsRefusees;
   final int clientsSatisfaits;
@@ -67,7 +66,6 @@ class Prestataire {
     this.adresse,
     this.statutMission,
     this.verifie = false,
-    this.finAbonnement,
     this.missionsCompletees = 0,
     this.missionsRefusees = 0,
     this.clientsSatisfaits = 0,
@@ -83,15 +81,6 @@ class Prestataire {
 
   int get points =>
       pointsBruts ?? ((noteMoyenne * 100).round() + (missionsCompletees * 5));
-
-  int? get joursAbonnementRestants {
-    if (finAbonnement == null) return null;
-    final diff = finAbonnement!.difference(DateTime.now()).inDays;
-    return diff < 0 ? 0 : diff;
-  }
-
-  bool get abonnementExpire =>
-      finAbonnement != null && finAbonnement!.isBefore(DateTime.now());
 
   factory Prestataire.fromJson(Map<String, dynamic> json) {
     return Prestataire(
@@ -117,10 +106,7 @@ class Prestataire {
       statutMission: json['statut_mission'] as String?,
       verifie:
           json['verifie'] as bool? ?? json['is_verified'] as bool? ?? false,
-      finAbonnement: json['fin_abonnement'] != null
-          ? DateTime.tryParse(json['fin_abonnement'].toString())
-          : null,
-      missionsCompletees: (json['missions_completees'] as num?)?.toInt() ?? 0,
+        missionsCompletees: (json['missions_completees'] as num?)?.toInt() ?? 0,
       missionsRefusees: (json['missions_refusees'] as num?)?.toInt() ?? 0,
       clientsSatisfaits: (json['clients_satisfaits'] as num?)?.toInt() ?? 0,
       clientsInsatisfaits: (json['clients_insatisfaits'] as num?)?.toInt() ?? 0,
@@ -143,8 +129,6 @@ class Prestataire {
     if (adresse != null) 'adresse': adresse,
     if (statutMission != null) 'statut_mission': statutMission,
     'verifie': verifie,
-    if (finAbonnement != null)
-      'fin_abonnement': finAbonnement!.toIso8601String(),
     'missions_completees': missionsCompletees,
     'missions_refusees': missionsRefusees,
     'clients_satisfaits': clientsSatisfaits,

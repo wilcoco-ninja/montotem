@@ -33,7 +33,7 @@ class AdminService {
             'id, phone, role, inscription_complete, first_name, '
             'last_name, photo_profil_url, '
             'providers!providers_id_fkey(business_name, metier, ville, '
-            'statut_validation, latitude, longitude, fin_abonnement)',
+            'statut_validation, latitude, longitude)',
           )
           .order('created_at', ascending: false)
           .range(page * taille, (page + 1) * taille - 1);
@@ -201,55 +201,6 @@ class AdminService {
       );
     } on PostgrestException catch (e) {
       developer.log('Statut prestataire', error: e, name: 'AdminService');
-      throw Exception(_msg(e));
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> obtenirDemandesAbonnement({
-    String? statut,
-  }) async {
-    try {
-      var query = _sb
-          .from('subscription_requests')
-          .select(
-            '*, providers(business_name, metier, ville, statut_validation, '
-            'profiles!providers_id_fkey(first_name, last_name, phone, email))',
-          );
-      if (statut != null) {
-        query = query.eq('statut', statut);
-      }
-      final rows = await query.order('created_at', ascending: false);
-      return rows
-          .map<Map<String, dynamic>>((e) => Map<String, dynamic>.from(e))
-          .toList();
-    } on PostgrestException catch (e) {
-      developer.log('Demandes abonnement', error: e, name: 'AdminService');
-      throw Exception('Erreur paiements : ${_msg(e)}');
-    }
-  }
-
-  Future<void> validerAbonnement(String requestId) =>
-      _revoir(requestId, approuver: true);
-
-  Future<void> refuserAbonnement(String requestId, String motif) =>
-      _revoir(requestId, approuver: false, motif: motif);
-
-  Future<void> _revoir(
-    String requestId, {
-    required bool approuver,
-    String? motif,
-  }) async {
-    try {
-      await _sb.rpc(
-        'admin_review_subscription',
-        params: {
-          'p_request_id': requestId,
-          'p_approve': approuver,
-          'p_reason': motif,
-        },
-      );
-    } on PostgrestException catch (e) {
-      developer.log('Revue abonnement', error: e, name: 'AdminService');
       throw Exception(_msg(e));
     }
   }

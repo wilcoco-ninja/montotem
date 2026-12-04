@@ -154,7 +154,7 @@ class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: McErrorPanel(
-            title: 'LINK LOST',
+            title: 'LIAISON PERDUE',
             message: _error!,
             onRetry: () => _chargerDonnees(),
           ),
@@ -217,7 +217,7 @@ class _McAppBar extends StatelessWidget implements PreferredSizeWidget {
           const McPulseDot(color: _MC.live, size: 9),
           const SizedBox(width: 10),
           Text(
-            'MISSION CONTROL',
+            'TOUR DE CONTRÔLE',
             style: _MC.mono.copyWith(
               fontSize: 16,
               fontWeight: FontWeight.w800,
@@ -228,7 +228,7 @@ class _McAppBar extends StatelessWidget implements PreferredSizeWidget {
           const SizedBox(width: 14),
           _McStat(label: 'TOTAL', value: '$missionCount'),
           const SizedBox(width: 10),
-          _McStat(label: 'LIVE', value: '$activeCount', color: _MC.live),
+          _McStat(label: 'EN DIRECT', value: '$activeCount', color: _MC.live),
         ],
       ),
       actions: [
@@ -243,7 +243,7 @@ class _McAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         IconButton(
           icon: const Icon(Icons.refresh_rounded, color: _MC.inkDim),
-          tooltip: 'Resync',
+          tooltip: 'Resynchroniser',
           onPressed: onRefresh,
         ),
         const SizedBox(width: 4),
@@ -283,10 +283,10 @@ class _McTabBar extends StatelessWidget {
           letterSpacing: 1.6,
         ),
         tabs: [
-          Tab(text: 'LIVE OPS'),
-          Tab(text: 'GEO MAP'),
-          Tab(text: 'FINANCE'),
-          Tab(text: 'INCIDENTS'),
+          Tab(text: 'OPÉRATIONS'),
+          Tab(text: 'CARTE'),
+          Tab(text: 'FINANCES'),
+          Tab(text: 'SIGNALEMENTS'),
         ],
       ),
     );
@@ -383,7 +383,7 @@ class _LiveTabState extends State<_LiveTab> {
               ),
               const Spacer(),
               Text(
-                '${liste.length} UNIT${liste.length > 1 ? 'S' : ''}',
+                '${liste.length} UNITÉ${liste.length > 1 ? 'S' : ''}',
                 style: AdminStyle.label(
                   12,
                   color: _MC.inkDim,
@@ -396,7 +396,7 @@ class _LiveTabState extends State<_LiveTab> {
         Expanded(
           child: liste.isEmpty
               ? const McEmpty(
-                  title: 'NO ACTIVE UNITS',
+                  title: 'AUCUNE UNITÉ ACTIVE',
                   message: 'Aucune mission en cours',
                 )
               : RefreshIndicator(
@@ -553,14 +553,14 @@ class _MissionTile extends StatelessWidget {
                           ),
                           const SizedBox(width: 16),
                           _McTelemetry(
-                            label: 'FEE',
+                            label: 'FRAIS',
                             value: TravelFee.fcfa(total),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
                             child: _McProgress(
                               ratio: ratio.toDouble(),
-                              label: 'PAID',
+                              label: 'PAYÉ',
                             ),
                           ),
                         ],
@@ -726,7 +726,7 @@ class _MapTab extends StatelessWidget {
                 const McPulseDot(color: _MC.live, size: 7),
                 const SizedBox(width: 8),
                 Text(
-                  '${actives.length} TRACKED',
+                  '${actives.length} SUIVIES',
                   style: AdminStyle.label(
                     12,
                     color: _MC.ink,
@@ -834,56 +834,49 @@ class _FinanceTabState extends State<_FinanceTab>
     final incomes = series.map((e) => _int(e['income'])).toList();
     final maxInc = incomes.fold<int>(1, (a, b) => b > a ? b : a);
 
-    final revenus =
-        _int(d['subscriptions_fcfa']) + _int(d['missions_paid_fcfa']);
+    final revenus = _int(d['missions_paid_fcfa']);
     final billed = _int(d['missions_billed_fcfa']);
     final paidOnCompleted = _int(d['missions_paid_on_completed_fcfa']);
     final reste = (billed - paidOnCompleted).clamp(0, 1 << 40).toInt();
 
     final kpis = <_KpiData>[
       _KpiData(
-        'REVENUE',
+        'RECETTES',
         TravelFee.fcfa(revenus),
         _MC.live,
         Icons.trending_up_rounded,
       ),
       _KpiData(
-        'SUBS',
-        TravelFee.fcfa(_int(d['subscriptions_fcfa'])),
-        _MC.accent,
-        Icons.workspace_premium_outlined,
-      ),
-      _KpiData(
-        'BILLED',
+        'FACTURÉ',
         TravelFee.fcfa(billed),
         _MC.info,
         Icons.receipt_long_outlined,
       ),
       _KpiData(
-        'PENDING',
+        'EN ATTENTE',
         TravelFee.fcfa(reste),
         _MC.warn,
         Icons.hourglass_top_rounded,
       ),
       _KpiData(
-        'LOST',
+        'PERDU',
         TravelFee.fcfa(_int(d['lost_fcfa'])),
         _MC.danger,
         Icons.trending_down_rounded,
       ),
       _KpiData(
-        'COMPLETED',
+        'TERMINÉES',
         '${_int(d['missions_completed'])}/${_int(d['missions_total'])}',
         _MC.live,
         Icons.task_alt_rounded,
       ),
       _KpiData(
-        'AVG TIME',
+        'DURÉE MOY.',
         '${_int(d['avg_work_minutes'])}min',
         _MC.purple,
         Icons.timer_outlined,
       ),
-      _KpiData('RATING', '${d['avg_rating']}/5', _MC.warn, Icons.star_rounded),
+      _KpiData('NOTATION', '${d['avg_rating']}/5', _MC.warn, Icons.star_rounded),
       _KpiData(
         'INCIDENTS',
         '${_int(d['open_reports'])}',
@@ -896,7 +889,7 @@ class _FinanceTabState extends State<_FinanceTab>
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
       children: [
         McPanel(
-          title: 'REVENUE · DAILY PULSE',
+          title: 'RECETTES · PULSATION QUOTIDIENNE',
           child: SizedBox(
             height: 130,
             child: Row(
@@ -1079,7 +1072,7 @@ class _ReportsTabState extends State<_ReportsTab>
       builder: (ctx) => AlertDialog(
         backgroundColor: _MC.surface,
         title: Text(
-          suspendre ? 'SUSPEND PROVIDER' : 'ADMIN NOTE',
+          suspendre ? 'SUSPENDRE LE PRESTATAIRE' : 'NOTE ADMIN',
           style: _MC.mono.copyWith(
             color: _MC.ink,
             fontSize: 14,
@@ -1148,7 +1141,7 @@ class _ReportsTabState extends State<_ReportsTab>
     if (_error != null) {
       return Center(
         child: McErrorPanel(
-          title: 'INCIDENTS LINK DOWN',
+          title: 'LIAISON SIGNALEMENTS PERDUE',
           message: _error!,
           onRetry: () => _charger(),
         ),
@@ -1156,7 +1149,7 @@ class _ReportsTabState extends State<_ReportsTab>
     }
     if (_items.isEmpty) {
       return const McEmpty(
-        title: 'ALL CLEAR',
+        title: 'RIEN À SIGNALER',
         message: 'Aucun signalement en attente',
       );
     }
@@ -1175,10 +1168,10 @@ class _ReportsTabState extends State<_ReportsTab>
           final statut = '${r['status']}';
           final ouvert = statut == 'open' || statut == 'reviewing';
           final (couleur, libelle) = switch (statut) {
-            'resolved' => (_MC.live, 'RESOLVED'),
-            'dismissed' => (_MC.inkFaint, 'DISMISSED'),
-            'reviewing' => (_MC.warn, 'REVIEWING'),
-            _ => (_MC.danger, 'OPEN'),
+            'resolved' => (_MC.live, 'RÉSOLU'),
+            'dismissed' => (_MC.inkFaint, 'CLASSÉ'),
+            'reviewing' => (_MC.warn, 'EN EXAMEN'),
+            _ => (_MC.danger, 'OUVERT'),
           };
           final busy = _busyId == '${r['id']}';
 
@@ -1239,17 +1232,17 @@ class _ReportsTabState extends State<_ReportsTab>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       McRow(
-                        label: 'PROVIDER',
+                        label: 'PRESTATAIRE',
                         value: _nomGarage(r['provider']),
                       ),
                       const SizedBox(height: 4),
                       McRow(
-                        label: 'REPORTER',
+                        label: 'PLAIGNANT',
                         value: _nomClient(r['reporter']),
                       ),
                       const SizedBox(height: 4),
                       McRow(
-                        label: 'TIME',
+                        label: 'HEURE',
                         value: _heureFormat(r['created_at']),
                       ),
                       if ('${r['details'] ?? ''}'.isNotEmpty) ...[
@@ -1290,22 +1283,22 @@ class _ReportsTabState extends State<_ReportsTab>
                                 runSpacing: 6,
                                 children: [
                                   McAction(
-                                    label: 'REVIEW',
+                                    label: 'EXAMINER',
                                     color: _MC.warn,
                                     onTap: () => _traiter(r, 'reviewing'),
                                   ),
                                   McAction(
-                                    label: 'DISMISS',
+                                    label: 'CLASSER',
                                     color: _MC.inkDim,
                                     onTap: () => _traiter(r, 'dismissed'),
                                   ),
                                   McAction(
-                                    label: 'RESOLVE',
+                                    label: 'RÉSOUDRE',
                                     color: _MC.live,
                                     onTap: () => _traiter(r, 'resolved'),
                                   ),
                                   McAction(
-                                    label: 'SUSPEND',
+                                    label: 'SUSPENDRE',
                                     color: _MC.danger,
                                     onTap: () => _traiter(
                                       r,
@@ -1391,7 +1384,7 @@ class _MissionDetailSheet extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               McPanel(
-                title: 'TELEMETRY',
+                title: 'TÉLÉMÉTRIE',
                 child: Column(
                   children: [
                     McRow(
@@ -1400,18 +1393,18 @@ class _MissionDetailSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     McRow(
-                      label: 'PROVIDER',
+                      label: 'PRESTATAIRE',
                       value: _nomGarage(mission['provider']),
                     ),
                     const SizedBox(height: 6),
                     McRow(
-                      label: 'FEE',
+                      label: 'FRAIS',
                       value: TravelFee.fcfa(total),
                       valueColor: _MC.info,
                     ),
                     const SizedBox(height: 6),
                     McRow(
-                      label: 'PAID',
+                      label: 'PAYÉ',
                       value: TravelFee.fcfa(_int(mission['paid_fcfa'])),
                       valueColor: _MC.live,
                     ),
@@ -1420,7 +1413,7 @@ class _MissionDetailSheet extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               McPanel(
-                title: 'EVENT LOG · ${events.length}',
+                title: 'JOURNAL · ${events.length}',
                 child: events.isEmpty
                     ? const Text(
                         '—',
@@ -1464,7 +1457,7 @@ class _MissionDetailSheet extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               McPanel(
-                title: 'PAYMENTS · ${pays.length}',
+                title: 'PAIEMENTS · ${pays.length}',
                 child: pays.isEmpty
                     ? const Text(
                         '—',
@@ -1502,7 +1495,7 @@ class _MissionDetailSheet extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               McPanel(
-                title: 'COMMS · ${msgs.length}',
+                title: 'MESSAGES · ${msgs.length}',
                 child: msgs.isEmpty
                     ? const Text(
                         '—',
@@ -1662,8 +1655,8 @@ class _McSegmented extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _seg('LIVE', selected, () => onChange(true)),
-          _seg('ALL', !selected, () => onChange(false)),
+          _seg('EN DIRECT', selected, () => onChange(true)),
+          _seg('TOUS', !selected, () => onChange(false)),
         ],
       ),
     );
