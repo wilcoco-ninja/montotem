@@ -212,16 +212,21 @@ class WalletService {
     }
   }
 
-  /// Déclare une recharge déjà envoyée par Mobile Money. Le wallet n'est
-  /// crédité qu'après vérification par un administrateur.
-  Future<void> declarerRecharge({
+  /// Déclare une recharge déjà envoyée par Mobile Money.
+  ///
+  /// À partir du seuil automatique du pays (500 FCFA au Bénin, configurable
+  /// par devise côté base), le wallet est crédité immédiatement et la
+  /// fonction renvoie 'approved'. En dessous du seuil, la déclaration part
+  /// en vérification administrateur et la fonction renvoie
+  /// 'awaiting_validation'.
+  Future<String> declarerRecharge({
     required int montantFcfa,
     required String operateur,
     required String payerPhone,
     required String reference,
   }) async {
     try {
-      await _sb.rpc(
+      final res = await _sb.rpc(
         'submit_wallet_topup',
         params: {
           'p_amount': montantFcfa,
@@ -230,6 +235,7 @@ class WalletService {
           'p_transaction_ref': reference.trim(),
         },
       );
+      return res == null ? 'awaiting_validation' : '$res';
     } on PostgrestException catch (e) {
       developer.log('declarerRecharge', error: e, name: 'WalletService');
       throw WalletException(_message(e));
