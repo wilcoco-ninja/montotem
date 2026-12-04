@@ -742,25 +742,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              // Diagnostic rapide SOS : véhicule → type de panne → devis
-              // garanti, en 4 étapes guidées.
-              _OptionTile(
-                icon: const TotemIcon(
-                  TotemGlyph.sos,
-                  size: 30,
-                  color: AppColors.emergencyStrong,
-                ),
-                color: AppColors.emergency,
-                titre: 'Démarrer la discussion (diagnostic guidé)',
-                sousTitre:
-                    'Quel véhicule ? Quelle panne ? Devis garanti en '
-                    '4 étapes.',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  context.push('/assistant/panne');
-                },
-              ),
-              const SizedBox(height: 14),
               Text(
                 'Ou choisir directement votre véhicule :',
                 style: TextStyle(
@@ -1048,8 +1029,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             _courseActive(context),
             const SizedBox(height: 10),
           ],
-          _actionsRapides(context),
-          const SizedBox(height: 10),
           _barreCommande(context),
           const SizedBox(height: 5),
           Text(
@@ -1057,111 +1036,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             style: TextStyle(fontSize: 9.5, color: context.textSecondary),
           ),
         ],
-      ),
-    );
-  }
-
-  /// 3 boutons d'action rapide larges : Course, Réparateur (assistant),
-  /// Urgence. Le rouge d'urgence reste réservé au FAB SOS (règle visuelle).
-  Widget _actionsRapides(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _actionRapide(
-            context,
-            icone: const TotemIcon(
-              TotemGlyph.zemidjan,
-              size: 20,
-              color: AppColors.amberText,
-            ),
-            teinte: AppColors.amber.withValues(alpha: 0.16),
-            label: 'Course',
-            onTap: _ouvrirQcmTransport,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          flex: 2,
-          child: _actionRapide(
-            context,
-            icone: const TotemIcon(
-              TotemGlyph.depannage,
-              size: 20,
-              color: Totem.laterite,
-            ),
-            teinte: Totem.laterite.withValues(alpha: 0.14),
-            label: 'Trouver un réparateur',
-            onTap: _ouvrirPanne,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _actionRapide(
-            context,
-            icone: const Icon(
-              Icons.emergency_rounded,
-              size: 20,
-              color: Totem.lagune,
-            ),
-            teinte: Totem.lagune.withValues(alpha: 0.12),
-            label: 'Urgence',
-            onTap: () => context.push('/emergency'),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Bouton d'action rapide : pastille teintée + libellé, sur carte surface
-  /// flottante (lisible sur la carte, thème Totem inchangé).
-  Widget _actionRapide(
-    BuildContext context, {
-    required Widget icone,
-    required Color teinte,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        elevation: 2,
-        shadowColor: Colors.black26,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: teinte,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(child: icone),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
