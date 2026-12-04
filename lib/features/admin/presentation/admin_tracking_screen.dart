@@ -189,14 +189,7 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Suivi des prestataires'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
-            onPressed: _isLoading ? null : () => _charger(),
-          ),
-          const SizedBox(width: 8),
-        ],
+        actions: const [],
       ),
       body: Stack(
         children: [

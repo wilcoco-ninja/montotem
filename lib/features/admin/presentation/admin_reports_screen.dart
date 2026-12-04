@@ -219,13 +219,7 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Arbitrage & Signalements'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
-            onPressed: _loading ? null : () => _chargerDonnees(),
-          ),
-        ],
+        actions: const [],
       ),
       body: ContentWidth(
         maxWidth: 900,

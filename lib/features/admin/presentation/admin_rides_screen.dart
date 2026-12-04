@@ -324,13 +324,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Supervision des Courses'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded),
-              tooltip: 'Actualiser',
-              onPressed: _loading ? null : () => _chargerDonnees(),
-            ),
-          ],
+          actions: const [],
           bottom: const TabBar(
             labelStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             tabs: [

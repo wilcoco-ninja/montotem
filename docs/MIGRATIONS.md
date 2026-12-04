@@ -65,6 +65,7 @@ Règles de conversion appliquées :
 | Migration | Contenu | Écrans / code concernés |
 | --- | --- | --- |
 | `20261204000001_admin_postes_tour_controle` | Socle admin complet : postes (contrainte `admin_roles.level` à 5 niveaux, RPC `admin_attribuer_poste` / `admin_modifier_poste` / `admin_retirer_poste` super_admin-only avec garde-fous anti-lockout), sous-tables mission (`mission_events`, `mission_payments`, `mission_messages`), `provider_reports` + RLS lecture admin, RPC `admin_finance_summary` / `admin_resolve_report` / `admin_dashboard_stats` (041), table `admin_audit_log` + déclencheurs d'audit (F-24) | `admin_roles_screen.dart` (réécrit sur le vrai schéma `admin_roles`), Tour de Contrôle (finance, signalements, détail mission) |
+| `20261204000002_app_config_socle` | Socle app_config : table + RLS/policies 063, RPC `admin_set_config` (drop surcharges + recréation), semis idempotent des 18 clés (11 tarifs courses/déplacement/SOS, `cash_credit_limit_fcfa`, `wallet_block_threshold_fcfa`, 3 commissions, `nuit_debut_heure`/`nuit_fin_heure`) — `on conflict do nothing`, jamais d'écrasement | `admin_tariffs_screen.dart` (Tarifs & prix), `admin_finance_screen.dart` (Finance & commission), `admin_parametres_screen.dart`, `main.dart` (protocole nuit) |
 
 ## Correspondance scripts F-18 → F-31
 

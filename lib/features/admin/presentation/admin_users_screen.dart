@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/models/app_user.dart';
@@ -23,10 +25,23 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   bool _isRefreshing = false;
   String? _errorMessage;
 
+  /// Actualisation automatique (plus aucun bouton Actualiser).
+  Timer? _rafraichissement;
+
   @override
   void initState() {
     super.initState();
     _chargerUtilisateurs();
+    _rafraichissement = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => unawaited(_chargerUtilisateurs(silencieux: true)),
+    );
+  }
+
+  @override
+  void dispose() {
+    _rafraichissement?.cancel();
+    super.dispose();
   }
 
   Future<void> _chargerUtilisateurs({bool silencieux = false}) async {
@@ -108,11 +123,6 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       appBar: AppBar(
         title: const Text('Annuaire des Utilisateurs'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
-            onPressed: _isLoading ? null : () => _chargerUtilisateurs(),
-          ),
           const SizedBox(width: 8),
         ],
       ),

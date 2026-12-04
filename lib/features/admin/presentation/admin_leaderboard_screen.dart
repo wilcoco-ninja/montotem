@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
@@ -19,17 +21,32 @@ class _AdminLeaderboardScreenState extends State<AdminLeaderboardScreen> {
   bool _isLoading = true;
   String? _errorMessage;
 
+  /// Actualisation automatique (plus aucun bouton Actualiser).
+  Timer? _rafraichissement;
+
   @override
   void initState() {
     super.initState();
     _charger();
+    _rafraichissement = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => unawaited(_charger(silencieux: true)),
+    );
   }
 
-  Future<void> _charger() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  @override
+  void dispose() {
+    _rafraichissement?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _charger({bool silencieux = false}) async {
+    if (!silencieux) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
     try {
       final prestataires = await _adminService.obtenirPrestataires();
       prestataires.sort((a, b) => b.points.compareTo(a.points));
@@ -52,14 +69,7 @@ class _AdminLeaderboardScreenState extends State<AdminLeaderboardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Classement des prestataires'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
-            onPressed: _isLoading ? null : _charger,
-          ),
-          const SizedBox(width: 8),
-        ],
+        actions: const [],
       ),
       body: _buildBody(),
     );

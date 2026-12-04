@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -34,6 +36,9 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
   ];
 
   final SupabaseClient _sb = Supabase.instance.client;
+
+  /// Actualisation automatique (plus aucun bouton Actualiser).
+  Timer? _rafraichissement;
   List<Map<String, dynamic>> _postes = [];
   List<Map<String, dynamic>> _journal = [];
   bool _isLoading = true;
@@ -44,6 +49,16 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
   void initState() {
     super.initState();
     _chargerPostes();
+    _rafraichissement = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => unawaited(_chargerPostes(silencieux: true)),
+    );
+  }
+
+  @override
+  void dispose() {
+    _rafraichissement?.cancel();
+    super.dispose();
   }
 
   // ── Chargement ────────────────────────────────────────────────────────────
@@ -602,18 +617,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Équipe Administrative & Postes'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.person_add_alt_1_rounded),
-            tooltip: 'Attribuer un poste admin',
-            onPressed: _isLoading ? null : _attribuerPoste,
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
-            onPressed: _isLoading ? null : () => _chargerPostes(),
-          ),
-        ],
+        actions: const [],
       ),
       body: ContentWidth(
         maxWidth: 900,

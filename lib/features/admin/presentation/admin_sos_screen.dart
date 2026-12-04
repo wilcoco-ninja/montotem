@@ -157,13 +157,7 @@ class _AdminSosScreenState extends State<AdminSosScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Alertes SOS — temps réel'),
-        actions: [
-          IconButton(
-            tooltip: 'Rafraîchir',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () => unawaited(_charger()),
-          ),
-        ],
+        actions: const [],
       ),
       body: _chargement
           ? const Center(child: CircularProgressIndicator())

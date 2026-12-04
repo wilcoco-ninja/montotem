@@ -1,4 +1,6 @@
 import 'package:intl/intl.dart' show DateFormat;
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
@@ -40,10 +42,17 @@ class _AdminPropositionsScreenState extends State<AdminPropositionsScreen> {
   bool _actionEnCours = false;
   String? _erreur;
 
+  /// Actualisation automatique (plus aucun bouton Actualiser).
+  Timer? _rafraichissement;
+
   @override
   void initState() {
     super.initState();
     _charger();
+    _rafraichissement = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => unawaited(_charger(silencieux: true)),
+    );
   }
 
   Future<void> _charger({bool silencieux = false}) async {
@@ -213,14 +222,7 @@ class _AdminPropositionsScreenState extends State<AdminPropositionsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Propositions de référentiel'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
-            onPressed: _actionEnCours ? null : () => _charger(),
-          ),
-          const SizedBox(width: 8),
-        ],
+        actions: const [],
       ),
       body: ContentWidth(
         maxWidth: 900,
@@ -491,6 +493,7 @@ class _DialogueRefusState extends State<_DialogueRefus> {
 
   @override
   void dispose() {
+    _rafraichissement?.cancel();
     _controleur.dispose();
     super.dispose();
   }

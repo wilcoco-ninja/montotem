@@ -54,6 +54,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   AdminDashboardStats? _stats;
   List<Map<String, dynamic>> _recentes = [];
 
+  /// Poste de l'admin connecte : level de admin_roles, ou 'bootstrap' pour
+  /// le premier admin promu manuellement (role='admin', sans poste). Chaque
+  /// personne se connecte avec SON compte ; le poste decide des modules
+  /// visibles ci-dessous.
+  String? _niveauPoste;
+  String? _nomPoste;
+
   bool _isLoading = true;
   bool _isRefreshing = false;
   String? _errorMessage;
@@ -62,7 +69,91 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void initState() {
     super.initState();
     _chargerDonnees();
+    _chargerPoste();
     _initialiserCanauxTempsReel();
+  }
+
+  /// Chaque admin ouvre une session avec son propre compte ; la console lit
+  /// son poste (admin_roles.level) et adapte les modules affiches. Le
+  /// proprietaire (premier admin, sans poste formel) garde l'acces complet.
+  Future<void> _chargerPoste() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final rows = await Supabase.instance.client
+          .from('admin_roles')
+          .select('level')
+          .eq('user_id', uid)
+          .limit(1);
+      final liste = rows as List;
+      if (liste.isNotEmpty) {
+        final niveau = '${(liste.first as Map)['level']}';
+        if (!mounted) return;
+        setState(() {
+          _niveauPoste = niveau;
+          _nomPoste = switch (niveau) {
+            'super_admin' => 'Administrateur principal',
+            'finance' => 'Finances & MoMo',
+            'validator' => 'Validation des dossiers',
+            'supervisor' => 'Superviseur Tour de Contrôle',
+            _ => 'Support & Signalements',
+          };
+        });
+        return;
+      }
+      // Sans poste formel : admin bootstrap si profiles.role = 'admin'.
+      final prof = await Supabase.instance.client
+          .from('profiles')
+          .select('role')
+          .eq('id', uid)
+          .limit(1);
+      final pl = prof as List;
+      if (pl.isEmpty) return;
+      final role = '${(pl.first as Map)['role']}';
+      if (!mounted) return;
+      setState(() {
+        if (role == 'admin') {
+          _niveauPoste = 'super_admin';
+          _nomPoste = 'Propriétaire (accès total)';
+        } else {
+          _niveauPoste = null;
+          _nomPoste = null;
+        }
+      });
+    } catch (_) {
+      // Poste indisponible : la console reste affichee, sans filtrage.
+    }
+  }
+
+  /// Le module est-il accessible au poste connecte ?
+  bool _peut(String route) {
+    if (_niveauPoste == 'super_admin') return true;
+    return switch (_niveauPoste) {
+      'finance' => const [
+        '/admin/revenue',
+        '/admin/topups',
+        '/admin/finance',
+        '/admin/leaderboard',
+        '/admin/users',
+        '/admin/reports',
+      ].contains(route),
+      'validator' => const [
+        '/admin/providers',
+        '/admin/users',
+        '/admin/reports',
+      ].contains(route),
+      'supervisor' => const [
+        '/admin/control',
+        '/admin/tracking',
+        '/admin/reports',
+        '/admin/rides',
+        '/admin/sos',
+        '/admin/leaderboard',
+        '/admin/users',
+      ].contains(route),
+      'support' => const ['/admin/reports', '/admin/users'].contains(route),
+      _ => true,
+    };
   }
 
   void _initialiserCanauxTempsReel() {
@@ -251,22 +342,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 const SectionTitle('Urgences & Actions requises'),
                 _grille(
                   [
-                    _ActionCard(
-                      icon: Icons.fact_check_outlined,
-                      titre: 'Dossiers prestataires',
-                      sousTitre: 'Identité et garage à examiner',
-                      count: s.pendingProviders,
-                      color: Theme.of(context).colorScheme.error,
-                      onTap: () => context.push('/admin/providers'),
-                    ),
-                    _ActionCard(
-                      icon: Icons.flag_outlined,
-                      titre: 'Signalements',
-                      sousTitre: 'Plaintes de clients',
-                      count: s.openReports,
-                      color: Theme.of(context).colorScheme.error,
-                      onTap: () => context.push('/admin/reports'),
-                    ),
+                    if (_peut('/admin/providers'))
+                      _ActionCard(
+                        icon: Icons.fact_check_outlined,
+                        titre: 'Dossiers prestataires',
+                        sousTitre: 'Identité et garage à examiner',
+                        count: s.pendingProviders,
+                        color: Theme.of(context).colorScheme.error,
+                        onTap: () => context.push('/admin/providers'),
+                      ),
+                    if (_peut('/admin/reports'))
+                      _ActionCard(
+                        icon: Icons.flag_outlined,
+                        titre: 'Signalements',
+                        sousTitre: 'Plaintes de clients',
+                        count: s.openReports,
+                        color: Theme.of(context).colorScheme.error,
+                        onTap: () => context.push('/admin/reports'),
+                      ),
                   ],
                   moyen: 2,
                   grand: 3,
@@ -281,13 +374,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       label: 'Revenus (30 jours)',
                       value: TravelFee.fcfa(s.revenue30dFcfa),
                       icon: Icons.trending_up_rounded,
-                      onTap: () => context.push('/admin/revenue'),
+                      onTap: _peut('/admin/revenue')
+                          ? () => context.push('/admin/revenue')
+                          : null,
                     ),
                     KpiHero(
                       label: 'Missions en direct',
                       value: '${s.activeRequests}',
                       icon: Icons.radar_rounded,
-                      onTap: () => context.push('/admin/control'),
+                      onTap: _peut('/admin/control')
+                          ? () => context.push('/admin/control')
+                          : null,
                     ),
                     KpiHero(
                       label: 'Clients inscrits',
@@ -342,103 +439,119 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 const SizedBox(height: 16),
                 const SectionTitle('Modules de gestion'),
-                _grille(
-                  [
-                    QuickTile(
-                      icon: Icons.build_outlined,
-                      label: 'Prestataires',
-                      color: Theme.of(context).colorScheme.secondary,
-                      onTap: () => context.push('/admin/providers'),
-                    ),
-                    QuickTile(
-                      icon: Icons.account_balance_outlined,
-                      label: 'Revenus MonTotem',
-                      color: Theme.of(context).colorScheme.secondary,
-                      onTap: () => context.push('/admin/revenue'),
-                    ),
-                    QuickTile(
-                      icon: Icons.account_balance_wallet_outlined,
-                      label: 'Recharges wallet',
-                      color: Theme.of(context).colorScheme.secondary,
-                      onTap: () => context.push('/admin/topups'),
-                    ),
-                    QuickTile(
-                      icon: Icons.currency_exchange_rounded,
-                      label: 'Finance & commissions',
-                      color: AppColors.navy,
-                      onTap: () => context.push('/admin/finance'),
-                    ),
-                    QuickTile(
-                      icon: Icons.map_outlined,
-                      label: 'Suivi live',
-                      color: Totem.palmeFonce,
-                      onTap: () => context.push('/admin/tracking'),
-                    ),
-                    QuickTile(
-                      icon: Icons.emoji_events_outlined,
-                      label: 'Classement',
-                      color: AppColors.gold,
-                      onTap: () => context.push('/admin/leaderboard'),
-                    ),
-                    QuickTile(
-                      icon: Icons.people_outline_rounded,
-                      label: 'Utilisateurs',
-                      color: ConsolePalette.purple,
-                      onTap: () => context.push('/admin/users'),
-                    ),
-                    QuickTile(
-                      icon: Icons.sell_outlined,
-                      label: 'Tarifs & prix',
-                      color: AppColors.success,
-                      onTap: () => context.push('/admin/tariffs'),
-                    ),
-                    QuickTile(
-                      icon: Icons.settings_outlined,
-                      label: 'Paramètres admin',
-                      color: AppColors.textTertiaryLight,
-                      onTap: () => context.push('/admin/settings'),
-                    ),
-                    QuickTile(
-                      icon: Icons.admin_panel_settings_outlined,
-                      label: 'Rôles & postes',
-                      color: ConsolePalette.purple,
-                      onTap: () => context.push('/admin/roles'),
-                    ),
-                    QuickTile(
-                      icon: Icons.flag_outlined,
-                      label: 'Signalements',
-                      color: Theme.of(context).colorScheme.error,
-                      badge: s.openReports > 0 ? '${s.openReports}' : null,
-                      onTap: () => context.push('/admin/reports'),
-                    ),
-                    QuickTile(
-                      icon: Icons.two_wheeler_rounded,
-                      label: 'Courses',
-                      color: Theme.of(context).colorScheme.error,
-                      onTap: () => context.push('/admin/rides'),
-                    ),
-                    QuickTile(
-                      icon: Icons.emergency_rounded,
-                      label: 'Alertes SOS',
-                      color: Theme.of(context).colorScheme.error,
-                      onTap: () => context.push('/admin/sos'),
-                    ),
-                    QuickTile(
-                      icon: Icons.tune_rounded,
-                      label: 'Paramètres opérationnels',
-                      color: AppColors.textTertiaryLight,
-                      onTap: () => context.push('/admin/parametres'),
-                    ),
-                  ],
-                  moyen: 3,
-                  grand: 4,
-                ),
+                _grille(_tuilesModules(s), moyen: 3, grand: 4),
               ],
             ),
           ),
         ),
       ],
     );
+  }
+
+  /// Tuiles des modules de gestion, filtrees selon le poste de l'admin
+  /// connecte (le proprietaire et le super_admin voient tout).
+  List<Widget> _tuilesModules(AdminDashboardStats s) {
+    return [
+      if (_peut('/admin/providers'))
+        QuickTile(
+          icon: Icons.build_outlined,
+          label: 'Prestataires',
+          color: Theme.of(context).colorScheme.secondary,
+          onTap: () => context.push('/admin/providers'),
+        ),
+      if (_peut('/admin/revenue'))
+        QuickTile(
+          icon: Icons.account_balance_outlined,
+          label: 'Revenus MonTotem',
+          color: Theme.of(context).colorScheme.secondary,
+          onTap: () => context.push('/admin/revenue'),
+        ),
+      if (_peut('/admin/topups'))
+        QuickTile(
+          icon: Icons.account_balance_wallet_outlined,
+          label: 'Recharges wallet',
+          color: Theme.of(context).colorScheme.secondary,
+          onTap: () => context.push('/admin/topups'),
+        ),
+      if (_peut('/admin/finance'))
+        QuickTile(
+          icon: Icons.currency_exchange_rounded,
+          label: 'Finance & commissions',
+          color: AppColors.navy,
+          onTap: () => context.push('/admin/finance'),
+        ),
+      if (_peut('/admin/tracking'))
+        QuickTile(
+          icon: Icons.map_outlined,
+          label: 'Suivi live',
+          color: Totem.palmeFonce,
+          onTap: () => context.push('/admin/tracking'),
+        ),
+      if (_peut('/admin/leaderboard'))
+        QuickTile(
+          icon: Icons.emoji_events_outlined,
+          label: 'Classement',
+          color: AppColors.gold,
+          onTap: () => context.push('/admin/leaderboard'),
+        ),
+      if (_peut('/admin/users'))
+        QuickTile(
+          icon: Icons.people_outline_rounded,
+          label: 'Utilisateurs',
+          color: ConsolePalette.purple,
+          onTap: () => context.push('/admin/users'),
+        ),
+      if (_peut('/admin/tariffs'))
+        QuickTile(
+          icon: Icons.sell_outlined,
+          label: 'Tarifs & prix',
+          color: AppColors.success,
+          onTap: () => context.push('/admin/tariffs'),
+        ),
+      if (_peut('/admin/settings'))
+        QuickTile(
+          icon: Icons.settings_outlined,
+          label: 'Paramètres admin',
+          color: AppColors.textTertiaryLight,
+          onTap: () => context.push('/admin/settings'),
+        ),
+      if (_peut('/admin/roles'))
+        QuickTile(
+          icon: Icons.admin_panel_settings_outlined,
+          label: 'Rôles & postes',
+          color: ConsolePalette.purple,
+          onTap: () => context.push('/admin/roles'),
+        ),
+      if (_peut('/admin/reports'))
+        QuickTile(
+          icon: Icons.flag_outlined,
+          label: 'Signalements',
+          color: Theme.of(context).colorScheme.error,
+          badge: s.openReports > 0 ? '${s.openReports}' : null,
+          onTap: () => context.push('/admin/reports'),
+        ),
+      if (_peut('/admin/rides'))
+        QuickTile(
+          icon: Icons.two_wheeler_rounded,
+          label: 'Courses',
+          color: Theme.of(context).colorScheme.error,
+          onTap: () => context.push('/admin/rides'),
+        ),
+      if (_peut('/admin/sos'))
+        QuickTile(
+          icon: Icons.emergency_rounded,
+          label: 'Alertes SOS',
+          color: Theme.of(context).colorScheme.error,
+          onTap: () => context.push('/admin/sos'),
+        ),
+      if (_peut('/admin/parametres'))
+        QuickTile(
+          icon: Icons.tune_rounded,
+          label: 'Paramètres opérationnels',
+          color: AppColors.textTertiaryLight,
+          onTap: () => context.push('/admin/parametres'),
+        ),
+    ];
   }
 
   Widget _entete() {
@@ -482,13 +595,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     onPressed: () => showAccessibilitySheet(context),
                   ),
                   const SizedBox(width: 4),
-                  IconButton(
-                    iconSize: 24,
-                    color: ConsolePalette.onHero,
-                    tooltip: 'Actualiser',
-                    icon: const Icon(Icons.refresh_rounded),
-                    onPressed: () => _chargerDonnees(),
-                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -501,6 +607,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               ),
               const SizedBox(height: 4),
+              if (_nomPoste != null)
+                Text(
+                  'Connecté en tant que : $_nomPoste',
+                  style: const TextStyle(
+                    color: ConsolePalette.onHero85,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               Text(
                 _dateLongue(),
                 style: const TextStyle(

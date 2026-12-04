@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -23,17 +25,32 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
   bool _isLoading = true;
   String? _errorMessage;
 
+  /// Actualisation automatique (plus aucun bouton Actualiser).
+  Timer? _rafraichissement;
+
   @override
   void initState() {
     super.initState();
     _charger();
+    _rafraichissement = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => unawaited(_charger(silencieux: true)),
+    );
   }
 
-  Future<void> _charger() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  @override
+  void dispose() {
+    _rafraichissement?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _charger({bool silencieux = false}) async {
+    if (!silencieux) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
     try {
       final page = await _service.lister(nonLuesSeulement: _nonLuesSeulement);
       if (!mounted) return;
@@ -124,11 +141,6 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
             icon: const Icon(Icons.done_all_rounded),
             tooltip: 'Tout marquer comme lu',
             onPressed: _isLoading || _nonLues == 0 ? null : _toutMarquerLu,
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Actualiser',
-            onPressed: _isLoading ? null : _charger,
           ),
           const SizedBox(width: 8),
         ],
