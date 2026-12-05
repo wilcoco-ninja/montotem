@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    MonTotem — hôte web (Chrome / Edge).
+    Template Flutter officiel (flutter create --platforms web), versionné :
+    le dossier web fait partie de la configuration du projet, pas d'un
+    artefact de build.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="MonTotem — zémidjan, cloboto, kloboto, dépannage et SOS au Bénin.">
+
+  <!-- iOS meta tags & icônes -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="montotem">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png" />
+
+  <title>montotem</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Bootstrap Flutter : généré par l'outillage au build/run web. -->
+  <script src="flutter_bootstrap.js" async></script>
+</head>
+<body>
+  <!-- Écran d'attente avant le premier frame (3G) : bleu nuit Totem. -->
+  <style>
+    body { background-color: #0B2545; margin: 0; }
+    #splash {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: #FFC400; font-family: sans-serif; font-weight: 800;
+      letter-spacing: 2.4px; font-size: 18px;
+    }
+  </style>
+  <div id="splash">MONTOTEM</div>
+  <script>
+    // Retire l'écran d'attente dès que Flutter a peint son premier frame.
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('splash');
+      if (splash && splash.parentElement) {
+        splash.parentElement.removeChild(splash);
+      }
+    });
+  </script>
+</body>
+</html>

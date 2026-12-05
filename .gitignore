@@ -37,8 +37,9 @@ fix_*.ps1
 apply_*.ps1
 create_*.ps1
 
-# Build web Flutter (regenerable via flutter create . --platforms web)
-/web/
+# NB : le dossier web/ EST versionné (configuration de l'hôte web,
+# indispensable à `flutter run -d chrome`). Les artefacts de build web
+# vont dans build/ (ignoré ci-dessus).
 # Environnement et clés de signature Android
 env/*.json
 !env/*.example.json
