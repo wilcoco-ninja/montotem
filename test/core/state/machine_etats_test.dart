@@ -4,12 +4,15 @@ import 'package:montotem/core/state/machine_etats.dart';
 
 void main() {
   group('EtatMission.depuisCourse', () {
-    test('les 7 statuts de course sont couverts', () {
+    test('les statuts de course sont couverts (cycle paiement inclus)', () {
       expect(EtatMission.depuisCourse('requested'), EtatMission.recherche);
       expect(EtatMission.depuisCourse('accepted'), EtatMission.enRoute);
       expect(EtatMission.depuisCourse('arrived'), EtatMission.arrive);
+      expect(EtatMission.depuisCourse('en_route_pickup'), EtatMission.arrive);
       expect(EtatMission.depuisCourse('in_progress'), EtatMission.enCours);
       expect(EtatMission.depuisCourse('verifying'), EtatMission.enCours);
+      expect(EtatMission.depuisCourse('awaiting_payment'), EtatMission.enCours);
+      expect(EtatMission.depuisCourse('disputed'), EtatMission.enCours);
       expect(EtatMission.depuisCourse('completed'), EtatMission.termine);
       expect(EtatMission.depuisCourse('cancelled'), EtatMission.idle);
     });

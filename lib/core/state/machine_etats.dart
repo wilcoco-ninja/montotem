@@ -131,11 +131,14 @@ enum EtatMission {
   };
 
   /// Traduction de l'état brut PostgreSQL d'une course (rides.status).
+  /// Statuts du cycle de vie paiement (migration 20261205000001) :
+  /// en_route_pickup = prise en charge au depart, awaiting_payment = fin de
+  /// course en attente de paiement, disputed = litige.
   static EtatMission depuisCourse(String valeur) => switch (valeur) {
     'requested' => recherche,
     'accepted' => enRoute,
-    'arrived' => arrive,
-    'in_progress' || 'verifying' => enCours,
+    'arrived' || 'en_route_pickup' => arrive,
+    'in_progress' || 'verifying' || 'awaiting_payment' || 'disputed' => enCours,
     'completed' => termine,
     'cancelled' => idle,
     _ => recherche,
