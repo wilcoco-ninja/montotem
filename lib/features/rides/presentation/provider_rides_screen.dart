@@ -11,6 +11,7 @@ import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/entete_univers.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/provider/presentation/widgets/provider_momo_sheet.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
@@ -199,18 +200,29 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // En-tête d'identité de l'univers prestataire (signal, glow orange)
+    // en remplacement de l'AppBar plate ; l'accès wallet reste à droite.
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mes courses'),
-        actions: [
-          IconButton(
-            tooltip: 'Mon wallet',
-            icon: const Icon(Icons.account_balance_outlined),
-            onPressed: () => context.push('/provider/wallet'),
-          ),
-        ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: EnteteUnivers(
+                titre: 'Mes courses',
+                sousTitre: 'Missions et interventions',
+                action: IconButton(
+                  tooltip: 'Mon wallet',
+                  icon: const Icon(Icons.account_balance_outlined),
+                  onPressed: () => context.push('/provider/wallet'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(child: _corps()),
+          ],
+        ),
       ),
-      body: _corps(),
     );
   }
 

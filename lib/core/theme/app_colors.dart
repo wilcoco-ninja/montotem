@@ -118,6 +118,14 @@ class AppColors {
     colors: [Color(0xFF0B4F6C), Color(0xFF123A6B)],
   );
 
+  /// Dégradé Signal : orange de l'atelier, identité de l'univers
+  /// prestataire (Pro métier, intervention, dépannage).
+  static const LinearGradient signalGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFFF8A1F), Color(0xFFD9542B)],
+  );
+
   // ── Bandeau informatif neutre (SurvivalShell) ─────────────────────────────────
   static const Color proSurface = navySoft;
   static const Color proInk = Colors.white;
