@@ -444,7 +444,6 @@ class SpaceTheme {
       // (cockpits, carte client) sans masquer la zone de commande.
       snackBarTheme: base.snackBarTheme.copyWith(
         behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 90),
         backgroundColor: p.brightness == Brightness.dark ? p.field : p.ink,
         contentTextStyle: TextStyle(
           color: p.brightness == Brightness.dark ? p.ink : p.bg,
