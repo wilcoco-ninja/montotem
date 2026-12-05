@@ -20,10 +20,6 @@ void main() {
     if (repertoire.existsSync()) await repertoire.delete(recursive: true);
   });
 
-  Future<void> pomper() async {
-    await tester.pumpAndSettle();
-  }
-
   testWidgets('aucune action en attente : le bandeau reste invisible', (
     tester,
   ) async {
@@ -31,7 +27,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: BandeauHorsLigne())),
     );
-    await pomper();
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.cloud_sync_rounded), findsNothing);
   });
 
@@ -42,7 +38,7 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: BandeauHorsLigne())),
     );
-    await pomper();
+    await tester.pumpAndSettle();
 
     await OutboxService.instance.enregistrer(
       kind: 'test',
