@@ -23,6 +23,7 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/utils/travel_fee.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_ui.dart';
+import '../../../core/widgets/bandeau_hors_ligne.dart';
 import '../../../core/widgets/resume_pause.dart';
 import '../../auth/data/location_service.dart';
 import '../../emergency/data/emergency_actions.dart' show ouvrirNavigation;
@@ -691,6 +692,10 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                 ],
               ),
               if (bandeau != null) ...[const SizedBox(height: 6), bandeau],
+              const SizedBox(height: 6),
+              // Résilience hors ligne : visible uniquement si des actions
+              // (stock, documents, missions) patientent dans l'outbox.
+              const BandeauHorsLigne(),
               const SizedBox(height: 6),
               Align(
                 alignment: Alignment.centerLeft,

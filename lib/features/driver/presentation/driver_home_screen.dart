@@ -18,6 +18,7 @@ import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/bandeau_hors_ligne.dart';
 import 'package:montotem/core/widgets/resume_pause.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
@@ -480,6 +481,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               ],
             ),
             if (bandeau != null) ...[const SizedBox(height: 6), bandeau],
+            const SizedBox(height: 6),
+            // Résilience hors ligne : visible uniquement si des actions
+            // patientent dans la boîte d'envoi locale (outbox).
+            const BandeauHorsLigne(),
           ],
         ),
       ),

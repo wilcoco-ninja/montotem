@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
 
+import 'package:montotem/features/weather/presentation/live_weather_chip.dart';
 import 'package:montotem/features/weather/presentation/weather_alert_banner.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 
@@ -20,6 +21,7 @@ import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_ui.dart';
+import '../../../core/widgets/bandeau_hors_ligne.dart';
 import '../../../core/widgets/client_ui.dart';
 import '../../../core/theme/totem_icons.dart';
 import '../../../core/theme/totem_palette.dart';
@@ -855,6 +857,14 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   if (_banniereVisible) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      // Météo temps réel : pilule discrète, détail au tap.
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: LiveWeatherChip(position: _userPosition),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: WeatherAlertBanner(
                         key: ValueKey<String>(
                           'meteo-${_userPosition.latitude.toStringAsFixed(2)}'
@@ -865,6 +875,12 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                     ),
                     if (nuit) _piluleNuit(context),
                   ],
+                  // Résilience hors ligne : n'apparaît QUE si des actions
+                  // patientent dans la boîte d'envoi locale (outbox).
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: BandeauHorsLigne(),
+                  ),
                   if (!_positionReelle) _piluleGps(context),
                   if (_etaZemidjan != null) _piluleEta(context),
                   const Spacer(),
