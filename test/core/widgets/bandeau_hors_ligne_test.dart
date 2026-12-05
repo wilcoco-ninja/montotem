@@ -23,34 +23,41 @@ void main() {
   testWidgets('aucune action en attente : le bandeau reste invisible', (
     tester,
   ) async {
-    await OutboxService.instance.effacerDonneesUtilisateur();
+    // I/O reel (Hive) : toujours via runAsync dans un testWidgets.
+    await tester.runAsync(
+      () => OutboxService.instance.effacerDonneesUtilisateur(),
+    );
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: BandeauHorsLigne())),
     );
-    // Pumps finis (jamais pumpAndSettle : les services résilients
-    // peuvent replanifier des frames en continu).
     await tester.pump();
     await tester.pump();
     expect(find.byIcon(Icons.cloud_sync_rounded), findsNothing);
+    expect(find.textContaining('en attente'), findsNothing);
   });
 
   testWidgets('des actions en attente : bandeau visible et rassurant', (
     tester,
   ) async {
-    await OutboxService.instance.effacerDonneesUtilisateur();
+    await tester.runAsync(
+      () => OutboxService.instance.effacerDonneesUtilisateur(),
+    );
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: BandeauHorsLigne())),
     );
     await tester.pump();
     await tester.pump();
 
-    await OutboxService.instance.enregistrer(
-      kind: 'test',
-      clientRequestId: 'req-1',
-      payload: {'a': 1},
+    await tester.runAsync(
+      () => OutboxService.instance.enregistrer(
+        kind: 'test',
+        clientRequestId: 'req-1',
+        payload: {'a': 1},
+      ),
     );
     await tester.pump();
     await tester.pump();
+
     expect(find.byIcon(Icons.cloud_sync_rounded), findsOneWidget);
     expect(find.textContaining('en attente'), findsOneWidget);
     expect(find.textContaining('retour du réseau'), findsOneWidget);
