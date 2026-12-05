@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/entete_univers.dart';
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/features/wallet/domain/montant_local.dart';
@@ -72,26 +73,37 @@ class _RidesHistoryScreenState extends State<RidesHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // En-tête d'identité de l'univers client (lagune, glow cyan)
+    // en remplacement de l'AppBar plate.
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mes courses'),
-        leading: BackButton(
-          onPressed: () {
-            // La carte MonTotem est l'accueil : on y revient toujours.
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/');
-            }
-          },
-        ),
-      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/ride/new'),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Nouvelle course'),
       ),
-      body: _corps(),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: EnteteUnivers(
+                titre: 'Mes courses',
+                sousTitre: 'Vos trajets, au prix fixe',
+                onRetour: () {
+                  // La carte MonTotem est l'accueil : on y revient toujours.
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(child: _corps()),
+          ],
+        ),
+      ),
     );
   }
 

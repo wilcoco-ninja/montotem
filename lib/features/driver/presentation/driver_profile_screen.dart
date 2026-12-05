@@ -8,6 +8,7 @@ import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/entete_univers.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
 import 'package:montotem/features/provider/data/provider_identity_service.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
@@ -180,13 +181,37 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // En-tête d'identité de l'univers conducteur en remplacement de
+    // l'AppBar plate.
     return Scaffold(
-      appBar: AppBar(title: const Text('Mon profil conducteur')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _info == null
-          ? const Center(child: Text('Profil introuvable'))
-          : _contenu(_info!),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: EnteteUnivers(
+                titre: 'Mon profil conducteur',
+                sousTitre: 'Identité, véhicule et wallet',
+                onRetour: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/driver/home');
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _info == null
+                  ? const Center(child: Text('Profil introuvable'))
+                  : _contenu(_info!),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

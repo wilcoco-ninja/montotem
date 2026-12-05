@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/entete_univers.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
@@ -55,21 +56,32 @@ class _DriverRidesScreenState extends State<DriverRidesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // En-tête d'identité de l'univers conducteur (safran, glow ambre)
+    // en remplacement de l'AppBar plate.
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mes courses'),
-        leading: BackButton(
-          onPressed: () {
-            // L'accueil conducteur est la carte : on y revient toujours.
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/driver/home');
-            }
-          },
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: EnteteUnivers(
+                titre: 'Mes courses',
+                sousTitre: 'Historique des courses du cockpit',
+                onRetour: () {
+                  // L'accueil conducteur est la carte : on y revient toujours.
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/driver/home');
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(child: _corps()),
+          ],
         ),
       ),
-      body: _corps(),
     );
   }
 
