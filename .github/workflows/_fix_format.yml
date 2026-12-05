@@ -1,0 +1,34 @@
+name: fix format (jetable)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    if: github.event.head_commit.message != 'dart format auto'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: dart format .
+      - name: Commit format
+        run: |
+          git config user.name "format-bot"
+          git config user.email "bot@montotem.app"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Rien a reformater"
+          else
+            git commit -m "dart format auto"
+            git push
+          fi
