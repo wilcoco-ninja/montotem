@@ -725,12 +725,16 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     );
   }
 
-  /// Statut opérationnel : En mission > En ligne > Hors ligne.
+  /// Statut opérationnel : En mission > Alertes prêtes > Hors ligne.
+  /// L'univers Pro est une RÉCEPTION PASSIVE : quand le travailleur est
+  /// disponible (téléphone en poche, en veille), la pastille le dit
+  /// explicitement — les alertes arrivent seules, décision en 1 écran.
   Widget _pastilleStatut() {
     final (String label, Color couleur, IconData icone) = _enMission
         ? ('En mission', AppTheme.warningColor, Icons.navigation_rounded)
         : _disponible
-        ? ('En ligne', AppTheme.successColor, Icons.power_rounded)
+        ? ('Alertes prêtes', AppTheme.successColor,
+              Icons.notifications_active_rounded)
         : ('Hors ligne', Colors.blueGrey, Icons.power_off_rounded);
     return Material(
       color: Theme.of(context).colorScheme.surface,

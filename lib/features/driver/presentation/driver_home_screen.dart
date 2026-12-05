@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FontFeature;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -697,9 +698,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                         child: Text(
                           '${_proches.length} '
                           'course${_proches.length > 1 ? 's' : ''} à proximité',
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 15,
-                            color: context.textSecondary,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -907,12 +908,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   ],
                 ),
               ),
+              // Plein soleil / en mouvement : le MONTANT est la donnée
+              // n°1 du cockpit — gros chiffres tabulaires.
               Text(
                 TravelFee.fcfa(n.fareFcfa),
                 style: const TextStyle(
-                  fontSize: 19,
+                  fontSize: 24,
                   fontWeight: FontWeight.w900,
                   color: AppTheme.successColor,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
             ],
