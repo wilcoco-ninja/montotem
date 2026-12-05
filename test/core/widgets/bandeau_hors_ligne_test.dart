@@ -27,7 +27,10 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: BandeauHorsLigne())),
     );
-    await tester.pumpAndSettle();
+    // Pumps finis (jamais pumpAndSettle : les services résilients
+    // peuvent replanifier des frames en continu).
+    await tester.pump();
+    await tester.pump();
     expect(find.byIcon(Icons.cloud_sync_rounded), findsNothing);
   });
 
@@ -38,13 +41,15 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: BandeauHorsLigne())),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
 
     await OutboxService.instance.enregistrer(
       kind: 'test',
       clientRequestId: 'req-1',
       payload: {'a': 1},
     );
+    await tester.pump();
     await tester.pump();
     expect(find.byIcon(Icons.cloud_sync_rounded), findsOneWidget);
     expect(find.textContaining('en attente'), findsOneWidget);
