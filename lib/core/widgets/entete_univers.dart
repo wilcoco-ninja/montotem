@@ -108,7 +108,12 @@ class EnteteUnivers extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(titre, style: titreStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(
+            titre,
+            style: titreStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           if (sousTitre != null) ...[
             const SizedBox(height: 3),
             Text(
