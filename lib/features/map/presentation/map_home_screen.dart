@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/app_constants.dart';
 
+import 'package:montotem/features/weather/application/weather_provider.dart';
 import 'package:montotem/features/weather/presentation/live_weather_chip.dart';
 import 'package:montotem/features/weather/presentation/weather_alert_banner.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
@@ -793,6 +794,13 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final nuit = estPeriodeNuit(DateTime.now());
+    // Divulgation progressive : UN SEUL objectif météo à la fois. Tant
+    // qu'une alerte (orage, pluie, vent) est active, la pilule discrète
+    // s'efface — l'alerte reste la seule voix de la météo.
+    final alerteMeteoActive = context
+        .watch<WeatherProvider>()
+        .alerte !=
+    null;
     // Les FAB (ma position, SOS) flottent juste au-dessus de la zone basse ;
     // la carte course active les fait monter pour ne jamais les recouvrir.
     final double fabsBas = _course != null ? 356.0 : 172.0;
@@ -855,14 +863,16 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                   // Bannière contextuelle (météo, sécurité nuit) : s'efface
                   // dès qu'une action démarre, revient au retour accueil.
                   if (_banniereVisible) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      // Météo temps réel : pilule discrète, détail au tap.
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: LiveWeatherChip(position: _userPosition),
+                    // Météo temps réel : pilule discrète, détail au tap ;
+                    // masquée dès qu'une alerte météo prend la main.
+                    if (!alerteMeteoActive)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: LiveWeatherChip(position: _userPosition),
+                        ),
                       ),
-                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       child: WeatherAlertBanner(
