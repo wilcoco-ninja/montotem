@@ -264,6 +264,11 @@ class SpaceTheme {
         backgroundColor: p.bg,
         foregroundColor: p.ink,
         surfaceTintColor: Colors.transparent,
+        // Aucune teinte grise quand le contenu passe sous la barre : les
+        // surfaces sombres restent maîtrisées (pas de reflet Material 3
+        // qui casse le contraste en mode nuit).
+        scrolledUnderElevation: 0,
+        centerTitle: false,
         iconTheme: IconThemeData(color: p.ink, size: 26),
         titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(color: p.ink),
         systemOverlayStyle: overlay,
@@ -435,7 +440,11 @@ class SpaceTheme {
       ),
       listTileTheme: base.listTileTheme.copyWith(iconColor: p.primary),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: p.primary),
+      // Snackbar FLOTTANTE : lisible au-dessus d'une carte plein écran
+      // (cockpits, carte client) sans masquer la zone de commande.
       snackBarTheme: base.snackBarTheme.copyWith(
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 90),
         backgroundColor: p.brightness == Brightness.dark ? p.field : p.ink,
         contentTextStyle: TextStyle(
           color: p.brightness == Brightness.dark ? p.ink : p.bg,

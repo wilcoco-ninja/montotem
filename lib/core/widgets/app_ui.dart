@@ -272,8 +272,11 @@ class StatusPill extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                fontSize: dense ? 11.5 : 12.5,
+                // Terrain : statut lisible d'un coup d'œil, en plein
+                // soleil comme de nuit (AAA garanti par [readable]).
+                fontSize: dense ? 12 : 13,
                 fontWeight: FontWeight.w800,
+                letterSpacing: 0.2,
                 color: fg,
               ),
             ),
@@ -766,7 +769,11 @@ class KpiHero extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: TextStyle(fontSize: 13, color: context.textSecondary),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: context.textSecondary,
+                  ),
                 ),
               ),
               if (delta != null)

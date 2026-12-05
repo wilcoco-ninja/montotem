@@ -56,9 +56,15 @@ class EnteteUnivers extends StatelessWidget {
     final theme = Theme.of(context);
     final encre = admin ? theme.colorScheme.onSurface : sig.encre;
     final radius = compact ? (admin ? 8.0 : 18.0) : (admin ? 10.0 : 24.0);
+    // Padding responsive : les grands écrans (tablette, web) respirent
+    // davantage sans casser la mise en page des téléphones.
+    final large = MediaQuery.widthOf(context) >= 720;
     final pad = compact
         ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
-        : const EdgeInsets.symmetric(horizontal: 18, vertical: 16);
+        : EdgeInsets.symmetric(
+            horizontal: large ? 24 : 18,
+            vertical: large ? 20 : 16,
+          );
 
     final Decoration decoration;
     final List<BoxShadow> lueurs = <BoxShadow>[];
@@ -119,7 +125,9 @@ class EnteteUnivers extends StatelessWidget {
             Text(
               sousTitre!,
               style: sousTitreStyle,
-              maxLines: 1,
+              // Version non compacte : 2 lignes autorisées — la phrase
+              // d'identité ne doit pas dégénérer en pilule tronquée.
+              maxLines: compact ? 1 : 2,
               overflow: TextOverflow.ellipsis,
             ),
           ],
