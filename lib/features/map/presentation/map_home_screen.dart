@@ -797,10 +797,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     // Divulgation progressive : UN SEUL objectif météo à la fois. Tant
     // qu'une alerte (orage, pluie, vent) est active, la pilule discrète
     // s'efface — l'alerte reste la seule voix de la météo.
-    final alerteMeteoActive = context
-        .watch<WeatherProvider>()
-        .alerte !=
-    null;
+    final alerteMeteoActive = context.watch<WeatherProvider>().alerte != null;
     // Les FAB (ma position, SOS) flottent juste au-dessus de la zone basse ;
     // la carte course active les fait monter pour ne jamais les recouvrir.
     final double fabsBas = _course != null ? 356.0 : 172.0;
