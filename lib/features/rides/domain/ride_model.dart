@@ -77,6 +77,13 @@ enum RideStatus {
   static RideStatus fromValue(String? v) => switch (v) {
     'accepted' => RideStatus.accepted,
     'arrived' => RideStatus.arrived,
+    // Cycle de vie paiement (migration 20261205000001) :
+    // en_route_pickup = phase de prise en charge au depart (ex-'arrived'),
+    // awaiting_payment = fin de course en attente de paiement (ex-'verifying'),
+    // disputed = litige (UI dediee : lot B).
+    'en_route_pickup' => RideStatus.arrived,
+    'awaiting_payment' => RideStatus.verifying,
+    'disputed' => RideStatus.verifying,
     'in_progress' => RideStatus.inProgress,
     'verifying' => RideStatus.verifying,
     'completed' => RideStatus.completed,
