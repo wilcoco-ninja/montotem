@@ -330,10 +330,11 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
       const SectionTitle('Comment payez-vous ?'),
       _cartePaiement(),
       const SizedBox(height: 20),
-      // Validation sécurisée : prix fixe + délai affichés, puis un geste
-      // délibéré (bouton à glisser) au lieu d'un simple tap.
+      // Validation sécurisée : prix fixe + paiement + délai affichés, puis
+      // un geste délibéré (bouton à glisser) au lieu d'un simple tap.
       Text(
         'Prix fixe : ${MontantLocal.formater(_tarif, devise: _devise)}'
+        '${_paiement.mobileMoney ? ' · ${_paiement.libelle}' : ''}'
         '${_dureeTexte()}',
         textAlign: TextAlign.center,
         style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
