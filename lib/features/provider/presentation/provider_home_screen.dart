@@ -733,8 +733,11 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     final (String label, Color couleur, IconData icone) = _enMission
         ? ('En mission', AppTheme.warningColor, Icons.navigation_rounded)
         : _disponible
-        ? ('Alertes prêtes', AppTheme.successColor,
-              Icons.notifications_active_rounded)
+        ? (
+            'Alertes prêtes',
+            AppTheme.successColor,
+            Icons.notifications_active_rounded,
+          )
         : ('Hors ligne', Colors.blueGrey, Icons.power_off_rounded);
     return Material(
       color: Theme.of(context).colorScheme.surface,
