@@ -68,6 +68,17 @@ Règles de conversion appliquées :
 | `20261204000002_app_config_socle` | Socle app_config : table + RLS/policies 063, RPC `admin_set_config` (drop surcharges + recréation), semis idempotent des 18 clés (11 tarifs courses/déplacement/SOS, `cash_credit_limit_fcfa`, `wallet_block_threshold_fcfa`, 3 commissions, `nuit_debut_heure`/`nuit_fin_heure`) — `on conflict do nothing`, jamais d'écrasement | `admin_tariffs_screen.dart` (Tarifs & prix), `admin_finance_screen.dart` (Finance & commission), `admin_parametres_screen.dart`, `main.dart` (protocole nuit) |
 | `20261204000003_recharge_automatique` | Recharge wallet automatique : RPC `recharge_auto_min(devise)` (clé `recharge_auto_min_<DEVISE>` d'app_config, repli 500), semis 5 seuils (XOF 500, XAF 500, NGN 1500, GHS 15, KES 150 — équivalents ~500 FCFA), réécriture de `submit_wallet_topup` (retour `text` : 'approved' | 'awaiting_validation') — crédit immédiat via `admin_credit_wallet` quand le montant ≥ seuil de la devise du prestataire (`devise_du_prestataire`), statut `approved` avec `reviewed_by` NULL, notification `wallet_topup_approved` ; sinon file admin inchangée | `wallet_service.dart` (declarerRecharge renvoie le statut), `provider_wallet_screen.dart` (message « créditée automatiquement »), `admin_topups_screen.dart` (badge « Validée automatiquement » quand `reviewed_by` IS NULL) |
 | `20261205000001_ride_payment_lifecycle` | Cycle de vie paiement des courses (Lot A1) : machine à états stricte `accepted → en_route_pickup → in_progress → awaiting_payment → completed` (+ `cancelled`, `disputed`) avec migration des données (`arrived`→`en_route_pickup`, `verifying`→`awaiting_payment`) ; colonnes `fare_quoted`, `destination_arrived_at`, `paid_method` (cash\|momo), `momo_payment_id`/`momo_paid_at`, `driver_confirmed_paid_at`/`client_confirmed_paid_at` ; `ride_action` recalé (`en_route` nouveau, `complete`→`awaiting_payment`), `ride_confirm_otp` opère depuis `awaiting_payment` (code correct = double confirmation), `ride_build_json`/`rides_guard_one_active`/`update_ride_provider_position`/`create_ride` alignés ; clôture automatique `clore_ride_si_paye` (double confirmation OU grâce app_config `paiement_grace_min` après `momo_paid_at`) ; RPC `driver_mark_arrived`, `driver_confirm_payment`, `client_confirm_payment` | `ride_model.dart` (fromValue : nouveaux statuts mappés), `machine_etats.dart` (depuisCourse), UI paiement dédiée : lot suivant |
+| `20261205000002_ride_payment_hotfix_cron` | Hotfix Lot A1 appliqué sur production (la version d'origine de `20261205000001` y a été poussée avant correction) : `ride_action` sans référence à `fin_abonnement` (colonne supprimée par 056), suppression de la surcharge `create_ride` à 9 arguments (prix client), `ride_confirm_otp` sans notification dupliquée, `clore_ride_si_paye` idempotent (notification unique), `cloturer_courses_paiement()` et `purger_courses_attente_paiement(p_heures)`, jobs pg_cron `montotem_ride_paiement_cloture` et `montotem_ride_paiement_purge` (*/2 min) | Aucun changement Dart |
+
+
+## Dérogation 2026-12-05
+
+`20261205000001_ride_payment_lifecycle.sql` a été modifié en place dans le
+dépôt après application en production (version d'origine poussée). La version
+du dépôt ne vaut que pour les reconstructions locales (`db reset`, CI) ; l'état
+de production est convergé par `20261205000002_ride_payment_hotfix_cron.sql`,
+qui est idempotent. Ne plus jamais éditer une migration déjà poussée : cas
+`20261205000002` créé vide puis rechargé en production, à ne pas reproduire.
 
 ## Correspondance scripts F-18 → F-31
 
