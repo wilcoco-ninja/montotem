@@ -1,13 +1,7 @@
-venv/
-__pycache__/
-*.pyc
 .env
 .env.*
 !.env.example
 !assets/.env
-*.sqlite3
-staticfiles/
-media/
 .vscode/
 node_modules
 # Flutter/Dart
@@ -31,6 +25,7 @@ Thumbs.db
 
 # Backups locaux
 *.bak
+backups/
 
 # Scripts de diagnostic jetables
 fix_*.ps1
