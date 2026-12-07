@@ -1,12 +1,22 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
 import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/space_scope.dart';
 import 'package:montotem/core/theme/space_theme.dart';
 import 'package:montotem/core/widgets/entete_univers.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+
+  setUpAll(() async {
+    for (final space in AppSpace.values) {
+      SpaceTheme.of(space, Brightness.dark);
+    }
+    await GoogleFonts.pendingFonts();
+  });
+
   Widget coque(AppSpace space, {Widget? action, VoidCallback? onRetour}) {
     return MaterialApp(
       theme: SpaceTheme.of(space, Brightness.dark),
@@ -29,6 +39,7 @@ void main() {
   ) async {
     for (final space in AppSpace.values) {
       await tester.pumpWidget(coque(space));
+      await tester.pumpAndSettle();
       expect(find.text('Mes courses'), findsOneWidget);
       expect(find.text('Sous-titre'), findsOneWidget);
     }

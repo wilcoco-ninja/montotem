@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:typed_data';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +8,8 @@ import 'package:montotem/features/provider/data/pro_documents_service.dart';
 import 'package:montotem/features/provider/presentation/provider_justificatif_ajout_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_metiers_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_proposition_form.dart';
+
+import '../../helpers/suppression_repertoire.dart';
 
 /// Faux service : aucun appel réseau — états en mémoire.
 class _FakeProDocumentsService extends ProDocumentsService {
@@ -253,7 +254,8 @@ void main() {
 
     tearDownAll(() async {
       await OutboxService.instance.effacerDonneesUtilisateur();
-      if (repertoire.existsSync()) await repertoire.delete(recursive: true);
+      await OutboxService.instance.fermer();
+      await supprimerRepertoireTolerant(repertoire);
     });
 
     test(

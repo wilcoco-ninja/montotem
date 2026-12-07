@@ -67,4 +67,11 @@ class LocalCache {
       developer.log('Vidage du cache', error: e, name: 'LocalCache');
     }
   }
+
+  @visibleForTesting
+  Future<void> fermer() async {
+    final boite = _boite;
+    if (boite != null && boite.isOpen) await boite.close();
+    _boite = null;
+  }
 }

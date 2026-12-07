@@ -41,3 +41,5 @@ env/*.json
 *.jks
 *.keystore
 key.properties
+
+db.sqlite3

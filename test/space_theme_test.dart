@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_space.dart';
@@ -9,6 +10,17 @@ import 'package:montotem/core/theme/space_theme.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+
+  setUpAll(() async {
+    for (final space in AppSpace.values) {
+      SpaceTheme.of(space, Brightness.light);
+      SpaceTheme.of(space, Brightness.dark);
+    }
+    await GoogleFonts.pendingFonts();
+  });
+
   group('SpaceTheme — quatre thèmes distincts par espace', () {
     test('le conducteur et le prestataire ne partagent plus le même thème', () {
       final driver = SpaceTheme.of(AppSpace.driver, Brightness.light);
