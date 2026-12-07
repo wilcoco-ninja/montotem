@@ -8,6 +8,8 @@ import 'package:montotem/features/provider/data/pro_stock_service.dart';
 import 'package:montotem/features/provider/presentation/provider_stock_screen.dart';
 import 'package:montotem/features/provider/presentation/widgets/stock_mission_panel.dart';
 
+import '../../helpers/suppression_repertoire.dart';
+
 /// État factice : flag actif, une pièce avec DU stock (neuf 3, occasion 1).
 ProStockEtat _etatActif() => const ProStockEtat(
   active: true,
@@ -330,7 +332,8 @@ void main() {
 
       tearDownAll(() async {
         await OutboxService.instance.effacerDonneesUtilisateur();
-        if (repertoire.existsSync()) await repertoire.delete(recursive: true);
+        await OutboxService.instance.fermer();
+        await supprimerRepertoireTolerant(repertoire);
       });
 
       test(

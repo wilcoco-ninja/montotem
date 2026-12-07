@@ -277,4 +277,15 @@ class OutboxService {
     }
     _publier();
   }
+
+  @visibleForTesting
+  Future<void> fermer() async {
+    final souscription = _reseauSouscription;
+    _reseauSouscription = null;
+    await souscription?.cancel();
+
+    final boite = _boite;
+    if (boite != null && boite.isOpen) await boite.close();
+    _boite = null;
+  }
 }

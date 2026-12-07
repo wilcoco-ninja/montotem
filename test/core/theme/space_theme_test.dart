@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/space_theme.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   group('SpaceTheme : un thème distinct par espace', () {
     test('les 4 espaces ont chacun leur ThemeData (identités distinctes)', () {

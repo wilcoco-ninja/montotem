@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/widgets/bandeau_hors_ligne.dart';
 
+import '../../helpers/suppression_repertoire.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -17,7 +19,8 @@ void main() {
 
   tearDownAll(() async {
     await OutboxService.instance.effacerDonneesUtilisateur();
-    if (repertoire.existsSync()) await repertoire.delete(recursive: true);
+    await OutboxService.instance.fermer();
+    await supprimerRepertoireTolerant(repertoire);
   });
 
   testWidgets('aucune action en attente : le bandeau reste invisible', (

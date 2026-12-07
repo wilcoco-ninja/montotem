@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
 
+import '../../helpers/suppression_repertoire.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -20,7 +22,8 @@ void main() {
 
   tearDownAll(() async {
     await OutboxService.instance.effacerDonneesUtilisateur();
-    if (repertoire.existsSync()) await repertoire.delete(recursive: true);
+    await OutboxService.instance.fermer();
+    await supprimerRepertoireTolerant(repertoire);
   });
 
   group('nouvelleReference', () {

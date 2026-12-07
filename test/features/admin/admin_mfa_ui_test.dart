@@ -227,6 +227,8 @@ void main() {
     await _pumpMfa(tester, mfa);
 
     await tester.enterText(find.byType(TextField), '123');
+    await tester.ensureVisible(find.text('Activer la double protection'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Activer la double protection'));
     await tester.pumpAndSettle();
 
@@ -241,6 +243,8 @@ void main() {
     await _pumpMfa(tester, mfa);
 
     await tester.enterText(find.byType(TextField), '000000');
+    await tester.ensureVisible(find.text('Vérifier et continuer'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Vérifier et continuer'));
     await tester.pumpAndSettle();
 
@@ -257,6 +261,8 @@ void main() {
     await _pumpMfa(tester, mfa);
 
     await tester.enterText(find.byType(TextField), '123456');
+    await tester.ensureVisible(find.text('Vérifier et continuer'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Vérifier et continuer'));
     await tester.pumpAndSettle();
 

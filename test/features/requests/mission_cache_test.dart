@@ -6,6 +6,8 @@ import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
 
+import '../../helpers/suppression_repertoire.dart';
+
 /// Cache local des missions : l'ecran d'intervention du prestataire doit
 /// pouvoir s'hydrater en moins de 500 ms, meme reseau coupe (offline-first).
 void main() {
@@ -22,7 +24,8 @@ void main() {
 
   tearDownAll(() async {
     await LocalCache.instance.effacerDonneesUtilisateur();
-    if (repertoire.existsSync()) await repertoire.delete(recursive: true);
+    await LocalCache.instance.fermer();
+    await supprimerRepertoireTolerant(repertoire);
   });
 
   Map<String, dynamic> missionValide() => <String, dynamic>{
