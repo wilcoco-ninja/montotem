@@ -43,3 +43,12 @@ env/*.json
 key.properties
 
 db.sqlite3
+
+# Secrets et rapports d'audit
+.env
+.env.*
+!.env.example
+env/*.json
+!env/*.example.json
+SECURITY-REVIEW*.md
+gitleaks-report.json
