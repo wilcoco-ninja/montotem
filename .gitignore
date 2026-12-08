@@ -52,3 +52,4 @@ env/*.json
 !env/*.example.json
 SECURITY-REVIEW*.md
 gitleaks-report.json
+*.env
