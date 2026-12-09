@@ -1,7 +1,8 @@
 -- ============================================================================
 -- MonTotem — TESTS PHASE R4 : sos_match_providers_v2 + badges de compatibilité.
 --
--- Exécution (après migrations R2 20261108000005/06 ET 20261108000007) :
+-- Exécution après les migrations R2 20261108000005/06/07 et
+-- 20261209000004_public_provider_data_hardening.sql :
 --   supabase db query --remote --file supabase/tests/sos_match_v2_test.sql
 --
 -- Couverture (spec R4 point 6) :
@@ -12,7 +13,8 @@
 --   R4.4 p_verifies_seuls → seuls les vérifiés, même en mode actif ;
 --   R4.5 sos_badges_panne → clés limitées (JAMAIS de pièce ni de fichier),
 --        nb_interventions_reussies, qualifications dérivées uniquement ;
---   R4.6 l'ancienne sos_match_providers reste inchangée et fonctionnelle ;
+--   R4.6 sos_match_providers conserve son contrat fonctionnel sans identité
+--        ni téléphone ;
 --   R4.7 kill switch : flag repassé à 0 → v2 redevient vide.
 -- Tout se joue dans une transaction annulée : AUCUNE donnée persistée.
 -- =============================================================================
@@ -147,6 +149,16 @@ begin
   if v_ids <> '55555555-5555-5555-5555-555555555555,66666666-6666-6666-6666-666666666666' then
     raise exception 'ECHEC : mode actif attendu [vérifié, déclaré], obtenu %', v_ids;
   end if;
+  if exists (
+    select 1
+      from jsonb_array_elements(r) as x
+     where x ?| array[
+       'nom', 'business_name', 'telephone', 'phone', 'first_name',
+       'last_name', 'full_name', 'email', 'photo_url'
+     ]
+  ) then
+    raise exception 'ECHEC : SOS v2 expose une identité ou un téléphone';
+  end if;
   if (r->1->>'compatibilite') <> 'declare' then
     raise exception 'ECHEC : le second prestataire doit être marqué declare, obtenu %',
       r->1->>'compatibilite';
@@ -216,7 +228,11 @@ end $$;
 
 -- ── R4.6 : l'ancienne sos_match_providers reste inchangée et exécutable ──────
 do $$
-declare n int;
+declare
+  n int;
+  v_veh text;
+  v_panne text;
+  r jsonb;
 begin
   select count(*) into n from pg_proc
   where proname = 'sos_match_providers'
@@ -224,6 +240,19 @@ begin
           = 'p_vehicule text, p_panne text, p_lat double precision, p_lng double precision, p_rayon_km numeric, p_limit integer';
   if n <> 1 then
     raise exception 'ECHEC : la signature historique de sos_match_providers a changé';
+  end if;
+
+  select vehicule_code, panne_code into v_veh, v_panne from fx;
+  r := public.sos_match_providers(v_veh, v_panne, 6.3703, 2.3912);
+  if exists (
+    select 1
+      from jsonb_array_elements(coalesce(r, '[]'::jsonb)) as x
+     where x ?| array[
+       'nom', 'business_name', 'telephone', 'phone', 'first_name',
+       'last_name', 'full_name', 'email', 'photo_url'
+     ]
+  ) then
+    raise exception 'ECHEC : SOS v1 expose une identité ou un téléphone';
   end if;
 end $$;
 

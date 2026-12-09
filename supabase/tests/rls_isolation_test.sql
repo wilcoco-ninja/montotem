@@ -14,10 +14,10 @@
 --   6. Non-régression F-30 : le déclencheur stamp_zone_devise remplit
 --      zone_code = 'BJ' et currency_code = 'XOF' à l'insertion d'une mission.
 --
--- PRÉREQUIS : migrations appliquées (dont 050_rls_policies). Lancer en LOCAL :
---   supabase start
---   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
---     -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation_test.sql
+-- PRÉREQUIS : migrations appliquées sur le projet distant lié `montotem`
+-- (`zyjivkpmgzucfiubhbsg`) via `supabase db push --remote --include-all`.
+-- Exécuter ce script uniquement dans le SQL Editor distant ou via une
+-- connexion distante autorisée. Aucun stack Supabase/PostgreSQL local.
 --
 -- Toute la scène tourne dans une transaction annulée à la fin : la base de
 -- test reste intacte. Le script s'arrête à la première assertion en échec
@@ -303,7 +303,7 @@ set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"
 -- 7a. Kill switch désactivé : le prestataire P ne peut pas initier.
 do $$ begin
   begin
-    perform public.initier_recharge_moneroo(2000);
+    perform public.initier_recharge_moneroo(2000, 'moneroo-rls-attempt-blocked-001');
   exception when raise_exception then return;  -- PAIEMENT_DESACTIVE
   end;
   raise exception 'ECHEC : recharge Moneroo initiée alors que le kill switch est désactivé (règle 7)';
@@ -318,7 +318,7 @@ set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "11111111-1111-1111-1111-111111111111"}';
 do $$ begin
   begin
-    perform public.initier_recharge_moneroo(2000);
+    perform public.initier_recharge_moneroo(2000, 'moneroo-rls-attempt-blocked-002');
   exception when no_data_found then return;  -- PAS_PRESTATAIRE
   end;
   raise exception 'ECHEC : un client non prestataire a initié une recharge Moneroo';
@@ -330,7 +330,7 @@ do $$
 declare v_ref text; v_montant integer;
 begin
   select r.reference, r.montant_fcfa into v_ref, v_montant
-    from public.initier_recharge_moneroo(2000) r;
+    from public.initier_recharge_moneroo(2000, 'moneroo-rls-attempt-next-001') r;
   if v_ref !~ '^MTM-[A-Z0-9]{20}$' or v_montant is distinct from 2000 then
     raise exception 'ECHEC : initiation Moneroo invalide (% | %)', v_ref, v_montant;
   end if;
@@ -339,7 +339,7 @@ end $$;
 -- 7d. Montants hors bornes refusés (mêmes bornes que la déclaration manuelle).
 do $$ begin
   begin
-    perform public.initier_recharge_moneroo(100);
+    perform public.initier_recharge_moneroo(100, 'moneroo-rls-attempt-small-001');
   exception when invalid_parameter_value then return;  -- MONTANT_INVALIDE
   end;
   raise exception 'ECHEC : montant < 500 accepté par initier_recharge_moneroo';
@@ -348,7 +348,7 @@ end $$;
 -- 7e. Une seconde recharge simultanée est refusée (RECHARGE_EN_COURS).
 do $$ begin
   begin
-    perform public.initier_recharge_moneroo(3000);
+    perform public.initier_recharge_moneroo(3000, 'moneroo-rls-attempt-existing-001');
   exception when raise_exception then return;
   end;
   raise exception 'ECHEC : une seconde recharge simultanée a été initiée';
@@ -405,7 +405,8 @@ set local "request.jwt.claims" = '{"sub": "33333333-3333-3333-3333-333333333333"
 do $$
 declare v_ref text;
 begin
-  select r.reference into v_ref from public.initier_recharge_moneroo(2000) r;
+  select r.reference into v_ref
+    from public.initier_recharge_moneroo(2000, 'moneroo-rls-attempt-success-001') r;
   if v_ref !~ '^MTM-[A-Z0-9]{20}$' then
     raise exception 'ECHEC : seconde initiation Moneroo invalide (%)', v_ref;
   end if;

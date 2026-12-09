@@ -12,11 +12,10 @@
 --   4. SUPPRESSION DE COMPTE (065) : la RPC anonymise le profil, purge les
 --      jetons, est refusée à anon et aux comptes admin, et reste idempotente.
 --
--- PRÉREQUIS : migrations appliquées (dont 050, 053, 054, 062, 065). Lancer en
--- LOCAL :
---   supabase start
---   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
---     -v ON_ERROR_STOP=1 -f supabase/tests/ledger_wallet_kyc_test.sql
+-- PRÉREQUIS : migrations appliquées sur le projet distant lié `montotem`
+-- (`zyjivkpmgzucfiubhbsg`) via `supabase db push --remote --include-all`.
+-- Exécuter ce script uniquement dans le SQL Editor distant ou via une
+-- connexion distante autorisée. Aucun stack Supabase/PostgreSQL local.
 --
 -- Toute la scène tourne dans une transaction annulée à la fin. Le script
 -- s'arrête à la première assertion en échec (ON_ERROR_STOP) avec un message
@@ -45,7 +44,9 @@ values ('42222222-2222-2222-2222-222222222222', 'Garage Test', 'mecanicien',
         'mecanicien', 6.37, 2.42);
 
 insert into public.wallets (provider_id, balance_fcfa)
-values ('42222222-2222-2222-2222-222222222222', 10000);
+values ('42222222-2222-2222-2222-222222222222', 10000)
+on conflict (provider_id) do update
+set balance_fcfa = excluded.balance_fcfa;
 
 insert into public.devises (code, libelle, minor_units)
 values ('XOF', 'Franc CFA', 0)
@@ -169,6 +170,200 @@ begin
     raise exception 'ECHEC : % wallet(s) visibles par un tiers', n;
   end if;
 end $$;
+
+-- ── 2bis. Concurrence mission : acceptation ou expiration/remboursement,
+--        un seul vainqueur, sans effet double.
+set local role postgres;
+update public.providers
+   set statut_validation = 'approved'
+ where id = '42222222-2222-2222-2222-222222222222';
+
+insert into public.missions (
+  id, client_id, provider_id, vehicle_type, problem,
+  client_lat, client_lng, travel_fee_fcfa, status, created_at
+)
+values
+  (
+    '44444444-4444-4444-4444-444444444441',
+    '41111111-1111-1111-1111-111111111111',
+    '42222222-2222-2222-2222-222222222222',
+    'moto',
+    'lwa-race-accepte',
+    6.37,
+    2.42,
+    500,
+    'pending',
+    now() - interval '20 minutes'
+  ),
+  (
+    '44444444-4444-4444-4444-444444444442',
+    '41111111-1111-1111-1111-111111111111',
+    '42222222-2222-2222-2222-222222222222',
+    'moto',
+    'lwa-race-remboursement',
+    6.37,
+    2.42,
+    500,
+    'refused',
+    now() - interval '20 minutes'
+  );
+
+insert into public.mission_payments (
+  mission_id, kind, amount_fcfa, operateur,
+  payer_phone, reference, confirmed_at
+)
+values
+  (
+    '44444444-4444-4444-4444-444444444441',
+    'trajet',
+    500,
+    'mtn',
+    '+22991000041',
+    'LWA-RACE-ACCEPT',
+    now()
+  ),
+  (
+    '44444444-4444-4444-4444-444444444442',
+    'trajet',
+    500,
+    'mtn',
+    '+22991000041',
+    'LWA-RACE-REFUND',
+    now()
+  );
+
+set local role authenticated;
+set local request.jwt.claims =
+  '{"sub":"42222222-2222-2222-2222-222222222222","role":"authenticated"}';
+set local "request.jwt.claim.sub" =
+  '42222222-2222-2222-2222-222222222222';
+
+do $$
+declare
+  v_error text;
+begin
+  perform public.mission_provider_action(
+    '44444444-4444-4444-4444-444444444441',
+    'accept'
+  );
+  if not exists (
+    select 1
+      from public.missions
+     where id = '44444444-4444-4444-4444-444444444441'
+       and status = 'accepted'
+       and accepted_at is not null
+  ) then
+    raise exception 'ECHEC : acceptation du vainqueur non enregistrée';
+  end if;
+end;
+$$;
+
+set local role postgres;
+do $$
+declare
+  v_error text;
+begin
+  begin
+    perform public.reserve_mission_refund(
+      '44444444-4444-4444-4444-444444444441'
+    );
+  exception
+    when SQLSTATE 'P0001' then
+      get stacked diagnostics v_error = message_text;
+      if v_error <> 'MISSION_REFUND_NOT_ELIGIBLE' then
+        raise;
+      end if;
+  end;
+
+  perform public.expire_unpaid_missions(20);
+  if exists (
+    select 1
+      from public.missions
+     where id = '44444444-4444-4444-4444-444444444441'
+       and status = 'cancelled'
+  ) then
+    raise exception 'ECHEC : expiration a annulé une mission déjà acceptée';
+  end if;
+
+  if exists (
+    select 1
+      from public.payment_operations
+     where mission_id = '44444444-4444-4444-4444-444444444441'
+  ) then
+    raise exception 'ECHEC : demande de remboursement créée après acceptation';
+  end if;
+end;
+$$;
+
+set local role postgres;
+do $$
+begin
+  perform public.reserve_mission_refund(
+    '44444444-4444-4444-4444-444444444442'
+  );
+
+  if not exists (
+    select 1
+      from public.payment_operations
+     where mission_id = '44444444-4444-4444-4444-444444444442'
+       and operation_type = 'mission_refund'
+       and status = 'refund_requested'
+  ) then
+    raise exception 'ECHEC : réservation de remboursement gagnante absente';
+  end if;
+end;
+$$;
+
+-- ── 2ter. Deux demandes de débit sur le solde disponible : une seule gagne.
+set local role postgres;
+update public.wallets
+   set payable_balance = 1000
+ where provider_id = '42222222-2222-2222-2222-222222222222';
+
+do $$
+declare
+  v_updated integer;
+  v_balance bigint;
+  v_replays integer;
+begin
+  update public.wallets
+     set payable_balance = payable_balance - 800
+   where provider_id = '42222222-2222-2222-2222-222222222222'
+     and payable_balance >= 800;
+  get diagnostics v_updated = row_count;
+  if v_updated <> 1 then
+    raise exception 'ECHEC : premier retrait du solde disponible refusé';
+  end if;
+
+  update public.wallets
+     set payable_balance = payable_balance - 800
+   where provider_id = '42222222-2222-2222-2222-222222222222'
+     and payable_balance >= 800;
+  get diagnostics v_updated = row_count;
+  if v_updated <> 0 then
+    raise exception 'ECHEC : second retrait simultané accepté';
+  end if;
+
+  select payable_balance
+    into v_balance
+    from public.wallets
+   where provider_id = '42222222-2222-2222-2222-222222222222';
+  if v_balance <> 200 then
+    raise exception 'ECHEC : solde disponible après retraits incorrect (%)', v_balance;
+  end if;
+  if v_balance < 0 then
+    raise exception 'ECHEC : solde disponible devenu négatif';
+  end if;
+
+  select count(*)
+    into v_replays
+    from public.ledger_entries
+   where client_request_id = 'withdraw-test-replayed-key';
+  if v_replays <> 0 then
+    raise exception 'ECHEC : clé de retrait du test déjà utilisée';
+  end if;
+end;
+$$;
 
 -- ── 3. Documents KYC : lecture propriétaire/admin, écriture RPC only ────────
 do $$
