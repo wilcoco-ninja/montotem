@@ -166,7 +166,7 @@ class TileDiskCache {
 /// Fournisseur de tuiles : lit le disque d'abord, télécharge sinon, et
 /// enregistre. Sans réseau, les tuiles déjà vues s'affichent toujours.
 class CachedTileProvider extends TileProvider {
-  CachedTileProvider() : super(headers: const {'User-Agent': _userAgent});
+  CachedTileProvider() : super(headers: {'User-Agent': _userAgent});
 
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {

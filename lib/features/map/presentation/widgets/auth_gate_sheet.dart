@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/router/route_continuation.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 
@@ -39,6 +40,7 @@ Future<void> requireAuth(
   required GatedAction action,
   required VoidCallback onAllowed,
   String? prestataireNom,
+  String? destination,
 }) async {
   if (Supabase.instance.client.auth.currentSession != null) {
     onAllowed();
@@ -52,21 +54,30 @@ Future<void> requireAuth(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) =>
-        AuthGateSheet(action: action, prestataireNom: prestataireNom),
+    builder: (_) => AuthGateSheet(
+      action: action,
+      prestataireNom: prestataireNom,
+      destination: destination,
+    ),
   );
 }
 
 class AuthGateSheet extends StatelessWidget {
-  const AuthGateSheet({super.key, required this.action, this.prestataireNom});
+  const AuthGateSheet({
+    super.key,
+    required this.action,
+    this.prestataireNom,
+    this.destination,
+  });
 
   final GatedAction action;
   final String? prestataireNom;
+  final String? destination;
 
   void _aller(BuildContext context, String route) {
     final router = GoRouter.of(context);
     Navigator.pop(context);
-    router.push(route);
+    router.push(RouteContinuation.append(route, destination));
   }
 
   @override

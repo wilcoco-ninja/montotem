@@ -24,9 +24,11 @@ import 'package:montotem/features/wallet/domain/montant_local.dart';
 
 /// Demande de course : itinéraire, service, estimation tarifaire et paiement.
 class RideRequestScreen extends StatefulWidget {
-  const RideRequestScreen({super.key, this.kind});
+  const RideRequestScreen({super.key, this.kind, this.departure, this.arrival});
 
   final RideKind? kind;
+  final LatLng? departure;
+  final LatLng? arrival;
 
   @override
   State<RideRequestScreen> createState() => _RideRequestScreenState();
@@ -59,7 +61,7 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
   RideTariffs _tarifs = const RideTariffs();
 
   LatLng? _depart;
-  final LatLng _arrivee = _dantokpa;
+  late final LatLng _arrivee = widget.arrival ?? _dantokpa;
   List<LatLng> _routeGeometry = const [];
   int? _distanceM;
   int? _durationSeconds; // Durée réelle récupérée par le service de routage
@@ -74,6 +76,13 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
   @override
   void initState() {
     super.initState();
+    _depart = widget.departure;
+    if (widget.departure != null) {
+      _repereDepart.text = 'Point de départ choisi';
+    }
+    if (widget.arrival != null) {
+      _repereArrivee.text = 'Destination choisie';
+    }
     _init();
   }
 
@@ -134,7 +143,12 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
       _tarifs = t;
       _initialisation = false;
     });
-    unawaited(_localiser());
+    if (widget.departure == null) {
+      unawaited(_localiser());
+    } else {
+      _ajusterCarte();
+      unawaited(_recalculer());
+    }
   }
 
   Future<void> _localiser() async {

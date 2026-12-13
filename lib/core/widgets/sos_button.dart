@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -209,19 +211,59 @@ Widget wrapWithSosOverlayForFlavor({
 }
 
 class _SosOverlayState extends State<SosOverlay> {
-  /// Position verticale, en fraction de la hauteur de l'écran.
-  double _pos = 0.42;
+  final GlobalKey _overlayStackKey = GlobalKey();
+  double _topOffset = 0;
+  double? _sheetTop;
 
   static const double _size = 64;
+  static const double _edgeGap = 12;
 
   bool _masque(String path) =>
       widget.hiddenPrefixes.any((p) => path == p || path.startsWith('$p/'));
 
+  bool _onSheetExtent(DraggableScrollableNotification notification) {
+    final sheetRender = notification.context.findRenderObject();
+    final overlayRender = _overlayStackKey.currentContext?.findRenderObject();
+    if (sheetRender is! RenderBox ||
+        overlayRender is! RenderBox ||
+        !sheetRender.hasSize ||
+        !overlayRender.hasSize) {
+      return false;
+    }
+
+    final globalTop = sheetRender.localToGlobal(Offset.zero).dy;
+    final sheetTop = overlayRender.globalToLocal(Offset(0, globalTop)).dy;
+    if (_sheetTop == sheetTop) return false;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _sheetTop == sheetTop) return;
+      setState(() {
+        _sheetTop = sheetTop;
+        _topOffset = _topOffset.clamp(0, _maxTopOffset()).toDouble();
+      });
+    });
+    return false;
+  }
+
+  double _maxTopOffset() {
+    final safe = MediaQuery.paddingOf(context);
+    final viewport = MediaQuery.sizeOf(context).height;
+    final topLimit = math.min(
+      viewport - safe.bottom - _size - _edgeGap,
+      (_sheetTop ?? double.infinity) - _size - _edgeGap,
+    );
+    return math.max(0, topLimit - safe.top - _edgeGap).toDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Stack(
+      key: _overlayStackKey,
       children: [
-        widget.child,
+        NotificationListener<DraggableScrollableNotification>(
+          onNotification: _onSheetExtent,
+          child: widget.child,
+        ),
         Positioned.fill(
           child: AnimatedBuilder(
             animation: widget.routerListenable,
@@ -238,13 +280,19 @@ class _SosOverlayState extends State<SosOverlay> {
               return LayoutBuilder(
                 builder: (context, c) {
                   final safe = MediaQuery.paddingOf(context);
-                  final minTop = safe.top + 72;
-                  final maxTop = (c.maxHeight - safe.bottom - 168)
-                      .clamp(minTop, double.infinity)
+                  final minTop = safe.top + _edgeGap;
+                  final maxOffset = math
+                      .max(
+                        0,
+                        math.min(
+                              c.maxHeight - safe.bottom - _size - _edgeGap,
+                              (_sheetTop ?? double.infinity) - _size - _edgeGap,
+                            ) -
+                            minTop,
+                      )
                       .toDouble();
-                  final top = (c.maxHeight * _pos)
-                      .clamp(minTop, maxTop)
-                      .toDouble();
+                  final top =
+                      minTop + _topOffset.clamp(0, maxOffset).toDouble();
 
                   return Stack(
                     children: [
@@ -254,7 +302,9 @@ class _SosOverlayState extends State<SosOverlay> {
                         child: _SosFab(
                           onTap: widget.onSos,
                           onDrag: (dy) => setState(() {
-                            _pos = (_pos + dy / c.maxHeight).clamp(0.12, 0.88);
+                            _topOffset = (_topOffset + dy)
+                                .clamp(0, maxOffset)
+                                .toDouble();
                           }),
                         ),
                       ),

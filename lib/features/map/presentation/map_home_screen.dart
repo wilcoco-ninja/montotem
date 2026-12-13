@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:dio/dio.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/router/route_continuation.dart';
 
 import 'package:montotem/features/weather/application/weather_provider.dart';
 import 'package:montotem/features/weather/presentation/live_weather_chip.dart';
@@ -32,6 +33,7 @@ import '../../../core/theme/totem_palette.dart';
 import '../domain/commande_vocale.dart';
 import '../../rides/data/ride_service.dart';
 import '../../rides/domain/ride_model.dart';
+import '../../rides/presentation/ride_point_picker_screen.dart';
 import '../../auth/data/location_service.dart';
 import '../../auth/data/matching_service.dart';
 import '../../tracking/domain/prestataire_model.dart' hide iconePourMetier;
@@ -39,7 +41,6 @@ import 'widgets/auth_gate_sheet.dart';
 import 'widgets/feuille_qcm.dart';
 import 'widgets/provider_detail_sheet.dart';
 import 'widgets/route_overlay.dart';
-import 'widgets/search_bar.dart';
 import 'widgets/services_sheet.dart';
 import 'widgets/map_marker_badge.dart';
 
@@ -138,9 +139,12 @@ class _FeuilleQuestion extends StatelessWidget {
 
 class _MapHomeScreenState extends State<MapHomeScreen> {
   static const double _rayonKm = 15;
+  static const double _sosSheetClearance = 88;
   static const Distance _distance = Distance();
 
   final MapController _mapController = MapController();
+  final DraggableScrollableController _sheetController =
+      DraggableScrollableController();
   final RoutingService _routingService = RoutingService();
   final LocationService _locationService = LocationService();
   final MatchingService _matchingService = MatchingService();
@@ -153,9 +157,15 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   );
   bool _positionReelle = false;
   String _locationLabel = 'Ma position';
+  String _rideKind = 'zemidjan';
+  String? _destinationLabel;
+  LatLng? _departurePoint;
+  LatLng? _destinationPoint;
   bool _isMapReady = false;
   bool _isLoading = true;
   bool _routeEnCours = false;
+  bool _sheetBoundarySent = false;
+  double _sheetExtent = 0.40;
 
   /// Bannière contextuelle (météo, sécurité nuit) : visible tant qu'aucune
   /// action n'a démarré, réaffichée au retour sur l'accueil.
@@ -171,9 +181,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   final RideService _rideService = RideService();
 
-  /// Reconnaissance vocale de la barre « Réparateur ou course ?
-  /// Laissez-vous guider… » (accueil zéro-friction) : micro initialisé
-  /// à la demande.
+  /// Reconnaissance vocale du champ Destination, initialisée à la demande.
   final stt.SpeechToText _parole = stt.SpeechToText();
 
   /// Vrai pendant l'écoute : le bouton micro bascule en « arrêter ».
@@ -195,6 +203,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   @override
   void initState() {
     super.initState();
+    _sheetController.addListener(_onSheetExtentChanged);
     // La carte s'affiche tout de suite ; position et données arrivent après.
     unawaited(_localiser());
     unawaited(_chargerDonnees());
@@ -213,9 +222,20 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   @override
   void dispose() {
     _authSub?.cancel();
+    _sheetController
+      ..removeListener(_onSheetExtentChanged)
+      ..dispose();
     if (_ecouteEnCours) unawaited(_parole.stop());
     _mapController.dispose();
     super.dispose();
+  }
+
+  void _onSheetExtentChanged() {
+    if (!_sheetController.isAttached) return;
+    final extent = _sheetController.size;
+    if (extent != _sheetExtent && mounted) {
+      setState(() => _sheetExtent = extent);
+    }
   }
 
   // ── Données ──────────────────────────────────────────────────────────────
@@ -402,18 +422,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       )
       .length;
 
-  void _choisirCat(_Cat c) {
-    _actionDemarree();
-    setState(() {
-      _cat = c;
-      _vehiculePanne = null;
-      _seulementDispos = false;
-      _selectedId = null;
-      _routeGeometry = const [];
-      _recalculer();
-    });
-  }
-
   /// Dépannage express : on ne garde que les dépanneurs disponibles qui
   /// prennent en charge ce véhicule, et on présélectionne le plus proche.
   Future<void> _lancerDepannage(String vehicule) async {
@@ -497,20 +505,89 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   /// Route la phrase dictée vers la bonne action de l'accueil.
   void _traiterVocal(String texte) {
     if (!mounted) return;
-    switch (interpreterVocal(texte)) {
+    final intent = interpreterVocal(texte);
+    final destination = _destinationDepuisCommande(texte, intent);
+    switch (intent) {
       case IntentVocal.zemidjan:
-        _choisirCat(_Cat.zemidjan);
+        _choisirService('zemidjan');
+        setState(() => _destinationLabel = destination);
       case IntentVocal.cloboto:
-        _choisirCat(_Cat.cloboto);
+        _choisirService('tricycle_passenger');
+        setState(() => _destinationLabel = destination);
       case IntentVocal.kloboto:
-        _choisirCat(_Cat.kloboto);
+        _choisirService('tricycle_fret');
+        setState(() => _destinationLabel = destination);
       case IntentVocal.depannage:
-        _ouvrirPanne();
+        _msg('Pour le dépannage, choisissez « Dépannage Pro ».');
       case IntentVocal.urgence:
-        context.push('/emergency');
+        context.push('/sos');
       case IntentVocal.recherche:
-        _ouvrirPanne();
+        setState(() => _destinationLabel = destination);
     }
+  }
+
+  String? _destinationDepuisCommande(String texte, IntentVocal intent) {
+    final match = RegExp(
+      r'\b(?:vers|a|à|au|aux)\s+(.+)$',
+      caseSensitive: false,
+    ).firstMatch(texte.trim());
+    final place = match?.group(1)?.trim();
+    if (place != null && place.isNotEmpty) return place;
+    return intent == IntentVocal.recherche ? texte.trim() : null;
+  }
+
+  void _choisirService(String kind) {
+    setState(() => _rideKind = kind);
+  }
+
+  Future<void> _choisirPoint({required bool depart}) async {
+    final point = await Navigator.of(context).push<LatLng>(
+      MaterialPageRoute<LatLng>(
+        builder: (_) => RidePointPickerScreen(
+          titre: depart ? 'Choisir le départ' : 'Choisir la destination',
+          consigne: depart
+              ? 'Déplacez la carte sur votre point de départ.'
+              : 'Déplacez la carte sur votre destination.',
+          positionInitiale: depart
+              ? _departurePoint ?? _userPosition
+              : _destinationPoint ?? _userPosition,
+          couleur: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    );
+    if (!mounted || point == null) return;
+    setState(() {
+      if (depart) {
+        _departurePoint = point;
+      } else {
+        _destinationPoint = point;
+        _destinationLabel = 'Position sélectionnée';
+      }
+    });
+  }
+
+  Future<void> _rechercherCourse() async {
+    _actionDemarree();
+    if (_destinationPoint == null) {
+      await _choisirPoint(depart: false);
+      if (!mounted || _destinationPoint == null) return;
+    }
+
+    final depart = _departurePoint ?? _userPosition;
+    final arrivee = _destinationPoint!;
+    final destination = RouteContinuation.rideRequest(
+      kind: _rideKind,
+      departLat: depart.latitude,
+      departLon: depart.longitude,
+      arriveeLat: arrivee.latitude,
+      arriveeLon: arrivee.longitude,
+    );
+    await requireAuth(
+      context,
+      action: GatedAction.course,
+      destination: destination,
+      onAllowed: () => unawaited(_allerNouvelleCourse(destination)),
+    );
   }
 
   // ── Assistant autonome & protocole nuit ──────────────────────────────
@@ -853,12 +930,12 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       onSelect: _aller,
       items: const [
         ClientNavItem(
-          label: 'Explorer',
+          label: 'Accueil',
           icon: Icons.explore_outlined,
           selectedIcon: Icons.explore_rounded,
         ),
         ClientNavItem(
-          label: 'Mes Activités',
+          label: 'Mes activités',
           icon: Icons.receipt_long_outlined,
           selectedIcon: Icons.receipt_long_rounded,
         ),
@@ -868,87 +945,139 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           selectedIcon: Icons.person_rounded,
         ),
       ],
-      body: Stack(
-        children: [
-          // Carte 100 % plein écran : tout le contenu flotte dessus.
-          Positioned.fill(child: _carte()),
-          if (_isLoading || _routeEnCours)
-            const Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(child: LinearProgressIndicator(minHeight: 3)),
-            ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: _entete(context),
-              ),
-            ),
-          ),
-          if (_banniereVisible)
-            Positioned(
-              top: MediaQuery.paddingOf(context).top + 72,
-              left: 16,
-              right: 16,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!alerteMeteoActive)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: LiveWeatherChip(position: _userPosition),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final safeTop = MediaQuery.paddingOf(context).top;
+          final maxSheetExtent =
+              (1 - (safeTop + _sosSheetClearance) / constraints.maxHeight)
+                  .clamp(0.34, 0.78)
+                  .toDouble();
+          final sheetTop = constraints.maxHeight * (1 - _sheetExtent);
+          final positionTop = (sheetTop - 68)
+              .clamp(0, constraints.maxHeight - 56)
+              .toDouble();
+          return Stack(
+            children: [
+              Positioned.fill(child: _carte(context)),
+              Positioned.fill(
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_isLoading || _routeEnCours)
+                          const LinearProgressIndicator(minHeight: 3),
+                        KeyedSubtree(
+                          key: const Key('map_home_header'),
+                          child: _entete(context),
+                        ),
+                        if (_banniereVisible) ...[
+                          const SizedBox(height: 8),
+                          Expanded(
+                            child: KeyedSubtree(
+                              key: const Key('map_home_banners'),
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 76),
+                                child: SingleChildScrollView(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (!alerteMeteoActive)
+                                        Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: FittedBox(
+                                            alignment: Alignment.centerLeft,
+                                            fit: BoxFit.scaleDown,
+                                            child: LiveWeatherChip(
+                                              position: _userPosition,
+                                            ),
+                                          ),
+                                        ),
+                                      WeatherAlertBanner(
+                                        key: ValueKey<String>(
+                                          'meteo-${_userPosition.latitude.toStringAsFixed(2)}'
+                                          '-${_userPosition.longitude.toStringAsFixed(2)}',
+                                        ),
+                                        position: _userPosition,
+                                      ),
+                                      if (nuit) _piluleNuit(context),
+                                      const BandeauHorsLigne(),
+                                      if (!_positionReelle) _piluleGps(context),
+                                      if (_etaZemidjan != null)
+                                        _piluleEta(context),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  WeatherAlertBanner(
-                    key: ValueKey<String>(
-                      'meteo-${_userPosition.latitude.toStringAsFixed(2)}'
-                      '-${_userPosition.longitude.toStringAsFixed(2)}',
-                    ),
-                    position: _userPosition,
                   ),
-                  if (nuit) _piluleNuit(context),
-                  const BandeauHorsLigne(),
-                  if (!_positionReelle) _piluleGps(context),
-                  if (_etaZemidjan != null) _piluleEta(context),
-                ],
+                ),
               ),
-            ),
-          Positioned(
-            right: 16,
-            bottom: MediaQuery.sizeOf(context).height * 0.42,
-            child: FloatingActionButton(
-              heroTag: 'ma_position',
-              tooltip: 'Ma position',
-              backgroundColor: AppColors.surfaceLight,
-              foregroundColor: AppColors.inkLight,
-              onPressed: () => _localiser(message: true),
-              child: const Icon(Icons.my_location_rounded),
-            ),
-          ),
-          DraggableScrollableSheet(
-            initialChildSize: 0.40,
-            minChildSize: 0.34,
-            maxChildSize: 0.78,
-            snap: true,
-            snapSizes: const [0.40, 0.78],
-            builder: (context, scrollController) => ServicesSheet(
-              scrollController: scrollController,
-              onZemidjan: () =>
-                  unawaited(_allerNouvelleCourse('/ride/new?kind=zemidjan')),
-              onKloboto: () => unawaited(
-                _allerNouvelleCourse('/ride/new?kind=tricycle_passenger'),
+              Positioned(
+                left: 16,
+                top: positionTop,
+                child: FloatingActionButton(
+                  heroTag: 'ma_position',
+                  tooltip: 'Ma position',
+                  backgroundColor: AppColors.surfaceLight,
+                  foregroundColor: AppColors.inkLight,
+                  onPressed: () => _localiser(message: true),
+                  child: const Icon(Icons.my_location_rounded),
+                ),
               ),
-              onRepair: _ouvrirPanne,
-              onSos: () => context.push('/sos'),
-            ),
-          ),
-        ],
+              DraggableScrollableSheet(
+                controller: _sheetController,
+                initialChildSize: 0.40,
+                minChildSize: 0.34,
+                maxChildSize: maxSheetExtent,
+                snap: true,
+                snapSizes: [0.40, maxSheetExtent],
+                builder: (sheetContext, scrollController) {
+                  if (!_sheetBoundarySent) {
+                    _sheetBoundarySent = true;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted || !sheetContext.mounted) return;
+                      DraggableScrollableNotification(
+                        extent: _sheetExtent,
+                        minExtent: 0.34,
+                        maxExtent: maxSheetExtent,
+                        initialExtent: 0.40,
+                        context: sheetContext,
+                      ).dispatch(sheetContext);
+                    });
+                  }
+                  return ServicesSheet(
+                    key: const Key('map_home_services_sheet'),
+                    scrollController: scrollController,
+                    departureLabel: _departurePoint == null
+                        ? 'Ma position'
+                        : 'Position choisie',
+                    destinationLabel:
+                        _destinationLabel ?? 'Choisir sur la carte',
+                    selectedKind: _rideKind,
+                    isListening: _ecouteEnCours,
+                    onDepartureTap: () =>
+                        unawaited(_choisirPoint(depart: true)),
+                    onDestinationTap: () =>
+                        unawaited(_choisirPoint(depart: false)),
+                    onVoice: () => unawaited(_ecouter()),
+                    onSearch: () => unawaited(_rechercherCourse()),
+                    onZemidjan: () => _choisirService('zemidjan'),
+                    onKloboto: () => _choisirService('tricycle_passenger'),
+                    onRepair: _ouvrirPanne,
+                  );
+                },
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -965,60 +1094,67 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     context.go(i == 1 ? '/mes-demandes' : '/account');
   }
 
-  /// Barre flottante avec profil, position et accès SOS.
+  /// Profil à gauche, ville centrée et espace réservé au SOS flottant.
   Widget _entete(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: MapSearchBar(onSearch: _ouvrirPanne, onVoice: _ecouter),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Material(
-            color: AppColors.surfaceLight,
-            shape: const StadiumBorder(),
-            elevation: 2,
-            child: InkWell(
-              onTap: () => _localiser(message: true),
-              customBorder: const StadiumBorder(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.location_on_rounded,
-                      size: 18,
-                      color: AppColors.emergencyStrong,
+    return SizedBox(
+      height: 56,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 84),
+              child: Center(
+                child: Material(
+                  color: AppColors.surfaceLight,
+                  shape: const StadiumBorder(),
+                  elevation: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _locationLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.inkLight,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.location_on_rounded,
+                          size: 18,
+                          color: AppColors.inkLight,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _locationLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.inkLight,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ClientAvatar(
+              radius: 20,
+              onTap: () => context.push('/account'),
+            ),
+          ),
+          const Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(width: 76, height: 56),
+          ),
+        ],
+      ),
     );
   }
 
@@ -1082,9 +1218,13 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              const Text(
-                'Centrage sur votre position GPS…',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              const Flexible(
+                child: Text(
+                  'Centrage sur votre position GPS…',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),
@@ -1120,104 +1260,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ignore: unused_element
-  Widget _grilleServices(BuildContext context) {
-    final services = [
-      _AccueilServiceCard(
-        titre: 'Zémidjan',
-        glyph: TotemGlyph.zemidjan,
-        couleur: Totem.safran,
-        onTap: () => unawaited(_allerNouvelleCourse('/ride/new?kind=zemidjan')),
-      ),
-      _AccueilServiceCard(
-        titre: 'Kloboto',
-        glyph: TotemGlyph.klobotoPassager,
-        couleur: Totem.lagune,
-        onTap: () => unawaited(
-          _allerNouvelleCourse('/ride/new?kind=tricycle_passenger'),
-        ),
-      ),
-      _AccueilServiceCard(
-        titre: 'Dépannage Pro',
-        glyph: TotemGlyph.depannage,
-        couleur: AppColors.lateriteText,
-        onTap: _ouvrirPanne,
-      ),
-      _AccueilServiceCard(
-        titre: 'Urgence SOS',
-        glyph: TotemGlyph.sos,
-        couleur: AppColors.emergencyStrong,
-        onTap: () => context.push('/assistant/panne'),
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 560 ? 4 : 2;
-        return GridView.count(
-          crossAxisCount: columns,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: columns == 2 ? 2.15 : 1.8,
-          children: services,
-        );
-      },
-    );
-  }
-
-  // ignore: unused_element
-  Widget _raccourciRecent(
-    BuildContext context, {
-    required String titre,
-    required IconData icon,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      label: 'Destination récente : $titre',
-      child: Material(
-        color: scheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            _actionDemarree();
-            unawaited(_allerNouvelleCourse('/ride/new'));
-          },
-          child: SizedBox(
-            height: 52,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
-                children: [
-                  Icon(icon, size: 19, color: scheme.primary),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      titre,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: scheme.onSurface,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
@@ -1405,10 +1447,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
   }
 
-  Widget _carte() {
+  Widget _carte(BuildContext context) {
     return FlutterMap(
       mapController: _mapController,
       options: MapOptions(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         initialCenter: _userPosition,
         initialZoom: AppConstants.defaultZoom,
         onMapReady: () {
@@ -1439,7 +1482,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       ),
       ..._visibles.map((p) {
         final sel = p.id == _selectedId;
-        final taille = sel ? 58.0 : 44.0;
+        const taille = 44.0;
         return Marker(
           point: LatLng(p.latitude, p.longitude),
           width: taille,
@@ -1579,80 +1622,6 @@ class _ProviderMarker extends StatelessWidget {
     return MapMarkerBadge(
       glyph: genre.glyphe,
       background: selected ? ring : AppColors.brandYellow,
-    );
-  }
-}
-
-class _AccueilServiceCard extends StatelessWidget {
-  const _AccueilServiceCard({
-    required this.titre,
-    required this.glyph,
-    required this.couleur,
-    required this.onTap,
-  });
-
-  final String titre;
-  final TotemGlyph glyph;
-  final Color couleur;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final iconColor = AppColors.ensureContrast(couleur, scheme.surface);
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-    );
-    return Semantics(
-      button: true,
-      label: titre,
-      excludeSemantics: true,
-      child: Material(
-        color: couleur.withValues(alpha: 0.10),
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: shape,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: TotemIcon(
-                      glyph,
-                      size: 25,
-                      color: iconColor,
-                      accent: couleur,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    titre,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: scheme.onSurface,
-                      fontSize: 14,
-                      height: 1.1,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

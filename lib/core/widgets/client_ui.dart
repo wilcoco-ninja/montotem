@@ -648,60 +648,64 @@ class ClientShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final largeur = MediaQuery.sizeOf(context).width;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final largeur = constraints.maxWidth;
 
-    if (largeur >= 720) {
-      return Scaffold(
-        body: SafeArea(
-          child: Row(
-            children: [
-              NavigationRail(
-                extended: largeur >= 1100,
-                selectedIndex: index,
-                onDestinationSelected: onSelect,
-                backgroundColor: scheme.surface,
-                indicatorColor: scheme.primary.withValues(alpha: 0.14),
-                selectedIconTheme: IconThemeData(color: scheme.primary),
-                unselectedIconTheme: IconThemeData(
-                  color: scheme.onSurfaceVariant,
-                ),
-                selectedLabelTextStyle: TextStyle(
-                  color: scheme.primary,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
-                ),
-                unselectedLabelTextStyle: TextStyle(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                ),
-                labelType: largeur >= 1100
-                    ? NavigationRailLabelType.none
-                    : NavigationRailLabelType.all,
-                destinations: [
-                  for (final d in items)
-                    NavigationRailDestination(
-                      icon: _icon(d.icon, d.showBadge),
-                      selectedIcon: _icon(d.selectedIcon, d.showBadge),
-                      label: Text(d.label),
+        if (largeur >= 720) {
+          return Scaffold(
+            body: SafeArea(
+              child: Row(
+                children: [
+                  NavigationRail(
+                    extended: largeur >= 1100,
+                    selectedIndex: index,
+                    onDestinationSelected: onSelect,
+                    backgroundColor: scheme.surface,
+                    indicatorColor: scheme.primary.withValues(alpha: 0.14),
+                    selectedIconTheme: IconThemeData(color: scheme.primary),
+                    unselectedIconTheme: IconThemeData(
+                      color: scheme.onSurfaceVariant,
                     ),
+                    selectedLabelTextStyle: TextStyle(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                    ),
+                    unselectedLabelTextStyle: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                    labelType: largeur >= 1100
+                        ? NavigationRailLabelType.none
+                        : NavigationRailLabelType.all,
+                    destinations: [
+                      for (final d in items)
+                        NavigationRailDestination(
+                          icon: _icon(d.icon, d.showBadge),
+                          selectedIcon: _icon(d.selectedIcon, d.showBadge),
+                          label: Text(d.label),
+                        ),
+                    ],
+                  ),
+                  VerticalDivider(width: 1, color: scheme.outlineVariant),
+                  Expanded(child: body),
                 ],
               ),
-              VerticalDivider(width: 1, color: scheme.outlineVariant),
-              Expanded(child: body),
-            ],
-          ),
-        ),
-      );
-    }
+            ),
+          );
+        }
 
-    return Scaffold(
-      body: body,
-      bottomNavigationBar: _BottomBar(
-        items: items,
-        index: index,
-        onSelect: onSelect,
-      ),
+        return Scaffold(
+          body: body,
+          bottomNavigationBar: _BottomBar(
+            items: items,
+            index: index,
+            onSelect: onSelect,
+          ),
+        );
+      },
     );
   }
 }

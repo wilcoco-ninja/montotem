@@ -412,32 +412,61 @@ class MonTotemApp extends StatelessWidget {
         // Le bouton SOS flottant concerne ceux qui circulent : client et
         // conducteur. Les univers atelier (pro) et console (admin) en sont
         // dépourvus, comme un back-office professionnel.
-        final Widget appContent = isAdmin
+        final Widget appBody = isAdmin
             ? SizedBox.expand(child: routed)
-            : Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-                  child: SurvivalShell(
-                    onOpenKit: () => router.push('/survie'),
-                    child: routed,
-                  ),
-                ),
+            : SurvivalShell(
+                onOpenKit: () => router.push('/survie'),
+                child: routed,
               );
+        final Widget appContent;
+        if (kIsWeb &&
+            (AppFlavor.current.isClient ||
+                AppFlavor.current.isDriver ||
+                AppFlavor.current.isPro)) {
+          appContent = ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: wrapWithSosOverlayForFlavor(
+                  flavor: AppFlavor.current,
+                  routerListenable: router.routerDelegate,
+                  currentPath: () =>
+                      router.routerDelegate.currentConfiguration.uri.path,
+                  onSos: () => router.push('/sos'),
+                  child: appBody,
+                ),
+              ),
+            ),
+          );
+        } else {
+          final content = isAdmin
+              ? appBody
+              : Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: _maxContentWidth,
+                    ),
+                    child: appBody,
+                  ),
+                );
+          appContent = wrapWithSosOverlayForFlavor(
+            flavor: AppFlavor.current,
+            routerListenable: router.routerDelegate,
+            currentPath: () =>
+                router.routerDelegate.currentConfiguration.uri.path,
+            onSos: () => router.push('/sos'),
+            child: content,
+          );
+        }
 
         return MediaQuery(
           data: media.copyWith(
             disableAnimations: media.disableAnimations || power.ecoActive,
             textScaler: scalerContraint(media.textScaler, a11y.factor),
           ),
-          child: wrapWithSosOverlayForFlavor(
-            flavor: AppFlavor.current,
-            routerListenable: router.routerDelegate,
-            currentPath: () =>
-                router.routerDelegate.currentConfiguration.uri.path,
-            onSos: () => router.push('/sos'),
-            child: appContent,
-          ),
+          child: appContent,
         );
       },
     );

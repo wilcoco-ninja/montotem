@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'package:montotem/core/router/app_router.dart';
 import 'package:montotem/core/router/route_continuation.dart';
@@ -68,13 +69,26 @@ final List<RouteBase> clientRoutes = [
   GoRoute(path: '/matching', builder: (_, _) => const MatchingScreen()),
   GoRoute(
     path: '/ride/new',
-    builder: (_, s) => RideRequestScreen(
-      kind: switch (s.uri.queryParameters['kind']) {
-        'tricycle_fret' => RideKind.tricycleFret,
-        'tricycle_passenger' => RideKind.tricyclePassagers,
-        _ => RideKind.zemidjan,
-      },
-    ),
+    redirect: (_, state) =>
+        state.uri.hasQuery &&
+            RouteContinuation.validate(state.uri.toString()) == null
+        ? '/'
+        : null,
+    builder: (_, state) {
+      final destination = RouteContinuation.validate(state.uri.toString());
+      final query = destination == null
+          ? const <String, String>{}
+          : Uri.parse(destination).queryParameters;
+      return RideRequestScreen(
+        kind: switch (query['kind']) {
+          'tricycle_fret' => RideKind.tricycleFret,
+          'tricycle_passenger' => RideKind.tricyclePassagers,
+          _ => RideKind.zemidjan,
+        },
+        departure: _ridePoint(query, 'departLat', 'departLon'),
+        arrival: _ridePoint(query, 'arriveeLat', 'arriveeLon'),
+      );
+    },
   ),
   GoRoute(
     path: '/nouvelle-demande',
@@ -84,10 +98,7 @@ final List<RouteBase> clientRoutes = [
       return NouvelleDemandeScreen(prestataire: provider);
     },
   ),
-  GoRoute(
-    path: '/mes-demandes',
-    builder: (_, _) => const MesDemandesScreen(),
-  ),
+  GoRoute(path: '/mes-demandes', builder: (_, _) => const MesDemandesScreen()),
   GoRoute(
     path: '/mes-demandes/:id',
     builder: (_, s) =>
@@ -103,3 +114,14 @@ final List<RouteBase> clientRoutes = [
     builder: (_, _) => const RideRequestScreen(),
   ),
 ];
+
+LatLng? _ridePoint(
+  Map<String, String> query,
+  String latitudeKey,
+  String longitudeKey,
+) {
+  final latitude = double.tryParse(query[latitudeKey] ?? '');
+  final longitude = double.tryParse(query[longitudeKey] ?? '');
+  if (latitude == null || longitude == null) return null;
+  return LatLng(latitude, longitude);
+}
