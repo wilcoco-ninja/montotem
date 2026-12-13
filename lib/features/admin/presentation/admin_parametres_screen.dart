@@ -16,6 +16,8 @@
 // statique embarqué, zéro octet réseau en attente) : elles ne se gèrent
 // pas depuis la console — ce choix est documenté dans l'écran.
 
+import 'dart:developer' as developer;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -25,6 +27,7 @@ import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 
 class AdminParametresScreen extends StatefulWidget {
   const AdminParametresScreen({super.key});
@@ -86,7 +89,8 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
       final lignes = await _sb
           .from('app_config')
           .select('key, value_int')
-          .inFilter('key', ['nuit_debut_heure', 'nuit_fin_heure']);
+          .inFilter('key', ['nuit_debut_heure', 'nuit_fin_heure'])
+          .timeout(adminRequestTimeout);
       if (!mounted) return;
       for (final l in lignes) {
         final v = (l['value_int'] as num?)?.toInt();
@@ -95,30 +99,40 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
         if (l['key'] == 'nuit_fin_heure') _fin = v;
       }
       if (mounted) setState(() {});
-    } catch (_) {
+    } catch (e, stackTrace) {
       // Silencieux : les défauts s'affichent.
+      developer.log(
+        'Lecture des paramètres du protocole nuit impossible',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AdminParametresScreen',
+      );
     }
   }
 
   Future<void> _enregistrerNuit() async {
     setState(() => _sauvegardeNuit = true);
     try {
-      await _sb.rpc(
-        'admin_set_config',
-        params: {
-          'p_key': 'nuit_debut_heure',
-          'p_value_int': _debut,
-          'p_note': 'Protocole nuit : heure de début (0-23)',
-        },
-      );
-      await _sb.rpc(
-        'admin_set_config',
-        params: {
-          'p_key': 'nuit_fin_heure',
-          'p_value_int': _fin,
-          'p_note': 'Protocole nuit : heure de fin (0-23)',
-        },
-      );
+      await _sb
+          .rpc(
+            'admin_set_config',
+            params: {
+              'p_key': 'nuit_debut_heure',
+              'p_value_int': _debut,
+              'p_note': 'Protocole nuit : heure de début (0-23)',
+            },
+          )
+          .timeout(adminRequestTimeout);
+      await _sb
+          .rpc(
+            'admin_set_config',
+            params: {
+              'p_key': 'nuit_fin_heure',
+              'p_value_int': _fin,
+              'p_note': 'Protocole nuit : heure de fin (0-23)',
+            },
+          )
+          .timeout(adminRequestTimeout);
       ModeNuit.regler(_debut, _fin);
       if (!mounted) return;
       _msg(
@@ -141,7 +155,8 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
           .from('fun_sondage')
           .select('id, question, actif, options:fun_sondage_option(libelle)')
           .order('created_at', ascending: false)
-          .limit(1);
+          .limit(1)
+          .timeout(adminRequestTimeout);
       if (!mounted) return;
       if (lignes.isEmpty) {
         setState(() {
@@ -163,8 +178,14 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
         _sondageId = l['id'] == null ? null : '${l['id']}';
         _chargementSondage = false;
       });
-    } catch (_) {
+    } catch (e, stackTrace) {
       if (mounted) setState(() => _chargementSondage = false);
+      developer.log(
+        'Lecture du sondage admin impossible',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AdminParametresScreen',
+      );
     }
   }
 
@@ -184,10 +205,12 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
     }
     setState(() => _creationSondage = true);
     try {
-      await _sb.rpc(
-        'admin_sondage_creer',
-        params: {'p_question': q, 'p_options': opts},
-      );
+      await _sb
+          .rpc(
+            'admin_sondage_creer',
+            params: {'p_question': q, 'p_options': opts},
+          )
+          .timeout(adminRequestTimeout);
       _question.clear();
       for (final c in _options) {
         c.clear();
@@ -206,7 +229,9 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
     final id = _sondageId;
     if (id == null) return;
     try {
-      await _sb.rpc('admin_sondage_clore', params: {'p_id': id});
+      await _sb
+          .rpc('admin_sondage_clore', params: {'p_id': id})
+          .timeout(adminRequestTimeout);
       if (!mounted) return;
       _msg('Sondage clôturé.');
       await _chargerSondage();

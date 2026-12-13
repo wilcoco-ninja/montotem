@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
+
 /// Pilotage finance cote administrateur : devises, zones, regles de
 /// commission, plafond de dette cash (app_config) et grand livre
 /// append-only.
@@ -29,7 +31,9 @@ class AdminFinanceService {
   /// minor_units (0 ou 2), rounding_mode, symbole.
   Future<List<Map<String, dynamic>>> listerDevises() async {
     try {
-      return _liste(await _sb.from('devises').select().order('position'));
+      return _liste(
+        await avecDelaiAdmin(_sb.from('devises').select().order('position')),
+      );
     } on PostgrestException catch (e) {
       throw Exception('Devises indisponibles : ${e.message}');
     }
@@ -38,7 +42,9 @@ class AdminFinanceService {
   /// Zones de service : pays / ville(s) -> devise_code (script finance/11).
   Future<List<Map<String, dynamic>>> listerZones() async {
     try {
-      return _liste(await _sb.from('zones').select().order('code'));
+      return _liste(
+        await avecDelaiAdmin(_sb.from('zones').select().order('code')),
+      );
     } on PostgrestException catch (e) {
       throw Exception('Zones indisponibles : ${e.message}');
     }
@@ -50,17 +56,19 @@ class AdminFinanceService {
   /// fonction n'est pas deploree, pour ne jamais vider l'onglet.
   Future<List<Map<String, dynamic>>> listerReglesCommission() async {
     try {
-      final data = await _sb.rpc('admin_list_commission_rules');
+      final data = await avecDelaiAdmin(_sb.rpc('admin_list_commission_rules'));
       return _liste(data);
     } on PostgrestException catch (e) {
       if (e.code == '42883' || e.code == 'PGRST202') {
         try {
           return _liste(
-            await _sb
-                .from('commission_rules')
-                .select()
-                .order('service_category')
-                .order('provider_kind'),
+            await avecDelaiAdmin(
+              _sb
+                  .from('commission_rules')
+                  .select()
+                  .order('service_category')
+                  .order('provider_kind'),
+            ),
           );
         } on PostgrestException catch (e2) {
           throw Exception(
@@ -79,9 +87,8 @@ class AdminFinanceService {
   /// l'onglet Synthese affiche alors un message explicite.
   Future<Map<String, dynamic>> resumeFinancier(int jours) async {
     try {
-      final data = await _sb.rpc(
-        'admin_finance_summary',
-        params: {'p_days': jours},
+      final data = await avecDelaiAdmin(
+        _sb.rpc('admin_finance_summary', params: {'p_days': jours}),
       );
       return Map<String, dynamic>.from(data as Map);
     } on PostgrestException catch (e) {
@@ -94,11 +101,28 @@ class AdminFinanceService {
   /// l'onglet Commissions reste utilisable avec la liste brute.
   Future<Map<String, dynamic>> resumeCommission() async {
     try {
-      final data = await _sb.rpc('admin_commission_summary');
+      final data = await avecDelaiAdmin(_sb.rpc('admin_commission_summary'));
       return Map<String, dynamic>.from(data as Map);
     } on PostgrestException catch (e) {
       if (e.code == '42883' || e.code == 'PGRST202') return <String, dynamic>{};
       throw Exception('Resume commissions indisponible : ${e.message}');
+    }
+  }
+
+  /// Lecture consolidée des anomalies financières pour le back-office.
+  /// Aucun état métier n'est décidé côté Flutter : les comptages et les
+  /// écarts sont calculés par PostgreSQL avec la garde administrateur.
+  Future<Map<String, dynamic>> chargerAnomaliesFinancieres() async {
+    try {
+      final data = await avecDelaiAdmin(
+        _sb.rpc('admin_financial_reconciliation'),
+      );
+      return Map<String, dynamic>.from(data as Map);
+    } on PostgrestException catch (e) {
+      if (e.code == '42883' || e.code == 'PGRST202') {
+        return <String, dynamic>{};
+      }
+      throw Exception('Réalisation financière indisponible : ${e.message}');
     }
   }
 
@@ -113,17 +137,19 @@ class AdminFinanceService {
     String? note,
   }) async {
     try {
-      await _sb.rpc(
-        'admin_upsert_commission_rule',
-        params: {
-          'p_id': id,
-          'p_service_category': serviceCategory,
-          'p_provider_kind': providerKind,
-          'p_vehicle_type': vehicleType,
-          'p_pct': pct,
-          'p_actif': actif,
-          'p_note': note,
-        },
+      await avecDelaiAdmin(
+        _sb.rpc(
+          'admin_upsert_commission_rule',
+          params: {
+            'p_id': id,
+            'p_service_category': serviceCategory,
+            'p_provider_kind': providerKind,
+            'p_vehicle_type': vehicleType,
+            'p_pct': pct,
+            'p_actif': actif,
+            'p_note': note,
+          },
+        ),
       );
     } on PostgrestException catch (e) {
       if (e.code == '42883' || e.code == 'PGRST202') {
@@ -139,7 +165,9 @@ class AdminFinanceService {
   /// Supprime une regle de commission (RPC 043).
   Future<void> supprimerRegle(String id) async {
     try {
-      await _sb.rpc('admin_delete_commission_rule', params: {'p_id': id});
+      await avecDelaiAdmin(
+        _sb.rpc('admin_delete_commission_rule', params: {'p_id': id}),
+      );
     } on PostgrestException catch (e) {
       if (e.code == '42883' || e.code == 'PGRST202') {
         throw Exception(
@@ -166,10 +194,9 @@ class AdminFinanceService {
   /// Lecture des cles entieres d'app_config (sans RLS : lecture accessible).
   Future<Map<String, int>> chargerConfigCles(List<String> cles) async {
     try {
-      final rows = await _sb
-          .from('app_config')
-          .select('key, value_int')
-          .inFilter('key', cles);
+      final rows = await avecDelaiAdmin(
+        _sb.from('app_config').select('key, value_int').inFilter('key', cles),
+      );
       return {
         for (final r in _liste(rows))
           '${r['key']}': ((r['value_int'] as num?)?.toInt() ?? 0),
@@ -179,33 +206,17 @@ class AdminFinanceService {
     }
   }
 
-  /// Ecrit une cle entiere d'app_config via `admin_set_config` (script 14).
-  /// Repli : upsert direct (app_config n'a pas de RLS, mais la borne
-  /// is_admin() du RPC reste preferenciale).
+  /// Écrit une clé autorisée exclusivement via le RPC serveur audité.
   Future<void> definirConfigInt(String cle, int valeur, {String? note}) async {
     try {
-      await _sb.rpc(
-        'admin_set_config',
-        params: {'p_key': cle, 'p_value_int': valeur, 'p_note': note},
+      await avecDelaiAdmin(
+        _sb.rpc(
+          'admin_set_config',
+          params: {'p_key': cle, 'p_value_int': valeur, 'p_note': note},
+        ),
       );
     } on PostgrestException catch (e) {
-      if (e.code == '42883' || e.code == 'PGRST202') {
-        try {
-          await _sb.from('app_config').upsert({
-            'key': cle,
-            'value_int': valeur,
-            'note': ?note,
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          });
-        } on PostgrestException catch (e2) {
-          throw Exception(
-            'Ecriture impossible (RPC admin_set_config absent, script 14) : '
-            '${e2.message}',
-          );
-        }
-      } else {
-        throw Exception('Ecriture impossible : ${_msgConfig(e)}');
-      }
+      throw Exception('Ecriture impossible : ${_msgConfig(e)}');
     }
   }
 
@@ -225,21 +236,25 @@ class AdminFinanceService {
   Future<List<Map<String, dynamic>>> chargerLedger({int limite = 300}) async {
     try {
       return _liste(
-        await _sb
-            .from('ledger_entries')
-            .select('*, provider:providers(business_name, metier)')
-            .order('id', ascending: false)
-            .limit(limite),
+        await avecDelaiAdmin(
+          _sb
+              .from('ledger_entries')
+              .select('*, provider:providers(business_name, metier)')
+              .order('id', ascending: false)
+              .limit(limite),
+        ),
       );
     } on PostgrestException catch (e) {
       if (_estRelationCasse(e)) {
         try {
           return _liste(
-            await _sb
-                .from('ledger_entries')
-                .select()
-                .order('id', ascending: false)
-                .limit(limite),
+            await avecDelaiAdmin(
+              _sb
+                  .from('ledger_entries')
+                  .select()
+                  .order('id', ascending: false)
+                  .limit(limite),
+            ),
           );
         } on PostgrestException catch (_) {}
       }
@@ -251,11 +266,13 @@ class AdminFinanceService {
   Future<List<Map<String, dynamic>>> listerPrestataires() async {
     try {
       return _liste(
-        await _sb
-            .from('providers')
-            .select('id, business_name, metier, ville')
-            .order('business_name')
-            .limit(300),
+        await avecDelaiAdmin(
+          _sb
+              .from('providers')
+              .select('id, business_name, metier, ville')
+              .order('business_name')
+              .limit(300),
+        ),
       );
     } on PostgrestException catch (e) {
       throw Exception('Prestataires indisponibles : ${e.message}');
@@ -275,17 +292,27 @@ class AdminFinanceService {
     String? note,
   }) async {
     try {
-      await _sb.rpc(
-        'admin_ajuster_ledger',
-        params: {
-          'p_provider': providerId,
-          'p_devise': deviseCode,
-          'p_montant_minor': montantMinor,
-          'p_kind': kind,
-          'p_note': note,
-          'p_client_request_id': clientRequestId,
-        },
+      await avecDelaiAdmin(
+        _sb.rpc(
+          'admin_ajuster_ledger',
+          params: {
+            'p_provider': providerId,
+            'p_devise': deviseCode,
+            'p_montant_minor': montantMinor,
+            'p_kind': kind,
+            'p_note': note,
+            'p_client_request_id': clientRequestId,
+          },
+        ),
       );
+      await _journaliser('admin_ajuster_ledger', providerId, {
+        'provider_id': providerId,
+        'devise': deviseCode,
+        'montant_minor': montantMinor,
+        'kind': kind,
+        'client_request_id': clientRequestId,
+        'note': note,
+      });
     } on PostgrestException catch (e) {
       if (e.code == '42883' || e.code == 'PGRST202') {
         throw Exception(
@@ -294,6 +321,26 @@ class AdminFinanceService {
         );
       }
       throw Exception(_msgLedger(e));
+    }
+  }
+
+  Future<void> _journaliser(
+    String action,
+    String cible,
+    Map<String, dynamic> details,
+  ) async {
+    try {
+      await avecDelaiAdmin(
+        _sb.rpc(
+          'journaliser_action_admin',
+          params: {'p_action': action, 'p_cible': cible, 'p_details': details},
+        ),
+      );
+    } on PostgrestException catch (_) {
+      // L'écriture finance reste une écriture serveur; l'audit est journalisé
+      // dès que la RPC append-only existe. Un échec ne doit jamais masquer
+      // l'exécution validée ni proposer un retrait comme succès silencieux.
+      rethrow;
     }
   }
 

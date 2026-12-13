@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../theme/totem_palette.dart';
 
 /// Kit visuel de l'espace CLIENT MONTOTEM.
@@ -9,7 +10,7 @@ import '../theme/totem_palette.dart';
 /// les copier) :
 ///  - fonds calmes, cartes à plat avec un simple filet (pas d'ombres lourdes) ;
 ///  - un seul accent (la couleur primaire du thème client) ;
-///  - gros titres francs, texte courant en 15 px, zones tactiles ≥ 48 dp ;
+///  - gros titres francs, texte courant en 15 px, zones tactiles ≥ 52 dp ;
 ///  - la carte et les actions principales d'abord, le reste disparaît.
 
 // ---------------------------------------------------------------------------
@@ -23,7 +24,7 @@ class ClientCard extends StatelessWidget {
     this.onTap,
     this.padding = const EdgeInsets.all(16),
     this.color,
-    this.radius = 20,
+    this.radius = AppTheme.radiusLg,
     this.borderColor,
   });
 
@@ -98,7 +99,7 @@ class ClientSectionTitle extends StatelessWidget {
             TextButton(
               onPressed: onAction,
               style: TextButton.styleFrom(
-                minimumSize: const Size(48, 40),
+                minimumSize: const Size(AppTheme.minTap, AppTheme.minTap),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 foregroundColor: scheme.primary,
               ),
@@ -253,7 +254,7 @@ class ClientServiceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final fg = context.readable(color);
-    final radius = BorderRadius.circular(22);
+    final radius = BorderRadius.circular(AppTheme.radiusLg);
     return Semantics(
       button: true,
       label: '$label. $subtitle',
@@ -366,7 +367,7 @@ class ClientChip extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
+              constraints: const BoxConstraints(minHeight: AppTheme.minTap),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
@@ -405,7 +406,7 @@ class ClientRoundButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onTap,
-    this.size = 48,
+    this.size = AppTheme.minTap,
   });
 
   final IconData icon;
@@ -416,6 +417,7 @@ class ClientRoundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final diameter = size.clamp(AppTheme.minTap, 58.0).toDouble();
     return Tooltip(
       message: tooltip,
       child: DecoratedBox(
@@ -436,8 +438,8 @@ class ClientRoundButton extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: SizedBox(
-              width: size,
-              height: size,
+              width: diameter,
+              height: diameter,
               child: Icon(icon, size: 24, color: scheme.onSurface),
             ),
           ),
@@ -495,7 +497,19 @@ class ClientAvatar extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Mon compte',
-      child: InkResponse(onTap: onTap, radius: radius + 8, child: avatar),
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox.square(
+            dimension: AppTheme.buttonHeight,
+            child: Center(child: avatar),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -529,7 +543,7 @@ class ClientListRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
+        constraints: const BoxConstraints(minHeight: AppTheme.buttonHeight),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
@@ -817,6 +831,7 @@ class ClientIntentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final textColor = context.readable(color);
     return Semantics(
       button: true,
       label: '$titre. $etiquette. $sousTitre',
@@ -848,7 +863,7 @@ class ClientIntentTile extends StatelessWidget {
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
                       letterSpacing: 0.8,
-                      color: color,
+                      color: textColor,
                     ),
                   ),
                   const SizedBox(height: 2),

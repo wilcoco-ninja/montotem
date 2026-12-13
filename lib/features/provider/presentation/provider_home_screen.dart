@@ -34,7 +34,8 @@ import '../../wallet/data/wallet_service.dart';
 import 'provider_routes.dart';
 import 'widgets/provider_gains_sheet.dart';
 import 'widgets/provider_wallet_card.dart';
-import 'widgets/provider_momo_sheet.dart';
+
+import 'package:montotem/features/requests/presentation/widgets/provider_momo_sheet.dart';
 
 /// Accueil prestataire : carte plein écran, pastille de gains, panneau
 /// coulissant (statut, indicateurs, raccourcis) et popup de demande entrante.
@@ -676,8 +677,6 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                     },
                   ),
                   const SizedBox(width: 8),
-                  _rondSos(),
-                  const SizedBox(width: 8),
                   _PastilleGains(
                     montant: _gainsDepuis(_aujourdhui),
                     onTap: _ouvrirGains,
@@ -835,29 +834,6 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  /// Bouton SOS : cercle rouge plein, identifiable instantanément en
-  /// situation de stress (couleur universelle de l'urgence).
-  Widget _rondSos() {
-    return Material(
-      color: AppColors.emergency,
-      elevation: 5,
-      shadowColor: Totem.nuit.withValues(alpha: 0.45),
-      shape: const CircleBorder(),
-      child: Tooltip(
-        message: 'Urgence SOS. Ouvrir les secours',
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => _aller('/provider/sos'),
-          child: const SizedBox(
-            width: 54,
-            height: 54,
-            child: Icon(Icons.emergency_rounded, size: 28, color: Colors.white),
-          ),
         ),
       ),
     );

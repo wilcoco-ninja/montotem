@@ -46,7 +46,7 @@ declare
     'cancel_mission(uuid,text)','send_mission_message(uuid,text)',
     'submit_review(uuid,integer,text)','submit_provider_report(uuid,uuid,text,text)',
     'reject_mission_payment(uuid,text)',
-    'declare_mission_payment(uuid,text,text,text,text)','confirm_mission_payment(uuid)',
+    'declare_mission_payment(uuid,text,text,text,text,text)','confirm_mission_payment(uuid)',
     'apply_travel_commission(uuid,integer,uuid)','check_wallet_block(uuid)',
     'create_ride(text,double precision,double precision,double precision,double precision,integer,text,text,text)',
     'ride_action(uuid,text,integer,text)','ride_details(uuid)','my_rides()',

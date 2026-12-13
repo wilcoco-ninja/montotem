@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart'; // ✅ corrigé
 import 'package:go_router/go_router.dart';
 
+import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
@@ -10,7 +11,14 @@ import 'package:montotem/features/auth/data/quick_auth_service.dart';
 /// Pré-rempli quand l'inscription vient de Google ou Facebook.
 /// Route : /register/quick/name
 class QuickNameScreen extends StatefulWidget {
-  const QuickNameScreen({super.key});
+  const QuickNameScreen({
+    super.key,
+    this.destination,
+    this.onProfileUpdated,
+  });
+
+  final String? destination;
+  final void Function()? onProfileUpdated;
 
   @override
   State<QuickNameScreen> createState() => _QuickNameScreenState();
@@ -52,7 +60,8 @@ class _QuickNameScreenState extends State<QuickNameScreen> {
         firstName: _prenom.text,
         lastName: _nom.text,
       );
-      if (mounted) context.go('/');
+      widget.onProfileUpdated?.call();
+      if (mounted) context.go(RouteContinuation.resume(widget.destination));
     } on QuickAuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -66,7 +75,11 @@ class _QuickNameScreenState extends State<QuickNameScreen> {
       title: 'Votre nom',
       subtitle: 'Comment doit-on vous appeler ?',
       icon: Icons.person_outline_rounded,
-      onBack: _loading ? null : () => context.go('/login'),
+      onBack: _loading
+          ? null
+          : () => context.go(
+              RouteContinuation.append('/login', widget.destination),
+            ),
       child: Form(
         key: _formKey,
         child: Column(

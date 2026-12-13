@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 
 /// Poste de travail admin « Tarifs & prix ».
 ///
@@ -135,7 +136,8 @@ class _AdminTariffsScreenState extends State<AdminTariffsScreen> {
       final rows = await _sb
           .from('app_config')
           .select('key, value_int')
-          .inFilter('key', _champs.map((c) => c.key).toList(growable: false));
+          .inFilter('key', _champs.map((c) => c.key).toList(growable: false))
+          .timeout(adminRequestTimeout);
       final valeurs = <String, int>{};
       for (final row in (rows as List)) {
         final k = '${row['key']}';
@@ -172,10 +174,16 @@ class _AdminTariffsScreenState extends State<AdminTariffsScreen> {
         cles.add(MapEntry(c.key, v));
       }
       for (final cle in cles) {
-        await _sb.rpc(
-          'admin_set_config',
-          params: {'p_key': cle.key, 'p_value_int': cle.value, 'p_note': null},
-        );
+        await _sb
+            .rpc(
+              'admin_set_config',
+              params: {
+                'p_key': cle.key,
+                'p_value_int': cle.value,
+                'p_note': null,
+              },
+            )
+            .timeout(adminRequestTimeout);
       }
       if (!mounted) return;
       setState(() => _enregistrement = false);

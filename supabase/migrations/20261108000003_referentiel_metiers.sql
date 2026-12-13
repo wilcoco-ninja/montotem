@@ -45,7 +45,7 @@ on conflict (code) do nothing;
 
 -- -----------------------------------------------------------------------------
 -- 2. Rattrapage des compétences ajoutées par les scripts manuels F-22/F-23 :
---    en base FRAÎCHE (ci.yml, supabase db reset) seules les 13 compétences de
+--    en base fraîche distante seules les 13 compétences de
 --    20260415000001 existent ; l'insertion de competence_metier ci-dessous
 --    référence 6 codes supplémentaires (SQLSTATE 23503 sinon). Insertion
 --    verbatim, idempotente (no-op si F-22/F-23 déjà passés).

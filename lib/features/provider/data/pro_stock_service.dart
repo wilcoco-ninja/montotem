@@ -3,6 +3,9 @@ import 'dart:developer' as developer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/features/requests/domain/mission_invoice.dart';
+
+export 'package:montotem/features/requests/domain/mission_invoice.dart';
 
 /// Données « Mon stock de pièces » (phase R6, points B + C + E) — stock
 /// STRICTEMENT PRIVÉ du prestataire.
@@ -119,38 +122,6 @@ class ProStockEtat {
     }
     return 0;
   }
-}
-
-/// Une ligne de facture « pièce » d'une mission (état neuf/occasion +
-/// quantité). Source de la section facture, côté prestataire ET client.
-class LigneFactureMission {
-  const LigneFactureMission({
-    required this.pieceCode,
-    required this.libelle,
-    required this.etat,
-    required this.quantite,
-    required this.annule,
-  });
-
-  factory LigneFactureMission.fromJson(Map<String, dynamic> j) =>
-      LigneFactureMission(
-        pieceCode: (j['piece_code'] as String?) ?? '',
-        libelle:
-            (j['libelle'] as String?) ?? ((j['piece_code'] as String?) ?? ''),
-        etat: (j['etat'] as String?) ?? 'neuf',
-        quantite: (j['quantite'] as num?)?.toInt() ?? 0,
-        annule: j['annule_le'] != null,
-      );
-
-  final String pieceCode;
-  final String libelle;
-
-  /// 'neuf' | 'occasion'
-  final String etat;
-  final int quantite;
-  final bool annule;
-
-  String get libelleEtat => etat == 'occasion' ? 'Occasion' : 'Neuf';
 }
 
 /// Résultat d'une écriture de stock.

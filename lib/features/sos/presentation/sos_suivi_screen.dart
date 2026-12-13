@@ -426,6 +426,23 @@ class _CarteIntervention extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text('Statut : ${i.statut.libelle}'),
+            if (i.contactName != null || i.contactPhone != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Contact de l’intervention',
+                style: theme.textTheme.titleSmall,
+              ),
+              if (i.contactName != null && i.contactName!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(i.contactName!),
+                ),
+              if (i.contactPhone != null && i.contactPhone!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: SelectableText(i.contactPhone!),
+                ),
+            ],
             if (i.repereLocal != null && i.repereLocal!.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),

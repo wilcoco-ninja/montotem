@@ -13,24 +13,8 @@ AuthSnapshot _role(String role, {bool complete = true, bool admin = false}) =>
     );
 
 void main() {
-  setUp(() {
-    RouteGuard.decouverteValidee = false;
-  });
-
   group('RouteGuard — visiteur non connecté', () {
-    test('le visiteur de l’app client ouvre sur l’écran de découverte', () {
-      expect(
-        RouteGuard.decide(
-          location: '/',
-          flavor: AppFlavor.client,
-          auth: _visiteur(),
-        ),
-        '/decouverte',
-      );
-    });
-
-    test('une fois la découverte validée, la carte redevient publique', () {
-      RouteGuard.decouverteValidee = true;
+    test('le visiteur de l’app client ouvre directement sur la carte', () {
       expect(
         RouteGuard.decide(
           location: '/',
@@ -55,36 +39,36 @@ void main() {
       }
     });
 
-    test('espace driver forcé → /driver/login', () {
+    test('espace driver forcé → racine client', () {
       expect(
         RouteGuard.decide(
           location: '/driver/home',
           flavor: AppFlavor.client,
           auth: _visiteur(),
         ),
-        '/driver/login',
+        '/',
       );
     });
 
-    test('espace prestataire forcé → /pro/login', () {
+    test('espace prestataire forcé → racine client', () {
       expect(
         RouteGuard.decide(
           location: '/provider/home',
           flavor: AppFlavor.client,
           auth: _visiteur(),
         ),
-        '/pro/login',
+        '/',
       );
     });
 
-    test('console admin forcée → /admin/login', () {
+    test('console admin forcée → racine client', () {
       expect(
         RouteGuard.decide(
           location: '/admin/dashboard',
           flavor: AppFlavor.client,
           auth: _visiteur(),
         ),
-        '/admin/login',
+        '/',
       );
     });
 
@@ -127,7 +111,7 @@ void main() {
     });
 
     test('routes publiques ouvertes à tous', () {
-      for (final loc in ['/sos', '/emergency', '/assistant/panne', '/join']) {
+      for (final loc in ['/sos', '/emergency']) {
         expect(
           RouteGuard.decide(
             location: loc,
@@ -139,6 +123,36 @@ void main() {
         );
       }
     });
+
+    test(
+      'assistant SOS public aux visiteurs client puis protège le profil',
+      () {
+        expect(
+          RouteGuard.decide(
+            location: '/assistant/panne',
+            flavor: AppFlavor.client,
+            auth: _visiteur(),
+          ),
+          isNull,
+        );
+        expect(
+          RouteGuard.decide(
+            location: '/assistant/panne',
+            flavor: AppFlavor.client,
+            auth: _role('client'),
+          ),
+          isNull,
+        );
+        expect(
+          RouteGuard.decide(
+            location: '/assistant/panne',
+            flavor: AppFlavor.client,
+            auth: _role('client', complete: false),
+          ),
+          '/register/client',
+        );
+      },
+    );
 
     test('/explore renvoie à la carte', () {
       expect(
@@ -180,36 +194,36 @@ void main() {
       );
     });
 
-    test('espace driver interdit → /home', () {
+    test('espace driver interdit → racine client', () {
       expect(
         RouteGuard.decide(
           location: '/driver/home',
           flavor: AppFlavor.client,
           auth: client,
         ),
-        '/home',
+        '/',
       );
     });
 
-    test('espace prestataire interdit → /home', () {
+    test('espace prestataire interdit → racine client', () {
       expect(
         RouteGuard.decide(
           location: '/provider/wallet',
           flavor: AppFlavor.client,
           auth: client,
         ),
-        '/home',
+        '/',
       );
     });
 
-    test('console admin interdite → /home', () {
+    test('console admin interdite → racine client', () {
       expect(
         RouteGuard.decide(
           location: '/admin/users',
           flavor: AppFlavor.client,
           auth: client,
         ),
-        '/home',
+        '/',
       );
     });
   });
@@ -217,12 +231,8 @@ void main() {
   group('RouteGuard — prestataire connecté', () {
     final provider = _role('provider');
 
-    test('espaces driver et prestataire autorisés', () {
-      for (final loc in [
-        '/driver/home',
-        '/provider/home',
-        '/provider/wallet',
-      ]) {
+    test('le flavor Pro autorise son espace et refuse celui du Driver', () {
+      for (final loc in ['/provider/home', '/provider/wallet']) {
         expect(
           RouteGuard.decide(
             location: loc,
@@ -233,6 +243,33 @@ void main() {
           reason: loc,
         );
       }
+      expect(
+        RouteGuard.decide(
+          location: '/driver/home',
+          flavor: AppFlavor.pro,
+          auth: provider,
+        ),
+        '/pro/login',
+      );
+    });
+
+    test('le flavor Driver refuse les routes de l’espace Pro', () {
+      expect(
+        RouteGuard.decide(
+          location: '/provider/home',
+          flavor: AppFlavor.driver,
+          auth: provider,
+        ),
+        '/driver/login',
+      );
+      expect(
+        RouteGuard.decide(
+          location: '/driver/home',
+          flavor: AppFlavor.driver,
+          auth: provider,
+        ),
+        isNull,
+      );
     });
 
     test('écrans client interdits → /pro/login', () {
@@ -289,7 +326,7 @@ void main() {
       );
     });
 
-    test('web : écrans client interdits → console', () {
+    test('l’app client ne donne pas accès à la console admin sur le web', () {
       expect(
         RouteGuard.decide(
           location: '/ride/new',
@@ -297,7 +334,16 @@ void main() {
           auth: _role('admin', admin: true),
           isWeb: true,
         ),
-        '/admin/dashboard',
+        '/',
+      );
+      expect(
+        RouteGuard.decide(
+          location: '/admin/dashboard',
+          flavor: AppFlavor.client,
+          auth: _role('admin', admin: true),
+          isWeb: true,
+        ),
+        '/',
       );
     });
 
@@ -324,14 +370,14 @@ void main() {
   });
 
   group('RouteGuard — profil incomplet dans les autres apps', () {
-    test('app Pro : prestataire incomplet → /register/provider', () {
+    test('app Pro : prestataire incomplet → inscription dépannage', () {
       expect(
         RouteGuard.decide(
           location: '/',
           flavor: AppFlavor.pro,
           auth: _role('provider', complete: false),
         ),
-        '/register/provider',
+        '/register/provider/depannage',
       );
     });
 
@@ -393,17 +439,19 @@ void main() {
       );
     });
 
-    test(
-      'role illisible : accès client non bloqué, espaces étrangers fermés',
-      () {
-        final snapshot = _role('');
+    test('rôle absent ou illisible : les routes protégées sont fermées', () {
+      for (final role in <String?>['', null]) {
+        final snapshot = AuthSnapshot.utilisateur(
+          role: role,
+          inscriptionComplete: true,
+        );
         expect(
           RouteGuard.decide(
             location: '/ride/new',
             flavor: AppFlavor.client,
             auth: snapshot,
           ),
-          isNull,
+          '/login',
         );
         expect(
           RouteGuard.decide(
@@ -413,7 +461,7 @@ void main() {
           ),
           '/driver/login',
         );
-      },
-    );
+      }
+    });
   });
 }

@@ -1,3 +1,4 @@
+
 # MonTotem
 
 Application Flutter d'assistance et de dépannage routier au Bénin (SOS panne,
@@ -45,31 +46,45 @@ supabase/
   config.toml            Configuration locale Supabase
 
 assets/
-  .env                   Variables d'environnement (clés PUBLIQUES uniquement)
   emergency_numbers.json Numéros d'urgence locaux
   images/                Ressources graphiques
 ```
 
-## Variables d'environnement
+## Variables de build
 
-Copier `.env.example` vers `assets/.env` :
+L'application ne charge plus aucun fichier `.env` dans ses assets. Les seules
+valeurs Supabase nécessaires au client sont injectées au build avec
+`--dart-define` :
 
-```bash
-cp .env.example assets/.env
+```powershell
+flutter run -d chrome -t lib/main_client.dart `
+  --dart-define=SUPABASE_URL=https://PROJECT.supabase.co `
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=PUBLIC_KEY
 ```
+
+Remplacez les deux valeurs d'exemple par l'URL et la clé publishable du projet.
+Sans ces options, l'application affiche « Configuration Supabase absente ».
 
 | Variable | Rôle | Publique ? |
 | --- | --- | --- |
 | `SUPABASE_URL` | URL du projet Supabase | Oui |
-| `SUPABASE_ANON_KEY` | Clé anon/publishable Supabase (RLS active) | Oui |
-| `KKIAPAY_PUBLIC_KEY` | Clé publique SDK KKiaPay | Oui |
-| `KKIAPAY_SANDBOX` | `true` en test, `false` en production | Oui |
-| `GOOGLE_LOGIN_ENABLED` | Active/désactive le bouton Google sans recompiler | Oui |
+| `SUPABASE_PUBLISHABLE_KEY` | Clé publishable Supabase (RLS active) | Oui |
+| `SUPABASE_ANON_KEY` | Ancien nom accepté pour compatibilité | Oui |
+| `GOOGLE_LOGIN_ENABLED` | Active/désactive le bouton Google au build | Oui |
 
-`assets/.env` est embarqué dans le bundle : **jamais** de `service_role`, de clé
-secrète KKiaPay ou d'identifiant R2 dedans. Les secrets serveur vivent dans les
-Edge Functions (Supabase secrets) et la configuration Supabase, pas dans le
-dépôt.
+Les secrets serveur (Moneroo, webhook, service role, SMTP) restent uniquement
+dans les Supabase Secrets ou les variables d'environnement du serveur.
+
+## Migrations Supabase
+
+Toutes les opérations base de données sont limitées au projet distant lié
+`montotem` (`zyjivkpmgzucfiubhbsg`). Ne jamais utiliser une stack Docker,
+PostgreSQL local, `supabase start` ou `supabase db reset`.
+
+```bash
+supabase migration list --remote
+supabase db push --remote --include-all
+```
 
 ## Configuration SMTP (e-mails de confirmation)
 
@@ -90,10 +105,8 @@ Supabase hébergé.
 
 Deux endroits à configurer, avec les mêmes valeurs :
 
-1. **Supabase local/CLI** : `supabase/config.toml` lit
-   `env(SUPABASE_SMTP_HOST/USER/PASS/ADMIN_EMAIL)` depuis le `.env` à la racine
-   du projet.
-2. **Supabase hébergé** : Authentication → Emails → SMTP Settings (le
+1. **Configuration Supabase distante** : Authentication → Emails → SMTP Settings
+   dans le projet `montotem` (`zyjivkpmgzucfiubhbsg`) (le
    `config.toml` ne configure pas le projet cloud). Y copier aussi le template
    de confirmation (`supabase/templates/confirmation_email.html`, code
    `{{ .Token }}` en français), l'expiration OTP (10 min) et la fréquence de
@@ -133,21 +146,44 @@ concerne que les environnements neufs (staging, reconstruction).
 Chaque espace démarre directement dans son parcours grâce à son point
 d'entrée dédié :
 
-```bash
+Les options `--dart-define` de la section précédente sont requises pour chaque
+commande `flutter run` et `flutter build`.
+
+```powershell
 flutter pub get
 
-# Client (automobiliste)
-flutter run -t lib/main_client.dart
+# Client (automobiliste, Chrome)
+flutter run -d chrome -t lib/main_client.dart `
+  --dart-define=SUPABASE_URL=https://PROJECT.supabase.co `
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=PUBLIC_KEY
 
 # Conducteur (zem / tricycle)
-flutter run -t lib/main_driver.dart
+flutter run -t lib/main_driver.dart `
+  --dart-define=SUPABASE_URL=https://PROJECT.supabase.co `
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=PUBLIC_KEY
 
 # Prestataire (travailleur express)
-flutter run -t lib/main_pro.dart
+flutter run -t lib/main_pro.dart `
+  --dart-define=SUPABASE_URL=https://PROJECT.supabase.co `
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=PUBLIC_KEY
 
 # Admin (opérateur)
-flutter run -t lib/main_admin.dart
+flutter run -t lib/main_admin.dart `
+  --dart-define=SUPABASE_URL=https://PROJECT.supabase.co `
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=PUBLIC_KEY
 ```
+
+Si l'attachement Chrome/Edge échoue dans DWDS sur `WebkitDebugger.enable`,
+le mode serveur permet de lancer l'application sans l'attachement du débogueur
+du navigateur :
+
+```powershell
+flutter run -d web-server -t lib/main_client.dart --web-port=8080 `
+  --dart-define=SUPABASE_URL=https://PROJECT.supabase.co `
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=PUBLIC_KEY
+```
+
+Ouvrez ensuite `http://localhost:8080` dans le navigateur.
 
 Pour générer un APK par flavor :
 

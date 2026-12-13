@@ -120,7 +120,8 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
   }
 
   Future<void> _rejeterPrestataire(String id, String nom) async {
-    final confirme = await showDialog<bool>(
+    final controller = TextEditingController();
+    final motif = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -128,18 +129,34 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
           'Rejeter le dossier de $nom ?',
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
-        content: const Text(
-          'Le prestataire ne pourra pas recevoir de missions sur la plateforme MonTotem. '
-          'Vous pourrez réévaluer ou l’approuver ultérieurement.',
-          style: TextStyle(fontSize: 15, height: 1.4),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Le prestataire ne pourra pas recevoir de missions sur la plateforme MonTotem.',
+              style: TextStyle(fontSize: 15, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Motif obligatoire',
+                hintText: 'Ex. : identité ou justificatif non conforme',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(context),
             child: const Text('Annuler'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.emergencyStrong,
             ),
@@ -148,12 +165,17 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
         ],
       ),
     );
+    controller.dispose();
 
-    if (confirme != true || !mounted) return;
+    if (motif == null || motif.isEmpty) {
+      if (mounted) _afficherMessage('Indiquez un motif de rejet.', erreur: true);
+      return;
+    }
+    if (!mounted) return;
 
     setState(() => _actionEnCoursId = id);
     try {
-      await _adminService.rejeterPrestataire(id);
+      await _adminService.rejeterPrestataire(id, motif: motif);
       _afficherMessage('Dossier de $nom rejeté.', erreur: true);
       await _chargerDonnees(silencieux: true);
     } catch (e) {

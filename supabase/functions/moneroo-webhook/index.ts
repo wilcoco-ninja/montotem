@@ -1,32 +1,16 @@
 import { serviceClient } from "../_shared/clients.ts";
-import { verifyPayment } from "../_shared/moneroo.ts";
+import {
+  verifyPayment,
+  verifyWebhookSignature,
+} from "../_shared/moneroo.ts";
 import { json } from "../_shared/http.ts";
 
 const PAYMENT_ID = /^[A-Za-z0-9_\-]{4,64}$/;
 
-function safeEqual(a: string, b: string): boolean {
-  const ea = new TextEncoder().encode(a);
-  const eb = new TextEncoder().encode(b);
-  if (ea.length !== eb.length) return false;
-  let diff = 0;
-  for (let i = 0; i < ea.length; i++) diff |= ea[i] ^ eb[i];
-  return diff === 0;
-}
-
-/** HMAC-SHA256 hexadécimal du payload (doc officielle Moneroo). */
-async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
-  const encoded = new TextEncoder().encode(payload);
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign("HMAC", key, encoded);
-  return Array.from(new Uint8Array(signature))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
 }
 
 Deno.serve(async (req: Request) => {
@@ -38,34 +22,30 @@ Deno.serve(async (req: Request) => {
     return json({ error: "not_configured" }, 500);
   }
 
-  // La signature couvre le corps BRUT (représentation PHP de la doc). Par
-  // prudence, la représentation re-sérialisée (exemple Node de la doc) est
-  // aussi acceptée : elle peut différer si Moneroo insère des espaces.
   const rawBody = await req.text();
-  const received = req.headers.get("x-moneroo-signature") ?? "";
-  const signatureBrut = await hmacSha256Hex(secret, rawBody);
-  let signatureReserialisee = signatureBrut;
-  let body: Record<string, unknown> | null = null;
-  try {
-    body = JSON.parse(rawBody) as Record<string, unknown>;
-    signatureReserialisee = await hmacSha256Hex(secret, JSON.stringify(body));
-  } catch {
-    return json({ error: "invalid_request" }, 400);
-  }
-  const attendu = received.toLowerCase();
-  if (!safeEqual(attendu, signatureBrut) && !safeEqual(attendu, signatureReserialisee)) {
+  const signature = req.headers.get("x-moneroo-signature") ?? "";
+  if (!await verifyWebhookSignature(secret, rawBody, signature)) {
     return json({ error: "unauthorized" }, 403);
   }
 
-  const event = typeof body?.event === "string" ? body.event : "";
-  // deno-lint-ignore no-explicit-any
-  const data = (body?.data && typeof body.data === "object" ? body.data : {}) as Record<string, any>;
-  const paymentId = String(data.id ?? "");
-  if (!PAYMENT_ID.test(paymentId)) return json({ error: "invalid_request" }, 400);
+  let body: Record<string, unknown>;
+  try {
+    const parsed = asRecord(JSON.parse(rawBody) as unknown);
+    if (!parsed) return json({ error: "invalid_request" }, 400);
+    body = parsed;
+  } catch {
+    return json({ error: "invalid_request" }, 400);
+  }
+
+  const event = typeof body.event === "string" ? body.event : "";
 
   if (event !== "payment.success" && event !== "payment.failed" && event !== "payment.cancelled") {
     return json({ received: true, status: "ignored" });
   }
+
+  const data = asRecord(body.data);
+  const paymentId = typeof data?.id === "string" ? data.id : "";
+  if (!PAYMENT_ID.test(paymentId)) return json({ error: "invalid_request" }, 400);
 
   // Le contenu du webhook n'est jamais cru : la transaction est revérifiée
   // auprès de l'API Moneroo (recommandation officielle « Always Re-query »).
@@ -79,28 +59,72 @@ Deno.serve(async (req: Request) => {
 
   const db = serviceClient();
 
-  const { data: intent } = await db
+  const { data: intent, error: intentError } = await db
     .from("moneroo_payments")
-    .select("reference")
+    .select("reference, montant_fcfa, devise, status")
     .eq("moneroo_payment_id", paymentId)
     .maybeSingle();
+  if (intentError) {
+    console.error("moneroo-webhook: lecture du paiement", intentError);
+    return json({ error: "payment_lookup_failed" }, 500);
+  }
   if (!intent?.reference) {
     // La fonction d'initiation n'a pas encore rattaché l'identifiant :
     // Moneroo rechargera (3 tentatives, 10 min d'écart).
     return json({ received: true, status: "unmatched" }, 202);
   }
 
-  if (tx.status === "FAILED" || event === "payment.cancelled") {
-    await db.rpc("echouer_recharge_moneroo", {
+  if (["succeeded", "failed", "cancelled"].includes(intent.status)) {
+    return json({ received: true, status: "duplicate" });
+  }
+
+  if (tx.reference !== intent.reference) {
+    const { error } = await db.rpc("echouer_recharge_moneroo", {
       p_reference: intent.reference,
-      p_raison: event === "payment.cancelled" ? "annule_par_le_client" : "fournisseur_echec",
+      p_raison: "reference_externe_invalide",
       p_raw: tx.raw,
     });
+    if (error) {
+      console.error("moneroo-webhook: rejet référence externe", error);
+      return json({ error: "payment_reconciliation_failed" }, 500);
+    }
+    return json({ received: true, status: "rejected" });
+  }
+
+  if (tx.status === "PENDING") {
+    return json({ error: "payment_not_final" }, 503);
+  }
+
+  if (tx.status === "FAILED") {
+    const { error } = await db.rpc("echouer_recharge_moneroo", {
+      p_reference: intent.reference,
+      p_raison: event === "payment.cancelled"
+        ? "annule_confirme_par_fournisseur"
+        : "echec_confirme_par_fournisseur",
+      p_raw: tx.raw,
+    });
+    if (error) {
+      console.error("moneroo-webhook: enregistrement de l'échec", error);
+      return json({ error: "payment_reconciliation_failed" }, 500);
+    }
     return json({ received: true, status: "failed" });
   }
-  if (tx.status !== "SUCCESS") return json({ received: true, status: "pending" });
 
-  const { error } = await db.rpc("confirmer_recharge_moneroo", {
+  const expectedCurrency = String(intent.devise ?? "").trim().toUpperCase();
+  if (tx.currency !== expectedCurrency) {
+    const { error } = await db.rpc("echouer_recharge_moneroo", {
+      p_reference: intent.reference,
+      p_raison: "devise_invalide",
+      p_raw: tx.raw,
+    });
+    if (error) {
+      console.error("moneroo-webhook: rejet devise", error);
+      return json({ error: "payment_reconciliation_failed" }, 500);
+    }
+    return json({ received: true, status: "rejected" });
+  }
+
+  const { data: result, error } = await db.rpc("confirmer_recharge_moneroo", {
     p_reference: intent.reference,
     p_moneroo_id: paymentId,
     p_montant: tx.amount,
@@ -108,6 +132,14 @@ Deno.serve(async (req: Request) => {
   });
   if (error) {
     console.error("moneroo-webhook: confirmation", error);
+    return json({ error: "activation_failed" }, 500);
+  }
+
+  if (result === "montant_invalide") {
+    return json({ received: true, status: "rejected" });
+  }
+  if (result !== "creditee" && result !== "deja_traite") {
+    console.error("moneroo-webhook: résultat de confirmation inattendu", result);
     return json({ error: "activation_failed" }, 500);
   }
   return json({ received: true, status: "processed" });

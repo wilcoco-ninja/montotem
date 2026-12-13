@@ -12,7 +12,14 @@ class AppColors {
   // ── Structure : Bleu Nuit ────────────────────────────────────────────────
   static const Color navy = Color(0xFF0B2545); // 15,4:1 sur blanc
   static const Color navySoft = Color(0xFF13315C); // 12,9:1 sur blanc
+  static const Color navyDeep = Color(0xFF071A33);
   static const Color navyOnDark = Color(0xFFA9C8F5); // 10,1:1 sur bgDark
+  static const Color splashStart = Color(0xFF0A2A4D);
+  static const Color splashEnd = Color(0xFF0D3B66);
+  static const Color splashSubtitle = Color(0xFFB4C7DC);
+  static const Color clientSheetCream = Color(0xFFFBF5E6);
+  static const Color routeBlue = Color(0xFF2F6FB5);
+  static const Color paymentTeal = Color(0xFF0E4D5C);
 
   // ── Fonds ────────────────────────────────────────────────────────────────
   static const Color bgLight = Color(0xFFF4F6F9); // gris ardoise très doux
@@ -24,8 +31,8 @@ class AppColors {
   static const Color inkLight = Color(0xFF14202E); // 15,2:1 sur bgLight
   static const Color textSecondaryLight = Color(0xFF3E4C5E); // 8,1:1
   static const Color textTertiaryLight = Color(
-    0xFF46566B,
-  ); // 6,9:1 sur bgLight, 7,5:1 sur blanc
+    0xFF435267,
+  ); // 7,3:1 sur bgLight, 8,0:1 sur blanc
   static const Color inkDark = Color(0xFFEAF0F7); // 15,1:1 sur bgDark
   static const Color textSecondaryDark = Color(0xFFBDC9D8); // 10,3:1
   static const Color textTertiaryDark = Color(0xFFAEBBCB); // 8,9:1
@@ -79,6 +86,8 @@ class AppColors {
   /// Variante TEXTE AAA (7,2:1 sur blanc) de l'orange signal de l'atelier
   /// (Totem.signalOrange, 2,2:1 en aplat clair).
   static const Color orangeText = Color(0xFF8A4500);
+  /// Variante TEXTE AAA pour l'atelier sombre (≥ 8,5:1 sur les surfaces pro).
+  static const Color orangeTextDark = Color(0xFFFFB27A);
   static const Color emergencyTextDark = Color(0xFFFF9C94); // 8,6:1 sur bgDark
   static const Color successTextDark = Color(0xFF8FD99A); // 10,3:1 sur bgDark
   static const Color amberTextDark = Color(0xFFFFD36B); // 12,2:1 sur bgDark

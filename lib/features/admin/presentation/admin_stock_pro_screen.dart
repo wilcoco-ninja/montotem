@@ -46,6 +46,15 @@ class _AdminStockProScreenState extends State<AdminStockProScreen> {
       _chargement = true;
       _erreur = null;
     });
+    if (widget.providerId.trim().isEmpty) {
+      if (mounted) {
+        setState(() {
+          _erreur = 'Identifiant de prestataire manquant.';
+          _chargement = false;
+        });
+      }
+      return;
+    }
     try {
       final stock = await _service.lireStockPro(widget.providerId);
       if (!mounted) return;

@@ -38,7 +38,8 @@ class QuickAuthService {
 
   /// Lien de retour OAuth mobile (à déclarer aussi dans Supabase >
   /// Authentication > URL Configuration et dans AndroidManifest / Info.plist).
-  static const String oauthRedirectMobile = 'io.montotem.bj://login-callback/';
+  static String get oauthRedirectMobile =>
+      '${AppFlavor.current.authScheme}://login-callback/';
 
   bool get isAuthenticated => _sb.auth.currentSession != null;
 
@@ -249,7 +250,7 @@ class QuickAuthService {
     return requestedRole == 'provider'
         ? (AppFlavor.current.isDriver
               ? '/register/driver'
-              : '/register/provider')
+              : '/register/provider/depannage')
         : '/register/quick/name';
   }
 

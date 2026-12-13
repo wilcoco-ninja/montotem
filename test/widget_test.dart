@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/router/route_guard.dart';
 import 'package:montotem/features/auth/data/auth_service.dart';
 
@@ -28,34 +29,46 @@ void main() {
   });
 
   group('RouteGuard.estPublic', () {
-    test("les portes d'authentification sont publiques, même en release", () {
-      for (final path in [
-        '/login',
-        '/pro/login',
-        '/driver/login',
-        '/admin/login',
-      ]) {
+    test("chaque flavor n'expose que sa porte d'authentification", () {
+      const portes = {
+        AppFlavor.client: '/login',
+        AppFlavor.driver: '/driver/login',
+        AppFlavor.pro: '/pro/login',
+        AppFlavor.admin: '/admin/login',
+      };
+      for (final entry in portes.entries) {
         expect(
-          RouteGuard.estPublic(path, releaseMode: true),
+          RouteGuard.estPublic(entry.value, flavor: entry.key),
           isTrue,
-          reason: path,
+          reason: entry.key.name,
+        );
+        expect(
+          RouteGuard.publics(flavor: entry.key).contains(entry.value),
+          isTrue,
         );
       }
-    });
-
-    test("aucune route debug n'est publique, même en développement", () {
-      expect(RouteGuard.publics().contains('/debug'), isFalse);
       expect(
-        RouteGuard.publics(releaseMode: false).contains('/debug'),
+        RouteGuard.estPublic('/admin/login', flavor: AppFlavor.client),
         isFalse,
       );
-      expect(RouteGuard.estPublic('/debug', releaseMode: false), isFalse);
+      expect(RouteGuard.estPublic('/home', flavor: AppFlavor.admin), isFalse);
     });
 
-    test("un espace protégé n'est jamais public en release", () {
-      expect(RouteGuard.estPublic('/home', releaseMode: true), isFalse);
+    test("aucune route debug n'est publique", () {
+      for (final flavor in AppFlavor.values) {
+        expect(
+          RouteGuard.publics(flavor: flavor).contains('/debug'),
+          isFalse,
+          reason: flavor.name,
+        );
+      }
+      expect(RouteGuard.estPublic('/debug', flavor: AppFlavor.client), isFalse);
+    });
+
+    test("un espace protégé n'est jamais public", () {
+      expect(RouteGuard.estPublic('/rides', flavor: AppFlavor.client), isFalse);
       expect(
-        RouteGuard.estPublic('/admin/dashboard', releaseMode: true),
+        RouteGuard.estPublic('/admin/dashboard', flavor: AppFlavor.admin),
         isFalse,
       );
     });

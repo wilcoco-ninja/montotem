@@ -5,6 +5,7 @@ import 'dart:developer' as developer;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:montotem/core/storage/hive_securisee.dart';
 
 /// File d'attente hors ligne (outbox) pour le reseau mobile instable (3G).
 ///
@@ -46,6 +47,9 @@ class OutboxService {
   final Map<String, Future<bool> Function(Map<String, dynamic>)> _handlers =
       <String, Future<bool> Function(Map<String, dynamic>)>{};
   final StreamController<int> _compteur = StreamController<int>.broadcast();
+  Future<int>? _traitementEnCours;
+  Future<void>? _vidageEnCours;
+  bool _effacementEnCours = false;
 
   bool get pret => _boite != null && _boite!.isOpen;
 
@@ -55,7 +59,28 @@ class OutboxService {
     if (pret) return;
     try {
       await Hive.initFlutter();
-      _boite = await Hive.openBox<String>(_nomBoite);
+      final chiffrement = await HiveSecurisee.instance.obtenirChiffrement();
+      if (chiffrement == null) {
+        throw StateError('Chiffrement Hive outbox indisponible');
+      }
+      try {
+        _boite = await Hive.openBox<String>(
+          _nomBoite,
+          encryptionCipher: chiffrement,
+        );
+      } catch (e, stackTrace) {
+        developer.log(
+          'Ouverture de l\'outbox chiffrée impossible; réinitialisation de la boîte',
+          error: e,
+          stackTrace: stackTrace,
+          name: 'OutboxService',
+        );
+        await Hive.deleteBoxFromDisk(_nomBoite);
+        _boite = await Hive.openBox<String>(
+          _nomBoite,
+          encryptionCipher: chiffrement,
+        );
+      }
     } catch (e) {
       developer.log('Ouverture boite outbox', error: e, name: 'OutboxService');
     }
@@ -67,7 +92,10 @@ class OutboxService {
   @visibleForTesting
   Future<void> initPourTests(String chemin) async {
     Hive.init(chemin);
-    _boite = await Hive.openBox<String>(_nomBoite);
+    _boite = await Hive.openBox<String>(
+      _nomBoite,
+      encryptionCipher: HiveSecurisee.chiffrementPourTests(),
+    );
     _publier();
   }
 
@@ -99,13 +127,28 @@ class OutboxService {
     required String kind,
     required String clientRequestId,
     required Map<String, dynamic> payload,
+    DateTime? expiresAt,
   }) async {
     try {
       if (!pret) return;
+      final payloadSecurise = Map<String, dynamic>.from(payload);
+      if (_estOperationFinanciere(kind)) {
+        final expiration = expiresAt?.toUtc();
+        if (clientRequestId.trim().isEmpty || expiration == null) {
+          developer.log(
+            'Opération financière hors ligne refusée : clé ou échéance manquante',
+            name: 'OutboxService',
+          );
+          return;
+        }
+        payloadSecurise['client_request_id'] = clientRequestId;
+        payloadSecurise['_outbox_financial_key'] = clientRequestId;
+        payloadSecurise['_outbox_expires_at'] = expiration.toIso8601String();
+      }
       final entree = <String, dynamic>{
         'kind': kind,
         'req': clientRequestId,
-        'p': payload,
+        'p': payloadSecurise,
         'cree': DateTime.now().millisecondsSinceEpoch,
         'essais': 0,
         'dernier': 0,
@@ -115,6 +158,14 @@ class OutboxService {
       developer.log('Ajout outbox $kind', error: e, name: 'OutboxService');
     }
     _publier();
+  }
+
+  static bool _estOperationFinanciere(String kind) {
+    final normalized = kind.toLowerCase();
+    return normalized.contains('refund') ||
+        normalized.contains('payout') ||
+        normalized.contains('retrait') ||
+        normalized.contains('withdraw');
   }
 
   /// Nombre de demandes en attente d'envoi.
@@ -133,7 +184,21 @@ class OutboxService {
   /// Deux protections :
   /// - reseau absent : aucun appel (on conserve tout) ;
   /// - delai exponentiel (30 s x 2^essais, plafonne a 10 min).
-  Future<int> traiter() async {
+  Future<int> traiter() {
+    if (_effacementEnCours) return Future.value(0);
+    final enCours = _traitementEnCours;
+    if (enCours != null) return enCours;
+    late final Future<int> traitement;
+    traitement = _traiter().whenComplete(() {
+      if (identical(_traitementEnCours, traitement)) {
+        _traitementEnCours = null;
+      }
+    });
+    _traitementEnCours = traitement;
+    return traitement;
+  }
+
+  Future<int> _traiter() async {
     if (!pret || _handlers.isEmpty) return 0;
     if (await reseauIndisponible()) return 0;
     final maintenant = DateTime.now().millisecondsSinceEpoch;
@@ -158,6 +223,7 @@ class OutboxService {
     }
     var consommees = 0;
     for (final f in dues.entries) {
+      if (_effacementEnCours) break;
       final cle = f.key;
       final e = f.value;
       final kind = '${e['kind']}';
@@ -166,6 +232,24 @@ class OutboxService {
       final payload = e['p'] is Map
           ? Map<String, dynamic>.from(e['p'] as Map)
           : <String, dynamic>{};
+      if (_estOperationFinanciere(kind)) {
+        final reecheance = DateTime.tryParse(
+          '${payload['_outbox_expires_at'] ?? ''}',
+        );
+        final keyPayload = '${payload['_outbox_financial_key'] ?? ''}';
+        final keyEntry = '${e['req'] ?? ''}';
+        if (reecheance == null ||
+            !reecheance.isAfter(DateTime.now().toUtc()) ||
+            keyPayload.isEmpty ||
+            keyPayload != keyEntry) {
+          developer.log(
+            'Opération financière expirée ou clé non persistante : rejetée',
+            name: 'OutboxService',
+          );
+          await _boite!.delete(cle);
+          continue;
+        }
+      }
       bool ok;
       try {
         ok = await handler(payload);
@@ -269,14 +353,43 @@ class OutboxService {
 
   /// A appeler a la deconnexion : aucune demande d'un compte ne doit etre
   /// rejouee depuis le compte suivant sur le meme telephone.
-  Future<void> effacerDonneesUtilisateur() async {
+  Future<void> clear() {
+    final enCours = _vidageEnCours;
+    if (enCours != null) return enCours;
+    late final Future<void> vidage;
+    vidage = _effacerDonneesUtilisateur().whenComplete(() {
+      if (identical(_vidageEnCours, vidage)) _vidageEnCours = null;
+    });
+    _vidageEnCours = vidage;
+    return vidage;
+  }
+
+  Future<void> _effacerDonneesUtilisateur() async {
+    _effacementEnCours = true;
     try {
-      if (pret) await _boite!.clear();
-    } catch (e) {
-      developer.log('Vidage outbox', error: e, name: 'OutboxService');
+      final traitement = _traitementEnCours;
+      if (traitement != null) await traitement;
+      if (!pret) await init();
+      final boite = _boite;
+      if (boite == null || !boite.isOpen) {
+        throw StateError('La boîte outbox n’est pas ouverte');
+      }
+      await boite.clear();
+    } catch (e, stackTrace) {
+      developer.log(
+        'Vidage outbox échoué',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'OutboxService',
+      );
+      rethrow;
+    } finally {
+      _effacementEnCours = false;
     }
     _publier();
   }
+
+  Future<void> effacerDonneesUtilisateur() => clear();
 
   @visibleForTesting
   Future<void> fermer() async {

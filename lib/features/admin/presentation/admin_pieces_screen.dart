@@ -53,6 +53,8 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
   // état de l'option antivirus (app_config — aucun fournisseur branché).
   String? _monUid;
   bool _antivirusActif = false;
+  bool _peutRevoir = false;
+  bool _peutGererDetails = false;
 
   // R7-F : porte MFA côté client — 0 = vérification en cours, 1 = OK,
   // 2 = bloqué (kill switch à 1 et session sans aal2). Le contrôle FINAL
@@ -124,6 +126,23 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
       _erreur = null;
     });
     try {
+      final contexte = await _service.chargerContexteCourant();
+      final permissionsRaw = contexte['permissions'];
+      final permissions = permissionsRaw is List
+          ? permissionsRaw.whereType<String>().toSet()
+          : <String>{};
+      final superAdmin = permissions.contains('*');
+      if (!superAdmin && !permissions.contains('documents.read')) {
+        throw const AdminPartenairesException(
+          'Votre poste ne permet pas de lire les documents KYC.',
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        _peutRevoir = superAdmin || permissions.contains('documents.review');
+        _peutGererDetails = superAdmin;
+      });
+
       if (_metiers.isEmpty && _types.isEmpty) {
         final metiers = await _service.chargerMetiers();
         final types = await _service.chargerTypesJustificatifs();
@@ -156,6 +175,12 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
       setState(() {
         if (exigeReverification) _mfaEtat = 2;
         _erreur = e.message;
+        _chargement = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreur = 'Impossible de vérifier les permissions KYC : $e';
         _chargement = false;
       });
     }
@@ -531,6 +556,8 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
                               actionEnCours: _actionEnCours,
                               monUid: _monUid,
                               antivirusActif: _antivirusActif,
+                              peutRevoir: _peutRevoir,
+                              peutGererDetails: _peutGererDetails,
                               onOuvrir: () => _ouvrir(p),
                               onDetail: () => _ouvrirDetail(p),
                               onValider: () => _valider(p),
@@ -556,6 +583,8 @@ class _CartePiece extends StatelessWidget {
     required this.actionEnCours,
     required this.monUid,
     required this.antivirusActif,
+    required this.peutRevoir,
+    required this.peutGererDetails,
     required this.onOuvrir,
     required this.onDetail,
     required this.onValider,
@@ -576,6 +605,8 @@ class _CartePiece extends StatelessWidget {
   /// branché sans accord) — le bouton Valider reste désactivé tant que le
   /// document n'est pas au statut « scan_ok ».
   final bool antivirusActif;
+  final bool peutRevoir;
+  final bool peutGererDetails;
 
   final VoidCallback onOuvrir;
   final VoidCallback onDetail;
@@ -739,14 +770,14 @@ class _CartePiece extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (piece.prisePar == null)
+                if (peutRevoir && piece.prisePar == null)
                   AppButton(
                     label: 'Prendre le dossier',
                     icon: Icons.back_hand_rounded,
                     variant: AppButtonVariant.secondary,
                     onPressed: actionEnCours ? null : onPrendre,
                   ),
-                if (estMaPrise) ...[
+                if (peutRevoir && estMaPrise) ...[
                   AppButton(
                     label: 'Prolonger le bail',
                     icon: Icons.update_rounded,
@@ -766,38 +797,43 @@ class _CartePiece extends StatelessWidget {
                   variant: AppButtonVariant.secondary,
                   onPressed: estPrisParAutre || actionEnCours ? null : onOuvrir,
                 ),
-                AppButton(
-                  label: 'Détail du pro',
-                  icon: Icons.person_search_rounded,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: estPrisParAutre || actionEnCours ? null : onDetail,
-                ),
-                Tooltip(
-                  message: scanBloque
-                      ? 'Scan antivirus requis avant validation '
-                            "(statut actuel : ${piece.scanStatut ?? '—'})"
-                      : estPrisParAutre
-                      ? 'Dossier pris par un autre vérificateur.'
-                      : '',
-                  child: AppButton(
-                    label: 'Valider',
-                    icon: Icons.check_rounded,
-                    onPressed: peutValider ? onValider : null,
+                if (peutGererDetails)
+                  AppButton(
+                    label: 'Détail du pro',
+                    icon: Icons.person_search_rounded,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: estPrisParAutre || actionEnCours
+                        ? null
+                        : onDetail,
                   ),
-                ),
-                Tooltip(
-                  message: estPrisParAutre
-                      ? 'Dossier pris par un autre vérificateur.'
-                      : '',
-                  child: AppButton(
-                    label: 'Refuser',
-                    icon: Icons.close_rounded,
-                    variant: AppButtonVariant.danger,
-                    onPressed: !estPrisParAutre && !actionEnCours
-                        ? onRefuser
-                        : null,
+                if (peutRevoir) ...[
+                  Tooltip(
+                    message: scanBloque
+                        ? 'Scan antivirus requis avant validation '
+                              "(statut actuel : ${piece.scanStatut ?? '—'})"
+                        : estPrisParAutre
+                        ? 'Dossier pris par un autre vérificateur.'
+                        : '',
+                    child: AppButton(
+                      label: 'Valider',
+                      icon: Icons.check_rounded,
+                      onPressed: peutValider ? onValider : null,
+                    ),
                   ),
-                ),
+                  Tooltip(
+                    message: estPrisParAutre
+                        ? 'Dossier pris par un autre vérificateur.'
+                        : '',
+                    child: AppButton(
+                      label: 'Refuser',
+                      icon: Icons.close_rounded,
+                      variant: AppButtonVariant.danger,
+                      onPressed: !estPrisParAutre && !actionEnCours
+                          ? onRefuser
+                          : null,
+                    ),
+                  ),
+                ],
               ],
             ),
           ],

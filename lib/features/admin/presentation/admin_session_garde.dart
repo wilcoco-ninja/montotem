@@ -8,11 +8,14 @@
 //
 // Usage : envelopper chaque écran /admin/* (hors /admin/login) dans le router.
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/router/app_router.dart';
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
+import 'package:montotem/features/auth/data/auth_service.dart';
 
 class AdminSessionGarde extends StatefulWidget {
   const AdminSessionGarde({super.key, required this.child});
@@ -23,7 +26,8 @@ class AdminSessionGarde extends StatefulWidget {
   State<AdminSessionGarde> createState() => _AdminSessionGardeState();
 }
 
-class _AdminSessionGardeState extends State<AdminSessionGarde> {
+class _AdminSessionGardeState extends State<AdminSessionGarde>
+    with WidgetsBindingObserver {
   static const Duration _delaiDefaut = Duration(minutes: 15);
 
   Timer? _minuteur;
@@ -33,14 +37,23 @@ class _AdminSessionGardeState extends State<AdminSessionGarde> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _chargerDelai();
     _rearmier();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _minuteur?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _rearmier();
+    }
   }
 
   /// Lit le délai d'inactivité dans app_config (valeur modifiable à chaud).
@@ -51,15 +64,20 @@ class _AdminSessionGardeState extends State<AdminSessionGarde> {
           .from('app_config')
           .select('value_int')
           .eq('key', 'admin.session.inactivite_min')
-          .maybeSingle();
-      final minutes = row?['value_int'];
-      if (minutes is int && minutes >= 1 && !mounted) return;
-      if (minutes is int && minutes >= 1) {
+          .maybeSingle()
+          .timeout(adminRequestTimeout);
+      final minutes = (row?['value_int'] as num?)?.toInt();
+      if (minutes != null && minutes >= 1 && mounted) {
         setState(() => _delai = Duration(minutes: minutes));
         _rearmier();
       }
-    } catch (_) {
-      // Délai par défaut conservé.
+    } catch (e, stackTrace) {
+      developer.log(
+        'Lecture du délai d’inactivité admin impossible; délai par défaut conservé',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AdminSessionGarde',
+      );
     }
   }
 
@@ -72,9 +90,15 @@ class _AdminSessionGardeState extends State<AdminSessionGarde> {
     if (_deconnexionEnCours || !mounted) return;
     _deconnexionEnCours = true;
     try {
-      await Supabase.instance.client.auth.signOut();
-    } catch (_) {
+      await AuthService().signOut().timeout(adminRequestTimeout);
+    } catch (e, stackTrace) {
       // Même en cas d'échec réseau, on quitte l'écran protégé.
+      developer.log(
+        'Déconnexion admin à expiration impossible',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AdminSessionGarde',
+      );
     }
     if (!mounted) return;
     // Retour à la porte admin avec message d'expiration.

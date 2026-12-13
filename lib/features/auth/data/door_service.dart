@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/flavor/app_flavor.dart';
+import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/features/auth/data/auth_service.dart' show AuthService;
 import 'package:montotem/features/auth/data/quick_auth_service.dart';
 
@@ -49,6 +50,7 @@ class DoorService {
   Future<String> signInClientWithEmail({
     required String email,
     required String password,
+    String? destination,
   }) async {
     try {
       final res = await _sb.auth.signInWithPassword(
@@ -69,12 +71,12 @@ class DoorService {
         'Connexion impossible. Vérifiez votre réseau et réessayez.',
       );
     }
-    return routeAfterClientSignIn();
+    return routeAfterClientSignIn(destination: destination);
   }
 
   /// À appeler juste après une connexion client réussie (code ou mot de
   /// passe). Retourne la route à ouvrir.
-  Future<String> routeAfterClientSignIn() async {
+  Future<String> routeAfterClientSignIn({String? destination}) async {
     final ProfileState p;
     try {
       p = await _quick.profileState();
@@ -102,8 +104,8 @@ class DoorService {
         actionRoute: '/admin/login',
       );
     }
-    // Accueil : la carte plein écran (assistant + SOS).
-    return p.complete ? '/' : '/register/quick/name';
+    if (p.complete) return RouteContinuation.resume(destination);
+    return RouteContinuation.append('/register/quick/name', destination);
   }
 
   // ── Porte prestataire ───────────────────────────────────────────────────
@@ -155,7 +157,7 @@ class DoorService {
             ? AppFlavor.current.homeRoute
             : (AppFlavor.current.isDriver
                   ? '/register/driver'
-                  : '/register/provider');
+                  : '/register/provider/depannage');
       case 'admin':
         await AuthService().signOut();
         throw const DoorMismatch(
@@ -171,7 +173,7 @@ class DoorService {
         if (!p.complete) {
           return AppFlavor.current.isDriver
               ? '/register/driver'
-              : '/register/provider';
+              : '/register/provider/depannage';
         }
         await AuthService().signOut();
         throw const DoorMismatch(

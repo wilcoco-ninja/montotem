@@ -174,5 +174,47 @@ void main() {
       expect(vu!['depart'], {'lat': 6.37, 'lng': 2.42});
       expect(jsonEncode(vu), isNotNull);
     });
+
+    test('remboursement hors ligne sans clé persistante est rejeté', () async {
+      var appels = 0;
+      OutboxService.instance.enregistrerHandler('refund_mission', (_) async {
+        appels++;
+        return true;
+      });
+
+      await OutboxService.instance.enregistrer(
+        kind: 'refund_mission',
+        clientRequestId: '',
+        payload: {'mission_id': 'mission-1'},
+        expiresAt: DateTime.now().add(const Duration(hours: 1)),
+      );
+
+      expect(OutboxService.instance.nombreEnAttente(), 0);
+      await OutboxService.instance.traiter();
+      expect(appels, 0);
+    });
+
+    test(
+      'remboursement hors ligne avec clé et échéance est rejoué une fois',
+      () async {
+        var appels = 0;
+        OutboxService.instance.enregistrerHandler('payout_refund', (_) async {
+          appels++;
+          return true;
+        });
+
+        await OutboxService.instance.enregistrer(
+          kind: 'payout_refund',
+          clientRequestId: 'refund_mission_123',
+          payload: {'mission_id': '123'},
+          expiresAt: DateTime.now().add(const Duration(hours: 1)),
+        );
+
+        expect(OutboxService.instance.nombreEnAttente(), 1);
+        expect(await OutboxService.instance.traiter(), 1);
+        expect(appels, 1);
+        expect(OutboxService.instance.nombreEnAttente(), 0);
+      },
+    );
   });
 }

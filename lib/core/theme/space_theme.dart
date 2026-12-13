@@ -103,19 +103,19 @@ class SpaceTheme {
   static const _clientLight = _Palette(
     brightness: Brightness.light,
     bg: SpaceColors.clientBg,
-    surface: Color(0xFFFFFFFF),
-    field: Color(0xFFFFFFFF),
-    fieldLine: Color(0xFF7A8591),
-    ink: Color(0xFF142130), // 15,0:1 sur sable
-    inkSoft: Color(0xFF41505F), // 7,6:1 sur sable
+    surface: SpaceColors.clientSurface,
+    field: SpaceColors.clientField,
+    fieldLine: SpaceColors.clientFieldLine,
+    ink: SpaceColors.clientInk,
+    inkSoft: SpaceColors.clientInkSoft,
     primary: SpaceColors.clientPrimary,
     onPrimary: Colors.white,
-    secondary: SpaceColors.clientSecondary,
-    onSecondary: SpaceColors.clientOnSecondary,
-    tertiary: SpaceColors.clientTertiary,
-    onTertiary: SpaceColors.clientOnTertiary,
-    line: Color(0xFFE6DDCB),
-    danger: Color(0xFFA31515),
+    secondary: SpaceColors.clientSecondaryText,
+    onSecondary: SpaceColors.clientOnSecondaryText,
+    tertiary: SpaceColors.clientTertiaryText,
+    onTertiary: SpaceColors.clientOnTertiaryText,
+    line: SpaceColors.clientLine,
+    danger: SpaceColors.clientDanger,
     radius: 18,
     buttonHeight: 58,
     pill: true,
@@ -126,18 +126,18 @@ class SpaceTheme {
     brightness: Brightness.dark,
     bg: SpaceColors.clientBgDark,
     surface: SpaceColors.clientSurfaceDark,
-    field: Color(0xFF152C42),
-    fieldLine: Color(0xFF6B8CA8),
-    ink: Color(0xFFE8F1F8), // 16,3:1
-    inkSoft: Color(0xFFB3C4D4), // 9,1:1
+    field: SpaceColors.clientFieldDark,
+    fieldLine: SpaceColors.clientFieldLineDark,
+    ink: SpaceColors.clientInkDark,
+    inkSoft: SpaceColors.clientInkSoftDark,
     primary: SpaceColors.clientPrimarySoft,
-    onPrimary: Color(0xFF05202B), // 8,7:1 sur cyan
+    onPrimary: SpaceColors.clientOnPrimaryDark,
     secondary: SpaceColors.clientSecondaryDark,
     onSecondary: SpaceColors.clientOnSecondaryDark,
     tertiary: SpaceColors.clientTertiaryDark,
     onTertiary: SpaceColors.clientOnTertiaryDark,
-    line: Color(0xFF25405A),
-    danger: Color(0xFFFF9C94),
+    line: SpaceColors.clientLineDark,
+    danger: SpaceColors.clientDangerDark,
     radius: 18,
     buttonHeight: 58,
     pill: true,
@@ -150,7 +150,7 @@ class SpaceTheme {
     bg: SpaceColors.driverBg,
     surface: SpaceColors.driverSurface,
     field: SpaceColors.driverSurfaceAlt,
-    fieldLine: Color(0xFF6A7685),
+    fieldLine: SpaceColors.driverFieldLine,
     ink: SpaceColors.driverInk,
     inkSoft: SpaceColors.driverInkSoft,
     primary: SpaceColors.driverAccent,
@@ -160,9 +160,9 @@ class SpaceTheme {
     tertiary: SpaceColors.driverNav,
     onTertiary: SpaceColors.driverOnNav,
     line: SpaceColors.driverLine,
-    danger: Color(0xFFFF9C94),
+    danger: SpaceColors.driverDanger,
     radius: 10,
-    buttonHeight: 60,
+    buttonHeight: 58,
     navAccent: SpaceColors.driverNav,
   );
 
@@ -171,17 +171,17 @@ class SpaceTheme {
     bg: SpaceColors.proBg,
     surface: SpaceColors.proSurface,
     field: SpaceColors.proSurfaceAlt,
-    fieldLine: Color(0xFF55657A),
+    fieldLine: SpaceColors.proFieldLine,
     ink: SpaceColors.proInk,
     inkSoft: SpaceColors.proInkSoft,
     primary: SpaceColors.proAccent,
     onPrimary: SpaceColors.proOnAccent,
     secondary: SpaceColors.proSecondary,
     onSecondary: SpaceColors.proOnSecondary,
-    tertiary: SpaceColors.proTertiary,
-    onTertiary: SpaceColors.proOnTertiary,
+    tertiary: SpaceColors.proTertiaryText,
+    onTertiary: SpaceColors.proOnTertiaryText,
     line: SpaceColors.proLine,
-    danger: Color(0xFFFF9C94),
+    danger: SpaceColors.proDanger,
     radius: 10,
     buttonHeight: 56,
   );
@@ -189,9 +189,9 @@ class SpaceTheme {
   static const _admin = _Palette(
     brightness: Brightness.light,
     bg: SpaceColors.adminBg,
-    surface: Color(0xFFFFFFFF),
-    field: Color(0xFFFFFFFF),
-    fieldLine: Color(0xFF7B8794),
+    surface: SpaceColors.adminSurface,
+    field: SpaceColors.adminField,
+    fieldLine: SpaceColors.adminFieldLine,
     ink: SpaceColors.adminInk,
     inkSoft: SpaceColors.adminInkSoft,
     primary: SpaceColors.adminPrimary,
@@ -201,9 +201,9 @@ class SpaceTheme {
     tertiary: SpaceColors.adminTertiary,
     onTertiary: SpaceColors.adminOnTertiary,
     line: SpaceColors.adminLine,
-    danger: Color(0xFFA31515),
+    danger: AppColors.emergencyStrong,
     radius: 6,
-    buttonHeight: 46,
+    buttonHeight: 52,
     dense: true,
   );
 
@@ -282,7 +282,7 @@ class SpaceTheme {
         shadowColor: p.primary.withValues(alpha: 0.35),
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(p.radius + 2),
+          borderRadius: BorderRadius.circular(p.radius),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -294,14 +294,10 @@ class SpaceTheme {
           shape: WidgetStatePropertyAll(shape),
           elevation: const WidgetStatePropertyAll(0),
           backgroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.disabled)
-                ? p.primary.withValues(alpha: 0.35)
-                : p.primary,
+            (s) => s.contains(WidgetState.disabled) ? p.field : p.primary,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.disabled)
-                ? p.onPrimary.withValues(alpha: 0.7)
-                : p.onPrimary,
+            (s) => s.contains(WidgetState.disabled) ? p.inkSoft : p.onPrimary,
           ),
           overlayColor: WidgetStatePropertyAll(
             p.onPrimary.withValues(alpha: 0.12),
@@ -311,12 +307,20 @@ class SpaceTheme {
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: Size(64, p.buttonHeight),
-          shape: shape,
-          backgroundColor: p.primary,
-          foregroundColor: p.onPrimary,
-          textStyle: label,
+        style: ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(64, p.buttonHeight)),
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          ),
+          shape: WidgetStatePropertyAll(shape),
+          elevation: const WidgetStatePropertyAll(0),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled) ? p.field : p.primary,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.disabled) ? p.inkSoft : p.onPrimary,
+          ),
+          textStyle: WidgetStatePropertyAll(label),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -327,9 +331,7 @@ class SpaceTheme {
           ),
           shape: WidgetStatePropertyAll(shape),
           foregroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.disabled)
-                ? p.ink.withValues(alpha: 0.38)
-                : outlinedFg,
+            (s) => s.contains(WidgetState.disabled) ? p.inkSoft : outlinedFg,
           ),
           side: WidgetStateProperty.resolveWith(
             (s) => BorderSide(
@@ -348,12 +350,10 @@ class SpaceTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(64, 48)),
+          minimumSize: const WidgetStatePropertyAll(Size(64, AppTheme.minTap)),
           shape: WidgetStatePropertyAll(shape),
           foregroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.disabled)
-                ? p.ink.withValues(alpha: 0.38)
-                : p.primary,
+            (s) => s.contains(WidgetState.disabled) ? p.inkSoft : p.primary,
           ),
           overlayColor: WidgetStatePropertyAll(
             p.primary.withValues(alpha: 0.10),
@@ -371,7 +371,7 @@ class SpaceTheme {
         foregroundColor: p.onPrimary,
         elevation: 3,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(p.radius + 4),
+          borderRadius: BorderRadius.circular(p.radius),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -399,10 +399,7 @@ class SpaceTheme {
             fontWeight: FontWeight.w700,
           ),
         ),
-        hintStyle: TextStyle(
-          color: p.inkSoft.withValues(alpha: 0.8),
-          fontSize: 15,
-        ),
+        hintStyle: TextStyle(color: p.inkSoft, fontSize: 15),
         helperStyle: TextStyle(color: p.inkSoft, fontSize: 13),
         errorStyle: TextStyle(
           color: p.danger,
@@ -458,7 +455,7 @@ class SpaceTheme {
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(p.radius + 4),
+          borderRadius: BorderRadius.circular(p.radius),
         ),
       ),
       // Feuilles inférieures translucides (verre sombre en mode nuit,
@@ -470,9 +467,7 @@ class SpaceTheme {
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(p.radius + 6),
-          ),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(p.radius)),
         ),
       ),
       navigationBarTheme: base.navigationBarTheme.copyWith(

@@ -16,7 +16,8 @@ import '../../auth/data/auth_service.dart';
 import '../../requests/data/mission_service.dart';
 import '../../requests/domain/mission_payment_model.dart';
 import '../data/provider_identity_service.dart';
-import 'widgets/provider_momo_sheet.dart';
+
+import 'package:montotem/features/requests/presentation/widgets/provider_momo_sheet.dart';
 
 class ProviderProfileScreen extends StatefulWidget {
   const ProviderProfileScreen({super.key, this.onRetour});

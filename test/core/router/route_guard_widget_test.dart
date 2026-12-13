@@ -36,6 +36,10 @@ GoRouter _routeur({required AppFlavor flavor, required AuthSnapshot auth}) =>
         ),
         GoRoute(
           path: '/register/provider',
+          redirect: (_, _) => '/register/provider/depannage',
+        ),
+        GoRoute(
+          path: '/register/provider/depannage',
           builder: (_, _) => const _Ecran('inscription-provider'),
         ),
         GoRoute(
@@ -114,7 +118,17 @@ void main() {
     expect(find.text('connexion'), findsOneWidget);
   });
 
-  testWidgets('Non connecté forçant /driver/home → porte driver', (
+  testWidgets('App client : porte admin étrangère → carte', (tester) async {
+    await _pomper(
+      tester,
+      url: '/admin/login',
+      flavor: AppFlavor.client,
+      auth: visiteur,
+    );
+    expect(find.text('carte'), findsOneWidget);
+  });
+
+  testWidgets('Non connecté forçant /driver/home → carte client', (
     tester,
   ) async {
     await _pomper(
@@ -123,10 +137,10 @@ void main() {
       flavor: AppFlavor.client,
       auth: visiteur,
     );
-    expect(find.text('connexion-driver'), findsOneWidget);
+    expect(find.text('carte'), findsOneWidget);
   });
 
-  testWidgets('Non connecté forçant /provider/home → porte Pro', (
+  testWidgets('Non connecté forçant /provider/home → carte client', (
     tester,
   ) async {
     await _pomper(
@@ -135,10 +149,10 @@ void main() {
       flavor: AppFlavor.client,
       auth: visiteur,
     );
-    expect(find.text('connexion-pro'), findsOneWidget);
+    expect(find.text('carte'), findsOneWidget);
   });
 
-  testWidgets('Non connecté forçant /admin/dashboard → porte admin', (
+  testWidgets('Non connecté forçant /admin/dashboard → carte client', (
     tester,
   ) async {
     await _pomper(
@@ -147,7 +161,7 @@ void main() {
       flavor: AppFlavor.client,
       auth: visiteur,
     );
-    expect(find.text('connexion-admin'), findsOneWidget);
+    expect(find.text('carte'), findsOneWidget);
   });
 
   testWidgets('Client forçant /driver/home → refoulé chez lui', (tester) async {
@@ -204,6 +218,30 @@ void main() {
   testWidgets('App Driver : prestataire complet → son espace', (tester) async {
     await _pomper(tester, url: '/', flavor: AppFlavor.driver, auth: provider);
     expect(find.text('espace-driver'), findsOneWidget);
+  });
+
+  testWidgets('App Pro : le deep link Driver revient à la porte Pro', (
+    tester,
+  ) async {
+    await _pomper(
+      tester,
+      url: '/driver/home',
+      flavor: AppFlavor.pro,
+      auth: provider,
+    );
+    expect(find.text('connexion-pro'), findsOneWidget);
+  });
+
+  testWidgets('App client : un admin ne peut pas ouvrir la console web', (
+    tester,
+  ) async {
+    await _pomper(
+      tester,
+      url: '/admin/dashboard',
+      flavor: AppFlavor.client,
+      auth: admin,
+    );
+    expect(find.text('carte'), findsOneWidget);
   });
 
   testWidgets(

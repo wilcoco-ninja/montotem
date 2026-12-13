@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:supabase_flutter/supabase_flutter.dart' hide MultipartFile;
 
+import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/models/app_user.dart';
 import 'package:montotem/core/notifications/push_service.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
@@ -432,6 +433,35 @@ class AuthService {
   String? get currentEmail => _sb.auth.currentUser?.email;
 
   Future<void> signOut() async {
+    if (AppFlavor.current.isAdmin) {
+      await _sb.auth.signOut();
+      return;
+    }
+
+    var nettoyageEchoue = false;
+    try {
+      await OutboxService.instance.clear();
+    } catch (e, stackTrace) {
+      nettoyageEchoue = true;
+      developer.log(
+        'Vidage de l\'outbox échoué',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AuthService',
+      );
+    }
+    try {
+      await LocalCache.instance.clearUserData();
+    } catch (e, stackTrace) {
+      nettoyageEchoue = true;
+      developer.log(
+        'Nettoyage du cache échoué',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AuthService',
+      );
+    }
+
     try {
       await PushService.instance.desinscrire();
     } catch (e) {
@@ -441,21 +471,15 @@ class AuthService {
         name: 'AuthService',
       );
     }
-    try {
-      await LocalCache.instance.effacerDonneesUtilisateur();
-    } catch (e) {
-      developer.log('Nettoyage du cache échoué', error: e, name: 'AuthService');
-    }
-    try {
-      await OutboxService.instance.effacerDonneesUtilisateur();
-    } catch (e) {
-      developer.log(
-        'Vidage de l\'outbox échoué',
-        error: e,
-        name: 'AuthService',
+
+    await _sb.auth.signOut();
+    if (nettoyageEchoue) {
+      throw const ApiException(
+        'Vous êtes déconnecté, mais les données locales n’ont pas pu être '
+        'entièrement supprimées. Redémarrez l’application avant de changer '
+        'de compte.',
       );
     }
-    await _sb.auth.signOut();
   }
 
   // ===========================================================================
@@ -677,11 +701,11 @@ class AuthService {
   }
 
   // ===========================================================================
-  // Administrateur (compte Supabase dont profiles.role = 'admin')
+  // Administrateur (compte avec un poste explicite dans admin_roles)
   // ===========================================================================
 
-  /// Connexion admin par e-mail + mot de passe. Un compte qui n'est pas admin
-  /// est immédiatement déconnecté et refusé.
+  /// Connexion admin par e-mail + mot de passe. Un compte sans poste admin
+  /// explicite est immédiatement déconnecté et refusé.
   Future<bool> signInAdmin(String email, String password) async {
     try {
       final res = await _sb.auth.signInWithPassword(
@@ -692,7 +716,7 @@ class AuthService {
 
       if (await isAdminLoggedIn) return true;
 
-      await _sb.auth.signOut();
+      await signOut();
       return false;
     } on AuthException catch (e) {
       developer.log('Échec connexion admin', error: e, name: 'AuthService');
@@ -703,7 +727,7 @@ class AuthService {
   Future<bool> get isAdminLoggedIn async {
     if (!isAuthenticated) return false;
     try {
-      final result = await _sb.rpc('is_admin');
+      final result = await _sb.rpc('admin_a_un_poste');
       return result == true;
     } catch (e) {
       developer.log(

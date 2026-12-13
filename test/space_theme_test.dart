@@ -71,11 +71,14 @@ void main() {
     test('secondaire / tertiaire câblés dans chaque ColorScheme', () {
       final attendus = {
         AppSpace.client: (
-          SpaceColors.clientSecondary,
-          SpaceColors.clientTertiary,
+          SpaceColors.clientSecondaryText,
+          SpaceColors.clientTertiaryText,
         ),
         AppSpace.driver: (SpaceColors.driverSecondary, SpaceColors.driverNav),
-        AppSpace.provider: (SpaceColors.proSecondary, SpaceColors.proTertiary),
+        AppSpace.provider: (
+          SpaceColors.proSecondary,
+          SpaceColors.proTertiaryText,
+        ),
         AppSpace.admin: (SpaceColors.adminSecondary, SpaceColors.adminTertiary),
       };
       attendus.forEach((space, couple) {
@@ -168,8 +171,14 @@ void main() {
       final jour = themeJour.colorScheme;
       expect(themeJour.scaffoldBackgroundColor, const Color(0xFFFAF5EC));
       expect(jour.primary, const Color(0xFF0B4F6C)); // Lagune
-      expect(jour.secondary, const Color(0xFF1B7A54)); // Palme foncée
-      expect(jour.tertiary, const Color(0xFFD9542B)); // Latérite (décor)
+      expect(
+        jour.secondary,
+        SpaceColors.clientSecondaryText,
+      ); // Palme, variante texte AAA
+      expect(
+        jour.tertiary,
+        SpaceColors.clientTertiaryText,
+      ); // Latérite, variante texte AAA
       verifieCouple(jour, 'client-jour');
 
       final themeNuit = SpaceTheme.of(AppSpace.client, Brightness.dark);
@@ -206,11 +215,13 @@ void main() {
       expect(t.scaffoldBackgroundColor, const Color(0xFF0E1217));
       expect(s.primary, const Color(0xFFFF8A1F)); // Orange signal
       expect(s.secondary, const Color(0xFF3DDC97)); // Palme (missions, wallet)
-      expect(s.tertiary, const Color(0xFFD9542B)); // Latérite (atelier, décor)
+      expect(
+        s.tertiary,
+        SpaceColors.proTertiaryText,
+      ); // Orange clair (texte AAA sur fond sombre)
       verifieCouple(s, 'provider');
       expect(ratio(s.secondary, s.onSecondary), greaterThanOrEqualTo(7));
-      // Latérite : décor uniquement (≥ 3:1 composant, jamais texte normal).
-      expect(ratio(s.tertiary, s.onTertiary), greaterThanOrEqualTo(3));
+      expect(ratio(s.tertiary, s.onTertiary), greaterThanOrEqualTo(7));
     });
 
     test('admin : tour de contrôle, sarcelle, lagune, safran', () {

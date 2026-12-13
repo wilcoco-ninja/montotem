@@ -45,7 +45,7 @@ class AuthShell extends StatelessWidget {
     try {
       final router = GoRouter.of(context);
       final uri = router.routerDelegate.currentConfiguration.uri;
-      return AppSpaces.fromUri(uri);
+      return AppSpaces.fromUri(uri, fallback: AppFlavor.current.space);
     } catch (_) {
       // Sans routeur (ex. écran d'amorçage), l'app en cours tranche.
       return AppFlavor.current.space;

@@ -103,44 +103,55 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
     final controller = TextEditingController();
     final note = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          suspendre
-              ? 'Suspendre le prestataire ?'
-              : 'Ajouter une note administrative',
-          style: const TextStyle(fontWeight: FontWeight.w800),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Text(
+            suspendre
+                ? 'Suspendre le prestataire ?'
+                : 'Ajouter une note administrative',
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          content: TextField(
+            controller: controller,
+            maxLines: 3,
+            onChanged: (_) => setDialogState(() {}),
+            style: const TextStyle(fontSize: 15),
+            decoration: InputDecoration(
+              labelText: suspendre
+                  ? 'Motif obligatoire'
+                  : 'Note d’instruction interne',
+              hintText:
+                  'Ex. : preuves vérifiées, avertissement ou décision motivée',
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'Annuler',
+                style: TextStyle(color: AppColors.textTertiaryLight),
+              ),
+            ),
+            FilledButton(
+              onPressed:
+                  suspendre && controller.text.trim().length < 5
+                      ? null
+                      : () => Navigator.pop(ctx, controller.text.trim()),
+              style: FilledButton.styleFrom(
+                backgroundColor: suspendre
+                    ? Theme.of(ctx).colorScheme.error
+                    : Theme.of(ctx).colorScheme.primary,
+              ),
+              child: Text(
+                suspendre ? 'Confirmer la suspension' : 'Valider l’arbitrage',
+              ),
+            ),
+          ],
         ),
-        content: TextField(
-          controller: controller,
-          maxLines: 3,
-          style: const TextStyle(fontSize: 15),
-          decoration: const InputDecoration(
-            labelText: 'Note d’instruction interne (optionnel)',
-            hintText: 'Ex. : Échange téléphonique effectué, avertissement émis',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text(
-              'Annuler',
-              style: TextStyle(color: AppColors.textTertiaryLight),
-            ),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            style: FilledButton.styleFrom(
-              backgroundColor: suspendre
-                  ? Theme.of(ctx).colorScheme.error
-                  : Theme.of(ctx).colorScheme.primary,
-            ),
-            child: Text(
-              suspendre ? 'Confirmer la suspension' : 'Valider l’arbitrage',
-            ),
-          ),
-        ],
       ),
     );
 

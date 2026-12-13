@@ -5,17 +5,20 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart'; // ✅ corrigé
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/accessibility/accessibility_controller.dart';
+import 'core/bootstrap/bootstrap_contracts.dart';
 import 'core/constants/app_constants.dart';
 import 'core/flavor/app_flavor.dart'; // ✅ ajouté
+import 'core/map/tuiles_osm.dart';
 import 'core/notifications/push_service.dart';
+import 'core/offline/outbox_handler_registration.dart';
 import 'core/offline/outbox_service.dart';
-import 'core/payments/moneroo_gateway.dart';
-import 'core/payments/payment_gateway.dart';
 import 'core/power/power_mode_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/state/machine_etats.dart';
@@ -24,25 +27,44 @@ import 'core/storage/session_securisee.dart';
 import 'core/tracking/suivi_premier_plan.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/space_scope.dart';
 import 'core/utils/app_logger.dart';
 import 'core/widgets/sos_button.dart';
-import 'core/theme/space_scope.dart';
 import 'core/widgets/survival_shell.dart';
-import 'features/emergency/data/emergency_numbers_repository.dart';
-import 'features/emergency/data/emergency_places_repository.dart';
-import 'features/provider/data/pro_documents_service.dart';
-import 'features/provider/data/pro_stock_service.dart';
-import 'features/provider/data/pro_compte_service.dart';
-import 'features/requests/data/mission_service.dart';
-import 'features/weather/application/weather_provider.dart';
-import 'features/rides/data/ride_service.dart';
 
-/// ✅ Nouveau : point d'entrée commun aux 3 apps (client / driver / pro).
-/// Fixe le flavor AVANT tout accès à AppRouter.router.
-Future<void> bootstrap(AppFlavor flavor) async {
+/// Bootstrap partagé : les apps lui injectent leurs routes et services.
+Future<void> bootstrap(
+  AppFlavor flavor, {
+  required List<RouteBase> routes,
+  List<OutboxHandlerRegistration> outboxHandlers = const [],
+  List<BootstrapTask> afterSupabase = const [],
+  List<BootstrapTask> afterDeviceServices = const [],
+  List<SingleChildWidget> appProviders = const [],
+  StartupShellBuilder? startupShell,
+  Future<bool> Function()? initialOfflineStatus,
+  AdminAccessVerifier? adminAccessVerifier,
+  bool initializeDeviceServices = true,
+  ThemeData? lightTheme,
+  ThemeData? darkTheme,
+  ThemeMode? themeMode,
+}) async {
   AppFlavor.current = flavor;
-  await runMonTotemApp();
+  AppRouter.configure(routes, adminAccessVerifier: adminAccessVerifier);
+  await _runMonTotemApp(
+    outboxHandlers: outboxHandlers,
+    afterSupabase: afterSupabase,
+    afterDeviceServices: afterDeviceServices,
+    appProviders: appProviders,
+    startupShell: startupShell,
+    initialOfflineStatus: initialOfflineStatus,
+    initializeDeviceServices: initializeDeviceServices,
+    lightTheme: lightTheme,
+    darkTheme: darkTheme,
+    themeMode: themeMode,
+  );
 }
+
+typedef AdminAccessVerifier = Future<bool> Function();
 
 /// Règles du protocole nuit définies dans le backoffice (app_config :
 /// `nuit_debut_heure` / `nuit_fin_heure`). Jamais bloquante : hors ligne ou
@@ -52,7 +74,8 @@ Future<void> _chargerReglesNuit() async {
     final lignes = await Supabase.instance.client
         .from('app_config')
         .select('key, value_int')
-        .inFilter('key', ['nuit_debut_heure', 'nuit_fin_heure']);
+        .inFilter('key', ['nuit_debut_heure', 'nuit_fin_heure'])
+        .timeout(const Duration(seconds: 4));
     int? debut;
     int? fin;
     for (final l in lignes) {
@@ -62,17 +85,79 @@ Future<void> _chargerReglesNuit() async {
       if (l['key'] == 'nuit_fin_heure') fin = v;
     }
     if (debut != null && fin != null) ModeNuit.regler(debut, fin);
-  } catch (_) {
-    // Silencieux : le protocole par défaut reste actif.
+  } catch (e, stackTrace) {
+    developer.log(
+      'Chargement des règles de nuit impossible; valeurs par défaut conservées',
+      error: e,
+      stackTrace: stackTrace,
+      name: 'Main',
+    );
+  }
+}
+
+Future<void> _executerTachesBootstrap(
+  List<BootstrapTask> tasks, {
+  required String phase,
+}) async {
+  for (final task in tasks) {
+    try {
+      await task.run();
+    } catch (error, stackTrace) {
+      developer.log(
+        'Initialisation ${task.name} impossible ($phase)',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'Main',
+      );
+    }
   }
 }
 
 /// Ancien `main()` renommé pour éviter le conflit avec les fichiers
 /// `main_client.dart` / `main_driver.dart` / `main_pro.dart`.
-Future<void> runMonTotemApp() async {
+Future<void> _runMonTotemApp({
+  required List<OutboxHandlerRegistration> outboxHandlers,
+  required List<BootstrapTask> afterSupabase,
+  required List<BootstrapTask> afterDeviceServices,
+  required List<SingleChildWidget> appProviders,
+  required StartupShellBuilder? startupShell,
+  required Future<bool> Function()? initialOfflineStatus,
+  required bool initializeDeviceServices,
+  required ThemeData? lightTheme,
+  required ThemeData? darkTheme,
+  required ThemeMode? themeMode,
+}) async {
   await runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+      final demarrage = Stopwatch()..start();
+      final progression = startupShell != null
+          ? ValueNotifier(
+              const StartupProgress(
+                progress: 0.02,
+                message: 'Vérification de la session sécurisée...',
+              ),
+            )
+          : null;
+      final Future<bool>? horsLigneAuDemarrage =
+          progression == null || initialOfflineStatus == null
+          ? null
+          : initialOfflineStatus().timeout(
+              const Duration(seconds: 1),
+              onTimeout: () => false,
+            );
+      if (progression != null) {
+        runApp(startupShell!(progression, null, false));
+      }
+
+      void actualiserDemarrage(double progress, String message) {
+        if (progression != null) {
+          progression.value = StartupProgress(
+            progress: progress,
+            message: message,
+          );
+        }
+      }
 
       // Portrait verrouillé sur toute l'application : les écrans MonTotem
       // sont conçus en vertical (aucun besoin explicite de paysage). Evite
@@ -101,56 +186,40 @@ Future<void> runMonTotemApp() async {
       };
 
       String? startupError;
-      bool envLoaded = false;
 
-      try {
-        await dotenv.load(fileName: 'assets/.env');
-        AppLog.info('Main', '.env chargé depuis assets/');
-        envLoaded = true;
-      } catch (e) {
-        AppLog.erreur('Main', 'Échec assets/.env', e);
-      }
+      actualiserDemarrage(0.12, 'Vérification de la session sécurisée...');
+      const url = String.fromEnvironment('SUPABASE_URL');
+      const key = String.fromEnvironment(
+        'SUPABASE_PUBLISHABLE_KEY',
+        defaultValue: '',
+      );
+      const legacyKey = String.fromEnvironment(
+        'SUPABASE_ANON_KEY',
+        defaultValue: '',
+      );
+      final resolvedKey = key.isEmpty ? legacyKey : key;
 
-      if (!envLoaded && kIsWeb) {
-        try {
-          await dotenv.load(fileName: '.env');
-          AppLog.info('Main', '.env chargé depuis web/');
-          envLoaded = true;
-        } catch (e) {
-          AppLog.erreur('Main', 'Échec web/.env', e);
-        }
-      }
-
-      if (!envLoaded) {
+      if (url.isEmpty || resolvedKey.isEmpty) {
         startupError =
-            'Impossible de charger le fichier .env.\n\n'
-            'Assurez-vous que :\n'
-            '1. Le fichier existe à assets/.env\n'
-            '2. Il est déclaré dans pubspec.yaml sous "assets:"\n'
-            '3. Il contient SUPABASE_URL et SUPABASE_ANON_KEY';
+            'Configuration Supabase absente. Définissez SUPABASE_URL et '
+            'SUPABASE_PUBLISHABLE_KEY.';
       }
 
+      // ✅ Initialisation Supabase requise pour tous les flavors (y compris admin)
+      // car AppRouter accède à Supabase.instance.
       if (startupError == null) {
+        actualiserDemarrage(0.28, 'Vérification de la session sécurisée...');
         try {
-          final url = dotenv.env['SUPABASE_URL'];
-          final key =
-              dotenv.env['SUPABASE_ANON_KEY'] ??
-              dotenv.env['SUPABASE_PUBLISHABLE_KEY'];
-
-          if (url == null || url.isEmpty || key == null || key.isEmpty) {
-            startupError =
-                'SUPABASE_URL ou SUPABASE_ANON_KEY manquant dans assets/.env.';
-          } else {
-            await Supabase.initialize(
-              url: url,
-              publishableKey: key,
-              authOptions: const FlutterAuthClientOptions(
-                localStorage: SessionSecuriseeLecture(),
-                authFlowType: AuthFlowType.pkce,
-              ),
-            );
-            AppLog.info('Main', 'Supabase initialisé : $url');
-          }
+          await Supabase.initialize(
+            url: url,
+            publishableKey: resolvedKey,
+            authOptions: const FlutterAuthClientOptions(
+              localStorage: SessionSecuriseeLecture(),
+              authFlowType: AuthFlowType.pkce,
+            ),
+          ).timeout(const Duration(seconds: 8));
+          actualiserDemarrage(0.44, 'Chargement de la carte locale...');
+          AppLog.info('Main', 'Supabase initialisé : $url');
         } catch (e, stackTrace) {
           developer.log(
             'Erreur initialisation Supabase',
@@ -163,20 +232,10 @@ Future<void> runMonTotemApp() async {
       }
 
       if (startupError == null) {
-        try {
-          await EmergencyNumbersRepository.instance.init();
-          unawaited(EmergencyPlacesRepository.instance.charger());
-        } catch (e, stackTrace) {
-          developer.log(
-            'Erreur chargement données urgence',
-            error: e,
-            stackTrace: stackTrace,
-            name: 'Main',
-          );
-        }
+        await _executerTachesBootstrap(afterSupabase, phase: 'Supabase');
       }
 
-      if (startupError == null) {
+      if (startupError == null && initializeDeviceServices) {
         try {
           SuiviPremierPlan.init();
         } catch (e, stackTrace) {
@@ -189,7 +248,7 @@ Future<void> runMonTotemApp() async {
         }
       }
 
-      if (startupError == null) {
+      if (startupError == null && initializeDeviceServices) {
         // Le push ne doit pas retarder le premier rendu (< 500 ms) :
         // initialisation en tâche de fond, erreurs journalisées.
         unawaited(
@@ -207,57 +266,20 @@ Future<void> runMonTotemApp() async {
         );
       }
 
-      if (startupError == null) {
+      if (startupError == null && initializeDeviceServices) {
+        actualiserDemarrage(0.52, 'Chargement de la carte locale...');
         try {
-          await LocalCache.instance.init();
-          await OutboxService.instance.init();
-          final rides = RideService();
-          final missions = MissionService();
-          OutboxService.instance
-            ..enregistrerHandler('create_ride', rides.rejouerCreation)
-            ..enregistrerHandler('create_mission', missions.rejouerCreation)
-            ..enregistrerHandler('ride_action', rides.rejouerAction)
-            ..enregistrerHandler(
-              'ride_confirm_otp',
-              rides.rejouerConfirmationFin,
-            )
-            ..enregistrerHandler('ride_avis', rides.rejouerAvis)
-            ..enregistrerHandler('mission_action', missions.rejouerAgir)
-            ..enregistrerHandler('mission_cancel', missions.rejouerAnnulation)
-            ..enregistrerHandler('mission_avis', missions.rejouerAvis)
-            // Messages de mission écrits hors ligne : partent au retour
-            // du réseau (signal minimal, file d'attente locale).
-            ..enregistrerHandler('mission_message', missions.rejouerMessage)
-            // Justificatifs du profil pro (phase R3) : idempotents côté
-            // serveur par client_request_id.
-            ..enregistrerHandler(
-              ProDocumentsService.kindOutbox,
-              ProDocumentsService.rejouerDocument,
-            )
-            // Stock de pièces du profil étendu (phase R6) : définition
-            // d'étagère et utilisation sur mission, idempotents côté serveur
-            // par client_request_id. Un refus définitif (stock insuffisant…)
-            // retire la tâche et le pro est informé au prochain écran.
-            ..enregistrerHandler(
-              ProStockService.kindOutboxStock,
-              ProStockService.rejouerStock,
-            )
-            ..enregistrerHandler(
-              ProStockService.kindOutboxUtilisation,
-              ProStockService.rejouerUtilisation,
-            )
-            // Dossier d'inscription (phase R7 A+B) : soumission idempotente
-            // côté serveur par client_request_id. Un refus définitif (dossier
-            // refusé, compte suspendu…) retire la tâche.
-            ..enregistrerHandler(
-              ProCompteService.kindOutboxDossier,
-              ProCompteService.rejouerDossier,
+          await LocalCache.instance.init().timeout(const Duration(seconds: 3));
+          await OutboxService.instance.init().timeout(
+            const Duration(seconds: 3),
+          );
+          for (final registration in outboxHandlers) {
+            OutboxService.instance.enregistrerHandler(
+              registration.kind,
+              registration.handler,
             );
+          }
           OutboxService.instance.demarrer();
-          // Règles du protocole nuit pilotables depuis le backoffice
-          // (app_config : nuit_debut_heure / nuit_fin_heure). Silencieux :
-          // le défaut 21 h – 5 h reste actif si la lecture échoue.
-          await _chargerReglesNuit();
         } catch (e, stackTrace) {
           developer.log(
             'Erreur initialisation stockage local / outbox',
@@ -268,31 +290,68 @@ Future<void> runMonTotemApp() async {
         }
       }
 
-      runApp(
-        startupError != null
-            ? _StartupErrorApp(message: startupError)
-            : MultiProvider(
-                providers: [
-                  ChangeNotifierProvider(
-                    create: (_) => AccessibilityController()..load(),
-                  ),
-                  ChangeNotifierProvider(
-                    create: (_) => PowerModeController()..demarrer(),
-                  ),
-                  ChangeNotifierProvider(create: (_) => WeatherProvider()),
-                  Provider<PaymentGatewayRegistry>(
-                    create: (_) => PaymentGatewayRegistry(
-                                            gateways: {
-                        PaymentProvider.moneroo: MonerooGateway.creerDefaut(),
-                      },
-                      providerByCountry: {'BJ': PaymentProvider.moneroo},
-                      fallback: PaymentProvider.moneroo,
-                    ),
-                  ),
-                ],
-                child: const MonTotemApp(),
+      if (startupError == null && initializeDeviceServices) {
+        actualiserDemarrage(0.74, 'Chargement de la carte locale...');
+        try {
+          await TileDiskCache.instance.preparerCache().timeout(
+            const Duration(seconds: 3),
+          );
+        } catch (e, stackTrace) {
+          developer.log(
+            'Préparation du cache OSM impossible',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'Main',
+          );
+        }
+
+        await _executerTachesBootstrap(
+          afterDeviceServices,
+          phase: 'stockage et carte',
+        );
+
+        actualiserDemarrage(1, 'Chargement de la carte locale...');
+        unawaited(_chargerReglesNuit());
+      }
+
+      final Widget app = startupError != null
+          ? _StartupErrorApp(message: startupError)
+          : MultiProvider(
+              providers: [
+                ChangeNotifierProvider(
+                  create: (_) => AccessibilityController()..load(),
+                ),
+                ChangeNotifierProvider(
+                  create: (_) => PowerModeController()..demarrer(),
+                ),
+                ...appProviders,
+              ],
+              child: MonTotemApp(
+                theme: lightTheme,
+                darkTheme: darkTheme,
+                themeMode: themeMode,
               ),
-      );
+            );
+
+      if (progression != null && startupError == null) {
+        final horsLigne =
+            await (horsLigneAuDemarrage ?? Future<bool>.value(false));
+        runApp(
+          startupShell!(
+            progression,
+            app,
+            horsLigne || demarrage.elapsed > const Duration(seconds: 2),
+          ),
+        );
+        Timer(const Duration(milliseconds: 350), progression.dispose);
+      } else {
+        runApp(app);
+        if (progression != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            progression.dispose();
+          });
+        }
+      }
     },
     (error, stackTrace) {
       developer.log(
@@ -318,18 +377,23 @@ class _AppScrollBehavior extends MaterialScrollBehavior {
 }
 
 class MonTotemApp extends StatelessWidget {
-  const MonTotemApp({super.key});
+  const MonTotemApp({super.key, this.theme, this.darkTheme, this.themeMode});
 
   static const double _maxContentWidth = 1280;
 
+  final ThemeData? theme;
+  final ThemeData? darkTheme;
+  final ThemeMode? themeMode;
+
   @override
   Widget build(BuildContext context) {
+    final isAdmin = AppFlavor.current.isAdmin;
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      theme: theme ?? AppTheme.lightTheme,
+      darkTheme: darkTheme ?? AppTheme.darkTheme,
+      themeMode: themeMode ?? (isAdmin ? ThemeMode.dark : ThemeMode.system),
       routerConfig: AppRouter.router,
       scrollBehavior: const _AppScrollBehavior(),
       builder: (context, child) {
@@ -348,46 +412,32 @@ class MonTotemApp extends StatelessWidget {
         // Le bouton SOS flottant concerne ceux qui circulent : client et
         // conducteur. Les univers atelier (pro) et console (admin) en sont
         // dépourvus, comme un back-office professionnel.
-        final sosVisible =
-            AppFlavor.current == AppFlavor.client ||
-            AppFlavor.current == AppFlavor.driver;
+        final Widget appContent = isAdmin
+            ? SizedBox.expand(child: routed)
+            : Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+                  child: SurvivalShell(
+                    onOpenKit: () => router.push('/survie'),
+                    child: routed,
+                  ),
+                ),
+              );
 
         return MediaQuery(
           data: media.copyWith(
             disableAnimations: media.disableAnimations || power.ecoActive,
             textScaler: scalerContraint(media.textScaler, a11y.factor),
           ),
-          child: sosVisible
-              ? SosOverlay(
-                  routerListenable: router.routerDelegate,
-                  currentPath: () =>
-                      router.routerDelegate.currentConfiguration.uri.path,
-                  onSos: () => router.push('/sos'),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: _maxContentWidth,
-                      ),
-                      child: SurvivalShell(
-                        onOpenKit: () => router.push('/survie'),
-                        child: routed,
-                      ),
-                    ),
-                  ),
-                )
-              : Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: _maxContentWidth,
-                    ),
-                    child: SurvivalShell(
-                      onOpenKit: () => router.push('/survie'),
-                      child: routed,
-                    ),
-                  ),
-                ),
+          child: wrapWithSosOverlayForFlavor(
+            flavor: AppFlavor.current,
+            routerListenable: router.routerDelegate,
+            currentPath: () =>
+                router.routerDelegate.currentConfiguration.uri.path,
+            onSos: () => router.push('/sos'),
+            child: appContent,
+          ),
         );
       },
     );

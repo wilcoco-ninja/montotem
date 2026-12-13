@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -38,7 +37,7 @@ class _QuickSignupScreenState extends State<QuickSignupScreen> {
   String? get _role => RegistrationRole.parse(widget.role);
 
   bool get _googleActif =>
-      (dotenv.env['GOOGLE_LOGIN_ENABLED'] ?? 'false').toLowerCase() == 'true';
+      const String.fromEnvironment('GOOGLE_LOGIN_ENABLED') == 'true';
 
   @override
   void initState() {

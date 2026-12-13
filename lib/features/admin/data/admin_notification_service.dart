@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/features/admin/domain/admin_notification_model.dart';
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 
 class AdminNotificationException implements Exception {
   const AdminNotificationException(this.message);
@@ -29,7 +30,7 @@ class AdminNotificationService {
 
   Future<T> _run<T>(String action, Future<T> Function() appel) async {
     try {
-      return await appel();
+      return await avecDelaiAdmin(appel());
     } on PostgrestException catch (e, stackTrace) {
       developer.log(
         'Échec $action (${e.code})',

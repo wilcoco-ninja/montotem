@@ -2,6 +2,8 @@ import 'dart:developer' as developer;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
+
 class EarningsException implements Exception {
   const EarningsException(this.message);
   final String message;
@@ -88,9 +90,8 @@ class ProviderEarningsService {
 
   Future<EarningsSummary> resume(int jours) async {
     try {
-      final data = await _sb.rpc(
-        'provider_earnings_summary',
-        params: {'p_days': jours},
+      final data = await avecDelaiAdmin(
+        _sb.rpc('provider_earnings_summary', params: {'p_days': jours}),
       );
       if (data is! Map) {
         throw const EarningsException('Réponse invalide du serveur.');

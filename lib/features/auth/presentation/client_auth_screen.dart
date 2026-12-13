@@ -8,9 +8,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
+import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/features/auth/data/auth_service.dart' show AuthService;
 import 'package:montotem/features/auth/data/door_service.dart';
 import 'package:montotem/features/auth/data/quick_auth_service.dart';
+import 'package:montotem/features/sos/data/pending_sos_request.dart';
 
 enum _Step { choix, code }
 
@@ -27,7 +29,9 @@ enum _Canal { sms, whatsapp }
 ///
 /// Routes : /login et /register/quick
 class ClientAuthScreen extends StatefulWidget {
-  const ClientAuthScreen({super.key});
+  const ClientAuthScreen({super.key, this.destination});
+
+  final String? destination;
 
   @override
   State<ClientAuthScreen> createState() => _ClientAuthScreenState();
@@ -35,6 +39,7 @@ class ClientAuthScreen extends StatefulWidget {
 
 class _ClientAuthScreenState extends State<ClientAuthScreen> {
   static const int _cooldownSeconds = 60;
+  static const Duration _delaiRequete = Duration(seconds: 15);
 
   final _quick = QuickAuthService();
   final _door = DoorService();
@@ -53,6 +58,8 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
   _Canal _canal = _Canal.sms;
   String _e164 = '';
   bool _loading = false;
+  bool _continuing = false;
+  bool _continuationHandled = false;
   String? _error;
   DoorMismatch? _mismatch;
   int _cooldown = 0;
@@ -94,12 +101,38 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
   }
 
   Future<void> _continuer() async {
+    if (_continuing || _continuationHandled || !_quick.isAuthenticated) return;
+    _continuing = true;
     try {
-      final route = await _quick.nextRoute();
-      if (mounted) context.go(route);
+      final route = await _door
+          .routeAfterClientSignIn(destination: widget.destination)
+          .timeout(_delaiRequete);
+      if (mounted) {
+        _continuationHandled = true;
+        context.go(route);
+      }
+    } on DoorMismatch catch (m) {
+      if (mounted) setState(() => _mismatch = m);
+    } on DoorException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } on QuickAuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error =
+              'La connexion est trop lente. Réessayez quand le réseau sera meilleur.',
+        );
+      }
+    } finally {
+      _continuing = false;
     }
+  }
+
+  void _continuerSansCompte() {
+    PendingSosRequestStore.instance.clear();
+    RouteContinuation.clearPending();
+    context.go('/explore');
   }
 
   void _demarrerCooldown() {
@@ -155,7 +188,9 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
     final phone = AuthService.normalizePhone(_phone.text);
     setState(() => _loading = true);
     try {
-      await _quick.sendOtp(phone, channel: _otpChannel);
+      await _quick
+          .sendOtp(phone, channel: _otpChannel)
+          .timeout(_delaiRequete);
       if (!mounted) return;
       setState(() {
         _e164 = phone;
@@ -168,6 +203,13 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
       );
     } on QuickAuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Le code n’a pas pu être envoyé à temps. Vérifiez le réseau et réessayez.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -185,8 +227,10 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
       _error = null;
     });
     try {
-      await _quick.verifyOtp(_e164, code);
-      final route = await _door.routeAfterClientSignIn();
+      await _quick.verifyOtp(_e164, code).timeout(_delaiRequete);
+      final route = await _door
+          .routeAfterClientSignIn(destination: widget.destination)
+          .timeout(_delaiRequete);
       if (mounted) context.go(route);
     } on DoorMismatch catch (m) {
       if (!mounted) return;
@@ -202,6 +246,13 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
       if (!mounted) return;
       _code.clear();
       setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error =
+              'La vérification prend trop de temps. Vérifiez le réseau et réessayez.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -215,7 +266,9 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
       _error = null;
     });
     try {
-      await _quick.sendOtp(_e164, channel: _otpChannel);
+      await _quick
+          .sendOtp(_e164, channel: _otpChannel)
+          .timeout(_delaiRequete);
       if (!mounted) return;
       _demarrerCooldown();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -223,6 +276,13 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
       );
     } on QuickAuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Le code n’a pas pu être renvoyé à temps. Vérifiez le réseau et réessayez.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -256,10 +316,13 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
 
     setState(() => _loading = true);
     try {
-      final route = await _door.signInClientWithEmail(
-        email: _email.text,
-        password: _motDePasse.text,
-      );
+      final route = await _door
+          .signInClientWithEmail(
+            email: _email.text,
+            password: _motDePasse.text,
+            destination: widget.destination,
+          )
+          .timeout(_delaiRequete);
       TextInput.finishAutofillContext();
       _echecs = 0;
       if (mounted) context.go(route);
@@ -272,6 +335,13 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
         _echecs = 0;
       }
       if (mounted) setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error =
+              'La connexion prend trop de temps. Vérifiez le réseau et réessayez.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -319,7 +389,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
           : Icons.bolt_rounded,
       onBack: _loading
           ? null
-          : (saisieCode ? _changerNumero : () => context.go('/explore')),
+          : (saisieCode ? _changerNumero : _continuerSansCompte),
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -331,7 +401,12 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
                 TextButton(
                   onPressed: _loading
                       ? null
-                      : () => context.go('/register/client/email'),
+                      : () => context.go(
+                          RouteContinuation.append(
+                            '/register/client/email',
+                            widget.destination,
+                          ),
+                        ),
                   child: const Text(
                     'S\'inscrire',
                     style: TextStyle(fontWeight: FontWeight.w800),
@@ -341,7 +416,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
             ),
           if (!saisieCode)
             TextButton(
-              onPressed: _loading ? null : () => context.go('/explore'),
+              onPressed: _loading ? null : _continuerSansCompte,
               style: TextButton.styleFrom(foregroundColor: muted),
               child: const Text(
                 'Explorer la carte sans compte',

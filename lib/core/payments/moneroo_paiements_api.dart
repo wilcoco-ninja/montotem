@@ -32,12 +32,15 @@ class MonerooPaiementsApi {
   SupabaseClient get _sb => Supabase.instance.client;
 
   /// Crée le paiement côté serveur et renvoie l'intention (référence + URL).
-  Future<IntentionMoneroo> initierRecharge({required int montantFcfa}) async {
+  Future<IntentionMoneroo> initierRecharge({
+    required int montantFcfa,
+    required String idempotencyKey,
+  }) async {
     Object? data;
     try {
       final res = await _sb.functions.invoke(
         'moneroo-initiate-recharge',
-        body: {'amount': montantFcfa},
+        body: {'amount': montantFcfa, 'idempotency_key': idempotencyKey},
       );
       data = res.data;
     } on FunctionException catch (e) {
@@ -56,7 +59,8 @@ class MonerooPaiementsApi {
     if (reference == null ||
         reference.isEmpty ||
         url == null ||
-        !url.hasScheme) {
+        url.scheme != 'https' ||
+        url.host.isEmpty) {
       throw const MonerooException('Réponse de paiement invalide. Réessayez.');
     }
     return (reference: reference, checkoutUrl: url);
@@ -83,7 +87,10 @@ class MonerooPaiementsApi {
     if (status == 403) {
       return 'Le paiement en ligne est momentanément désactivé.';
     }
-    if (status == 409) return 'Une recharge est déjà en cours de vérification.';
+    if (status == 409) {
+      return 'Une recharge est déjà en cours de vérification. '
+          'Vérifiez votre wallet avant de réessayer.';
+    }
     if (status == 400) {
       return 'Le montant doit être compris entre 500 et 1 000 000 FCFA.';
     }

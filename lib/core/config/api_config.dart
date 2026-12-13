@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:montotem/core/utils/app_logger.dart';
 
 /// Configuration centralisée des services externes MONTOTEM
@@ -8,21 +7,28 @@ class ApiConfig {
   ApiConfig._();
 
   // KKiaPay
-  static String get kkiapayPublicKey => dotenv.env['KKIAPAY_PUBLIC_KEY'] ?? '';
+  static const String kkiapayPublicKey = String.fromEnvironment(
+    'KKIAPAY_PUBLIC_KEY',
+  );
 
   static bool get isKkiapaySandbox {
-    final value = dotenv.env['KKIAPAY_SANDBOX']?.toLowerCase();
-    if (value == null) return true;
-    return value == 'true' || value == '1' || value == 'yes';
+    const value = String.fromEnvironment('KKIAPAY_SANDBOX');
+    return value.isEmpty ||
+        value.toLowerCase() == 'true' ||
+        value == '1' ||
+        value.toLowerCase() == 'yes';
   }
 
   // Supabase
-  static String get supabaseUrl => dotenv.env['SUPABASE_URL'] ?? '';
+  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 
-  static String get supabasePublishableKey =>
-      dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
-      dotenv.env['SUPABASE_ANON_KEY'] ??
-      '';
+  static const String supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
+
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+  );
 
   static bool get isProduction => kReleaseMode && !isKkiapaySandbox;
 
@@ -33,7 +39,7 @@ class ApiConfig {
     final missing = <String>[];
 
     if (supabaseUrl.isEmpty) missing.add('SUPABASE_URL');
-    if (supabasePublishableKey.isEmpty) {
+    if (supabasePublishableKey.isEmpty && supabaseAnonKey.isEmpty) {
       missing.add('SUPABASE_PUBLISHABLE_KEY (ou SUPABASE_ANON_KEY)');
     }
     if (requirePayment && kkiapayPublicKey.isEmpty) {

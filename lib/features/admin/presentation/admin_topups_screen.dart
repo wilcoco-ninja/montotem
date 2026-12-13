@@ -8,9 +8,8 @@ import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/admin/data/admin_topup_service.dart';
 
-/// Recharges de wallet déclarées par les prestataires (Mobile Money).
-/// L'admin vérifie dans son application MoMo que l'argent est reçu, puis
-/// valide : le wallet est crédité immédiatement (et débloqué si besoin).
+/// Anciennes déclarations manuelles de recharge, consultables par
+/// l'administrateur. Les crédits sont désormais confirmés par Moneroo.
 class AdminTopupsScreen extends StatefulWidget {
   const AdminTopupsScreen({super.key});
 
@@ -86,49 +85,6 @@ class _AdminTopupsScreenState extends State<AdminTopupsScreen> {
   }
 
   // ── Actions ──────────────────────────────────────────────────────────────
-
-  Future<void> _valider(Map<String, dynamic> d) async {
-    final id = '${d['id']}';
-    final montant = TravelFee.fcfa(_int(d['amount_fcfa']));
-    final confirme = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Argent bien reçu ?'),
-        content: Text(
-          'Avant de valider, vérifiez dans votre application '
-          '${_operateur(d['operateur'])} que la transaction ${d['transaction_ref']} '
-          'de $montant est bien arrivée.\n\n'
-          'Valider créditera immédiatement le wallet du prestataire.',
-          style: const TextStyle(fontSize: 16, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Pas encore'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.pop(ctx, true),
-            icon: const Icon(Icons.check),
-            label: const Text('Oui, créditer'),
-          ),
-        ],
-      ),
-    );
-    if (confirme != true || !mounted) return;
-
-    setState(() => _actionEnCoursId = id);
-    try {
-      await _service.valider(id);
-      if (!mounted) return;
-      _message('Wallet crédité, le prestataire est notifié.');
-      await _charger(silencieux: true);
-    } catch (e) {
-      if (!mounted) return;
-      _message(_nettoyer(e), erreur: true);
-    } finally {
-      if (mounted) setState(() => _actionEnCoursId = null);
-    }
-  }
 
   Future<void> _refuser(Map<String, dynamic> d) async {
     final id = '${d['id']}';
@@ -313,8 +269,7 @@ class _AdminTopupsScreenState extends State<AdminTopupsScreen> {
     final enAttente = statut == 'awaiting_validation';
     final enCours = _actionEnCoursId == id;
 
-    // reviewed_by est NULL uniquement sur les crédits automatiques
-    // (submit_wallet_topup, seuil recharge_auto_min_<devise>).
+    // Les lignes historiques auto-approuvées précèdent la vérification Moneroo.
     final autoValidee = statut == 'approved' && d['reviewed_by'] == null;
     final (couleur, libelle) = switch (statut) {
       'approved' => (
@@ -384,6 +339,13 @@ class _AdminTopupsScreenState extends State<AdminTopupsScreen> {
             ),
           if (enAttente) ...[
             const SizedBox(height: 8),
+            Text(
+              'Cette ancienne déclaration manuelle ne peut plus créditer un '
+              'wallet. Les nouvelles recharges passent par Moneroo et sa '
+              'confirmation serveur.',
+              style: TextStyle(fontSize: 14, color: context.textSecondary),
+            ),
+            const SizedBox(height: 8),
             if (enCours)
               const Center(
                 child: Padding(
@@ -392,33 +354,16 @@ class _AdminTopupsScreenState extends State<AdminTopupsScreen> {
                 ),
               )
             else
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _refuser(d),
-                      icon: Icon(Icons.close_rounded, color: scheme.error),
-                      label: Text(
-                        'Refuser',
-                        style: TextStyle(color: scheme.error),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: scheme.error),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => _valider(d),
-                      icon: const Icon(Icons.check_rounded),
-                      label: const Text('Créditer'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.successText,
-                      ),
-                    ),
-                  ),
-                ],
+              OutlinedButton.icon(
+                onPressed: () => _refuser(d),
+                icon: Icon(Icons.close_rounded, color: scheme.error),
+                label: Text(
+                  'Refuser la déclaration historique',
+                  style: TextStyle(color: scheme.error),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: scheme.error),
+                ),
               ),
           ],
         ],

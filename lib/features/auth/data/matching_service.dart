@@ -61,17 +61,16 @@ class MatchingService {
     try {
       final dynamic data = await _sb.rpc('providers_map_public');
       if (data is List) {
-        return data
-            .whereType<Map<dynamic, dynamic>>()
-            .map(
-              (raw) =>
-                  _anonymiser(_depuisLigne(Map<String, dynamic>.from(raw))),
-            )
-            .toList();
+        final lignes = data.whereType<Map<dynamic, dynamic>>().toList();
+        return [
+          for (var index = 0; index < lignes.length; index++)
+            _anonymiser(
+              _depuisLigne(Map<String, dynamic>.from(lignes[index])),
+              index: index,
+            ),
+        ];
       }
     } on PostgrestException catch (e, stackTrace) {
-      // Migration 07 pas encore appliquée : repli sur la liste complète, mais
-      // les champs privés sont retirés côté application.
       _journaliser(
         'providers_map_public -> code=${e.code} message=${e.message}',
         e,
@@ -81,13 +80,12 @@ class MatchingService {
       _journaliser('providers_map_public inattendu : $e', e, stackTrace);
     }
 
-    final tous = await _fetchPrestataires();
-    return tous.map(_anonymiser).toList();
+    return const <Prestataire>[];
   }
 
   /// Ne garde que ce qu'un visiteur a le droit de voir.
-  Prestataire _anonymiser(Prestataire p) => Prestataire(
-    id: p.id,
+  Prestataire _anonymiser(Prestataire p, {required int index}) => Prestataire(
+    id: 'guest-$index',
     nom: '',
     metier: p.metier,
     latitude: p.latitude,

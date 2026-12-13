@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
 import 'package:montotem/features/auth/data/auth_service.dart'
     show ApiException, AuthService, SignUpSansTelephone;
 import 'package:montotem/features/auth/presentation/consentement_row.dart';
+import 'package:montotem/features/sos/data/pending_sos_request.dart';
 
 /// Inscription CLIENT par e-mail + mot de passe, sans telephone.
 ///
@@ -20,7 +22,9 @@ import 'package:montotem/features/auth/presentation/consentement_row.dart';
 ///      60 s. La session n'est ouverte qu'après verification du code.
 /// Route : /register/client/email
 class ClientEmailSignupScreen extends StatefulWidget {
-  const ClientEmailSignupScreen({super.key});
+  const ClientEmailSignupScreen({super.key, this.destination});
+
+  final String? destination;
 
   @override
   State<ClientEmailSignupScreen> createState() =>
@@ -37,6 +41,12 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
   bool _chargement = false;
   bool _consentement = false;
   String? _erreur;
+
+  void _annulerInscription() {
+    PendingSosRequestStore.instance.clear();
+    RouteContinuation.clearPending();
+    context.go('/explore');
+  }
 
   @override
   void dispose() {
@@ -67,6 +77,7 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
   }
 
   Future<void> _soumettre() async {
+    if (_chargement) return;
     FocusScope.of(context).unfocus();
     setState(() => _erreur = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -89,11 +100,14 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
         context.go(
           '/register/verify/email'
           '?email=${Uri.encodeComponent(_email.text.trim().toLowerCase())}'
-          '&next=/register/client',
+          '&next=/register/client'
+          '${widget.destination == null ? '' : '&pending=${Uri.encodeComponent(widget.destination!)}'}',
         );
         return;
       }
-      context.go('/register/client');
+      context.go(
+        RouteContinuation.append('/register/client', widget.destination),
+      );
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
@@ -122,13 +136,17 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
           'E-mail + mot de passe. Sans numéro : le service SMS '
           'sera activé plus tard.',
       icon: Icons.mail_outline_rounded,
-      onBack: _chargement ? null : () => context.go('/explore'),
+      onBack: _chargement ? null : _annulerInscription,
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text('Déjà un compte ?', style: TextStyle(color: muted)),
           TextButton(
-            onPressed: _chargement ? null : () => context.go('/login'),
+            onPressed: _chargement
+                ? null
+                : () => context.go(
+                    RouteContinuation.append('/login', widget.destination),
+                  ),
             child: const Text(
               'Se connecter',
               style: TextStyle(fontWeight: FontWeight.w800),

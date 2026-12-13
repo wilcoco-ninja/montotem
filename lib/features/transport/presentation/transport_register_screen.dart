@@ -230,7 +230,7 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
       setState(() => _etape--);
       _sauverBrouillon();
     } else {
-      context.go('/register/provider');
+      context.go('/register/provider/depannage');
     }
   }
 

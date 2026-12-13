@@ -9,6 +9,7 @@
 // Codes de secours : Supabase Auth MFA n'en fournit pas nativement — HORS
 // PÉRIMÈTRE V1. La procédure de réinitialisation passe par un super_admin
 // (voir migration 20261108000023, section BOOTSTRAP et rapport de phase).
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -41,6 +42,7 @@ class AdminMfaService {
     : _sb = client ?? Supabase.instance.client;
 
   final SupabaseClient _sb;
+  static const Duration _delaiRequete = Duration(seconds: 15);
 
   // ---------------------------------------------------------------------------
   // AAL — niveau d'assurance de la session courante
@@ -69,7 +71,7 @@ class AdminMfaService {
   /// obligatoire à la première connexion.
   Future<bool> besoinEnrolement() async {
     try {
-      final res = await _sb.auth.mfa.listFactors();
+      final res = await _sb.auth.mfa.listFactors().timeout(_delaiRequete);
       return !res.totp.any((f) => f.status == FactorStatus.verified);
     } catch (e) {
       developer.log(
@@ -89,11 +91,13 @@ class AdminMfaService {
   /// Démarre l'enrôlement : renvoie l'URI otpauth (QR local) et le secret.
   Future<EnrolementTotp> enroller({String? friendlyName}) async {
     try {
-      final res = await _sb.auth.mfa.enroll(
-        factorType: FactorType.totp,
-        issuer: 'MonTotem',
-        friendlyName: friendlyName,
-      );
+      final res = await _sb.auth.mfa
+          .enroll(
+            factorType: FactorType.totp,
+            issuer: 'MonTotem',
+            friendlyName: friendlyName,
+          )
+          .timeout(_delaiRequete);
       final totp = res.totp;
       if (totp == null) {
         throw AdminMfaException(
@@ -107,6 +111,10 @@ class AdminMfaService {
       );
     } on AdminMfaException {
       rethrow;
+    } on TimeoutException {
+      throw AdminMfaException(
+        'La création du facteur prend trop de temps. Vérifiez le réseau puis réessayez.',
+      );
     } on AuthException catch (e) {
       throw AdminMfaException(_traduire(e.message));
     } catch (e) {
@@ -124,7 +132,19 @@ class AdminMfaService {
     required String code,
   }) async {
     try {
-      await _sb.auth.mfa.challengeAndVerify(factorId: factorId, code: code);
+      final normalise = code.trim().replaceAll(' ', '');
+      if (!RegExp(r'^\d{6}$').hasMatch(normalise)) {
+        throw AdminMfaException('Saisissez exactement 6 chiffres.');
+      }
+      await _sb.auth.mfa
+          .challengeAndVerify(factorId: factorId, code: normalise)
+          .timeout(_delaiRequete);
+    } on AdminMfaException {
+      rethrow;
+    } on TimeoutException {
+      throw AdminMfaException(
+        'La vérification prend trop de temps. Vérifiez le réseau puis réessayez.',
+      );
     } on AuthException catch (e) {
       throw AdminMfaException(_traduire(e.message));
     } catch (e) {
@@ -146,23 +166,35 @@ class AdminMfaService {
   /// Identifiant du facteur TOTP vérifié (pour la re-vérification).
   Future<String?> facteurVerifieId() async {
     try {
-      final res = await _sb.auth.mfa.listFactors();
+      final res = await _sb.auth.mfa.listFactors().timeout(_delaiRequete);
       for (final f in res.totp) {
         if (f.status == FactorStatus.verified) return f.id;
       }
       return null;
+    } on TimeoutException {
+      throw AdminMfaException(
+        'La lecture des facteurs TOTP prend trop de temps. Vérifiez le réseau puis réessayez.',
+      );
+    } on AuthException catch (e) {
+      throw AdminMfaException(_traduire(e.message));
     } catch (e) {
       developer.log(
         'Liste des facteurs impossible',
         error: e,
         name: 'AdminMfaService',
       );
-      return null;
+      throw AdminMfaException(
+        'Impossible de vérifier les facteurs TOTP. Vérifiez votre connexion puis réessayez.',
+      );
     }
   }
 
   /// Re-vérification : nouveau défi TOTP avec le facteur vérifié.
   Future<void> reverifier(String code) async {
+    final normalise = code.trim().replaceAll(' ', '');
+    if (!RegExp(r'^\d{6}$').hasMatch(normalise)) {
+      throw AdminMfaException('Saisissez exactement 6 chiffres.');
+    }
     final factorId = await facteurVerifieId();
     if (factorId == null) {
       throw AdminMfaException(
@@ -170,7 +202,15 @@ class AdminMfaService {
       );
     }
     try {
-      await _sb.auth.mfa.challengeAndVerify(factorId: factorId, code: code);
+      await _sb.auth.mfa
+          .challengeAndVerify(factorId: factorId, code: normalise)
+          .timeout(_delaiRequete);
+    } on AdminMfaException {
+      rethrow;
+    } on TimeoutException {
+      throw AdminMfaException(
+        'La vérification prend trop de temps. Vérifiez le réseau puis réessayez.',
+      );
     } on AuthException catch (e) {
       throw AdminMfaException(_traduire(e.message));
     } catch (e) {

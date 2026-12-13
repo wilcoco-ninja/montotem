@@ -190,6 +190,8 @@ class SosIntervention {
     this.devisTotalFcfa = 0,
     this.events = const [],
     this.avis,
+    this.contactName,
+    this.contactPhone,
   });
 
   factory SosIntervention.fromJson(Map<String, dynamic> j) {
@@ -219,6 +221,8 @@ class SosIntervention {
       avis: avisJson is Map
           ? SosAvis.fromJson(Map<String, dynamic>.from(avisJson))
           : null,
+      contactName: j['contact_name'] as String?,
+      contactPhone: j['contact_phone'] as String?,
     );
   }
 
@@ -236,6 +240,8 @@ class SosIntervention {
   final int devisTotalFcfa;
   final List<SosEventJournal> events;
   final SosAvis? avis;
+  final String? contactName;
+  final String? contactPhone;
 }
 
 /// Ligne du journal (mission_events) d'une intervention.
@@ -606,8 +612,8 @@ class SosService {
     String? description,
   }) async {
     try {
-      final id = await _avecRelance(
-        () => _sb.rpc(
+      final id = await _sb
+          .rpc(
           'sos_demander_intervention',
           params: {
             'p_vehicule': vehicule.code,
@@ -621,8 +627,8 @@ class SosService {
                 ? null
                 : (description ?? '').trim(),
           },
-        ),
-      );
+        )
+          .timeout(_delaiAppel);
       return '$id';
     } catch (e) {
       if (e is Exception) {

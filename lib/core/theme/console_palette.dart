@@ -13,8 +13,8 @@ class ConsolePalette {
   ConsolePalette._();
 
   // ── Structure ─────────────────────────────────────────────
-  static const Color bg = Color(0xFF0A0E14);
-  static const Color surface = Color(0xFF11161E);
+  static const Color bg = Color(0xFF0B1220);
+  static const Color surface = Color(0xFF111A2E);
   static const Color panel = Color(0xFF161C26);
   static const Color line = Color(0xFF26303D);
   static const Color lineSoft = Color(0xFF1E2733);

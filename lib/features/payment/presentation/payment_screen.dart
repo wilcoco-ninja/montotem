@@ -33,6 +33,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _payer() async {
+    if (_isProcessing) return;
     FocusScope.of(context).unfocus();
 
     final cleanAmountText = _amountController.text.replaceAll(
@@ -158,7 +159,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     label: _isProcessing ? 'Traitement...' : 'Payer maintenant',
                     icon: Icons.lock_outline,
                     loading: _isProcessing,
-                    onPressed: _payer,
+                    onPressed: _isProcessing ? null : _payer,
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -171,7 +172,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Paiement sécurisé par KKiaPay',
+                        'Paiement sécurisé par votre opérateur',
                         style: TextStyle(fontSize: 13, color: muted),
                       ),
                     ],

@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../../../core/widgets/client_ui.dart';
+import '../../auth/data/auth_service.dart';
 import '../../requests/data/client_profile_service.dart';
 
 /// Onglet « Compte » de l'espace client.
@@ -61,15 +62,8 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
 
     if (ok != true) return;
 
-    // 1. Déconnexion explicite du client Supabase
-    await Supabase.instance.client.auth.signOut();
-
-    // 2. Nettoyage éventuel du cache local du service
-    try {
-      await _service.deconnecter();
-    } catch (_) {
-      // Ignorer si le service ne fait rien de spécifique
-    }
+    // Déconnexion centralisée: Supabase, push, cache et outbox.
+    await AuthService().signOut();
 
     if (!mounted) return;
 

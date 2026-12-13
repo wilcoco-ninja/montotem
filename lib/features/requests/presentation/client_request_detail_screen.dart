@@ -15,13 +15,13 @@ import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
-import 'package:montotem/features/atelier/presentation/atelier_mission_pieces_panel.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/fun/presentation/widgets/panneau_attente.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/requests/presentation/mission_chat_sheet.dart';
 import 'package:montotem/features/requests/presentation/widgets/pro_pieces_facture_section.dart';
+import 'package:montotem/features/requests/presentation/widgets/atelier_mission_pieces_section.dart';
 import 'package:montotem/features/requests/presentation/widgets/mission_payments_card.dart';
 import 'package:montotem/features/requests/presentation/widgets/report_provider_sheet.dart';
 import 'package:montotem/features/rides/presentation/widgets/section_avis.dart';
@@ -420,7 +420,7 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
         const SectionTitle('Paiements'),
         MissionPaymentsCard(mission: m, asClient: true),
       ],
-      AtelierMissionPiecesPanel(missionId: m.id, modifiable: false),
+      AtelierMissionPiecesSection(missionId: m.id),
       // R6 (F) : lignes de facture « pièces » (neuf/occasion + quantité),
       // affichage uniquement, flag-gated — AUCUN stock visible.
       ProPiecesFactureSection(missionId: m.id),

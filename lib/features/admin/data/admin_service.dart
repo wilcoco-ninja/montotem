@@ -5,15 +5,23 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:montotem/core/models/app_user.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 import 'package:montotem/features/admin/domain/admin_stats_model.dart';
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 
 class AdminService {
   AdminService();
 
   SupabaseClient get _sb => Supabase.instance.client;
 
+  Future<bool> verifierAccesConsole() async {
+    final result = await _sb
+        .rpc('admin_a_un_poste')
+        .timeout(const Duration(seconds: 4));
+    return result == true;
+  }
+
   Future<AdminDashboardStats> obtenirStatistiques() async {
     try {
-      final data = await _sb.rpc('admin_dashboard_stats');
+      final data = await avecDelaiAdmin(_sb.rpc('admin_dashboard_stats'));
       if (data is! Map) throw const FormatException('Réponse stats invalide.');
       return AdminDashboardStats.fromJson(Map<String, dynamic>.from(data));
     } on PostgrestException catch (e) {
@@ -27,16 +35,18 @@ class AdminService {
     int taille = 200,
   }) async {
     try {
-      final rows = await _sb
-          .from('profiles')
-          .select(
-            'id, phone, role, inscription_complete, first_name, '
-            'last_name, photo_profil_url, '
-            'providers!providers_id_fkey(business_name, metier, ville, '
-            'statut_validation, latitude, longitude)',
-          )
-          .order('created_at', ascending: false)
-          .range(page * taille, (page + 1) * taille - 1);
+      final rows = await avecDelaiAdmin(
+        _sb
+            .from('profiles')
+            .select(
+              'id, phone, role, inscription_complete, first_name, '
+              'last_name, photo_profil_url, '
+              'providers!providers_id_fkey(business_name, metier, ville, '
+              'statut_validation, latitude, longitude)',
+            )
+            .order('created_at', ascending: false)
+            .range(page * taille, (page + 1) * taille - 1),
+      );
       return rows.map<AppUser>((row) {
         final presta = _un(row['providers']);
         return AppUser.fromJson({
@@ -69,7 +79,9 @@ class AdminService {
       if (pendingOnly) {
         query = query.eq('statut_validation', 'pending');
       }
-      final rows = await query.order('created_at', ascending: false);
+      final rows = await avecDelaiAdmin(
+        query.order('created_at', ascending: false),
+      );
 
       // Sécurité (audit) : les documents privés sont stockés en base sous
       // forme de CHEMIN Storage (jamais d'URL longue durée). Un chemin est
@@ -81,12 +93,14 @@ class AdminService {
           return valeur;
         }
         try {
-          return await _sb.storage
-              .from('documents')
-              .createSignedUrl(
-                valeur,
-                900, // 15 minutes maximum
-              );
+          return await avecDelaiAdmin(
+            _sb.storage
+                .from('documents')
+                .createSignedUrl(
+                  valeur,
+                  300, // 5 minutes maximum
+                ),
+          );
         } catch (e) {
           developer.log(
             'URL signée document impossible',
@@ -195,9 +209,11 @@ class AdminService {
 
   Future<void> _definirStatut(String id, String statut, {String? motif}) async {
     try {
-      await _sb.rpc(
-        'admin_set_provider_status',
-        params: {'p_provider_id': id, 'p_status': statut, 'p_reason': motif},
+      await avecDelaiAdmin(
+        _sb.rpc(
+          'admin_set_provider_status',
+          params: {'p_provider_id': id, 'p_status': statut, 'p_reason': motif},
+        ),
       );
     } on PostgrestException catch (e) {
       developer.log('Statut prestataire', error: e, name: 'AdminService');

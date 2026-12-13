@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:montotem/core/flavor/app_flavor.dart';
+
 import 'app_space.dart';
 import 'space_theme.dart';
 
@@ -42,7 +44,10 @@ class SpaceThemed extends StatelessWidget {
       listenable: router.routerDelegate,
       builder: (context, _) {
         final uri = _currentUri(router);
-        final space = AppSpaces.fromUri(uri);
+        final space = AppSpaces.fromUri(
+          uri,
+          fallback: AppFlavor.current.space,
+        );
         return SpaceScope(
           space: space,
           child: Theme(data: SpaceTheme.of(space, platform), child: child),
@@ -73,7 +78,10 @@ class SpaceBackdrop extends StatelessWidget {
     return ListenableBuilder(
       listenable: router.routerDelegate,
       builder: (context, _) {
-        final space = AppSpaces.fromUri(_currentUri(router));
+        final space = AppSpaces.fromUri(
+          _currentUri(router),
+          fallback: AppFlavor.current.space,
+        );
         return ColoredBox(
           color: SpaceTheme.of(space, platform).scaffoldBackgroundColor,
           child: child,

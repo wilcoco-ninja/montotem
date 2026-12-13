@@ -11,9 +11,11 @@
 --      l'admin, écriture directe impossible (RPC only) ;
 --   4. SUPPRESSION DE COMPTE (065) : la RPC anonymise le profil, purge les
 --      jetons, est refusée à anon et aux comptes admin, et reste idempotente.
+--   5. RECHARGES : seul le paiement Moneroo confirmé côté serveur peut créditer
+--      le wallet ; les clés d'idempotence sont vérifiées.
 --
--- PRÉREQUIS : migrations appliquées sur le projet distant lié `montotem`
--- (`zyjivkpmgzucfiubhbsg`) via `supabase db push --remote --include-all`.
+-- PRÉREQUIS : migrations appliquées sur une base de test/staging, dont
+-- `20261210000001_financial_credit_hardening.sql`.
 -- Exécuter ce script uniquement dans le SQL Editor distant ou via une
 -- connexion distante autorisée. Aucun stack Supabase/PostgreSQL local.
 --
@@ -72,6 +74,141 @@ values
 insert into public.device_tokens (token, user_id, platform)
 values ('jeton-push-test-lwa', '41111111-1111-1111-1111-111111111111', 'android')
 on conflict (token) do nothing;
+
+insert into public.app_config (key, value_int, note)
+values ('moneroo_recharge_active', 1, 'test financier transactionnel')
+on conflict (key) do update set value_int = excluded.value_int;
+
+insert into public.wallet_topup_requests
+  (id, provider_id, amount_fcfa, operateur, payer_phone, transaction_ref)
+values
+  ('45555555-5555-5555-5555-555555555555',
+   '42222222-2222-2222-2222-222222222222',
+   500, 'mtn', '+22991000042', 'lwa-manual-topup');
+
+do $$
+begin
+  if has_function_privilege(
+    'anon',
+    'public.admin_credit_wallet(uuid,integer,text,text)',
+    'EXECUTE'
+  ) then
+    raise exception 'ECHEC : anon peut executer admin_credit_wallet';
+  end if;
+  if has_function_privilege(
+    'authenticated',
+    'public.admin_credit_wallet(uuid,integer,text,text)',
+    'EXECUTE'
+  ) then
+    raise exception 'ECHEC : authenticated peut executer admin_credit_wallet';
+  end if;
+  if not has_function_privilege(
+    'service_role',
+    'public.admin_credit_wallet(uuid,integer,text,text)',
+    'EXECUTE'
+  ) then
+    raise exception 'ECHEC : service_role ne peut pas executer admin_credit_wallet';
+  end if;
+  if has_function_privilege(
+    'authenticated',
+    'public.submit_wallet_topup(integer,text,text,text)',
+    'EXECUTE'
+  ) then
+    raise exception 'ECHEC : authenticated peut appeler submit_wallet_topup';
+  end if;
+end $$;
+
+-- Une même clé Moneroo retrouve le paiement initialisé et ne peut pas changer
+-- le montant associé.
+set local role authenticated;
+set local request.jwt.claims =
+  '{"sub":"42222222-2222-2222-2222-222222222222","role":"authenticated"}';
+do $$
+declare
+  v_intent record;
+begin
+  select * into v_intent
+    from public.initier_recharge_moneroo(500, 'lwa-idempotency-key-0001');
+  if v_intent.already_initialized is distinct from false
+     or v_intent.montant_fcfa is distinct from 500
+     or v_intent.reference is null
+     or v_intent.reference !~ '^MTM-[A-Z0-9]{20}$' then
+    raise exception 'ECHEC : l''intention Moneroo initiale est invalide';
+  end if;
+end $$;
+
+reset role;
+set local role postgres;
+update public.moneroo_payments
+   set moneroo_payment_id = 'lwa-moneroo-payment-id',
+       checkout_url = 'https://checkout.test/lwa',
+       status = 'pending'
+ where user_id = '42222222-2222-2222-2222-222222222222'
+   and idempotency_key = 'lwa-idempotency-key-0001';
+
+set local role authenticated;
+set local request.jwt.claims =
+  '{"sub":"42222222-2222-2222-2222-222222222222","role":"authenticated"}';
+do $$
+declare
+  v_intent record;
+  v_reused boolean := false;
+begin
+  select * into v_intent
+    from public.initier_recharge_moneroo(500, 'lwa-idempotency-key-0001');
+  if v_intent.already_initialized is distinct from true
+     or v_intent.moneroo_payment_id is distinct from 'lwa-moneroo-payment-id'
+     or v_intent.checkout_url is distinct from 'https://checkout.test/lwa' then
+    raise exception 'ECHEC : la reprise Moneroo n''est pas idempotente';
+  end if;
+
+  begin
+    perform public.initier_recharge_moneroo(
+      1000, 'lwa-idempotency-key-0001');
+  exception
+    when raise_exception then
+      if sqlerrm <> 'IDEMPOTENCY_KEY_REUSED' then
+        raise;
+      end if;
+      v_reused := true;
+  end;
+  if not v_reused then
+    raise exception 'ECHEC : la clé Moneroo a été réutilisée avec un autre montant';
+  end if;
+end $$;
+
+reset role;
+reset request.jwt.claims;
+
+-- Une approbation manuelle historique ne crédite plus le wallet.
+set local role authenticated;
+set local request.jwt.claims =
+  '{"sub":"43333333-3333-3333-3333-333333333333","role":"authenticated"}';
+do $$
+begin
+  begin
+    perform public.admin_review_wallet_topup(
+      '45555555-5555-5555-5555-555555555555', true, null);
+    raise exception 'ECHEC : une déclaration manuelle a été créditée';
+  exception
+    when insufficient_privilege then
+      if sqlerrm <> 'PAIEMENT_VERIFIE_REQUIS' then
+        raise;
+      end if;
+  end;
+end $$;
+reset role;
+reset request.jwt.claims;
+do $$
+declare
+  v_balance integer;
+begin
+  select balance_fcfa into v_balance from public.wallets
+   where provider_id = '42222222-2222-2222-2222-222222222222';
+  if v_balance is distinct from 10000 then
+    raise exception 'ECHEC : le wallet a changé après une approbation refusée';
+  end if;
+end $$;
 
 -- ── 1. Grand livre : écriture directe impossible ────────────────────────────
 set local role authenticated;

@@ -2,6 +2,8 @@ import 'dart:developer' as developer;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
+
 /// Commissions MonTotem d'une journée.
 class RevenueDay {
   const RevenueDay({
@@ -85,9 +87,8 @@ class AdminRevenueService {
 
   Future<RevenueSummary> resume(int jours) async {
     try {
-      final data = await _sb.rpc(
-        'admin_revenue_summary',
-        params: {'p_days': jours},
+      final data = await avecDelaiAdmin(
+        _sb.rpc('admin_revenue_summary', params: {'p_days': jours}),
       );
       if (data is! Map) throw const FormatException('Réponse invalide.');
       return RevenueSummary.fromJson(Map<String, dynamic>.from(data));
@@ -114,10 +115,12 @@ class AdminRevenueService {
       stats['revenue_30d_fcfa'] = r.commissionTotal;
     } catch (_) {}
     try {
-      final rows = await _sb
-          .from('wallet_topup_requests')
-          .select('id')
-          .eq('statut', 'awaiting_validation');
+      final rows = await avecDelaiAdmin(
+        _sb
+            .from('wallet_topup_requests')
+            .select('id')
+            .eq('statut', 'awaiting_validation'),
+      );
       stats['pending_payments'] = (rows as List).length;
     } catch (_) {}
   }

@@ -17,12 +17,26 @@ class SpaceColors {
   SpaceColors._();
 
   // ── Client : bleu lagune, fond sable d'harmattan ────────────────────────
+  static const Color clientSurface = AppColors.surfaceLight;
+  static const Color clientField = AppColors.surfaceLight;
+  static const Color clientFieldLine = Color(0xFF7A8591);
+  static const Color clientInk = Color(0xFF142130);
+  static const Color clientInkSoft = Color(0xFF41505F);
+  static const Color clientLine = Color(0xFFE6DDCB);
+  static const Color clientDanger = AppColors.emergencyStrong;
   static const Color clientPrimary = Totem.lagune;
   static const Color clientPrimaryDeep = Color(0xFF073A50);
   static const Color clientPrimarySoft = Totem.lagunePale;
   static const Color clientBg = Totem.sable;
   static const Color clientBgDark = Totem.nuit;
   static const Color clientSurfaceDark = Color(0xFF0F2233);
+  static const Color clientFieldDark = Color(0xFF152C42);
+  static const Color clientFieldLineDark = Color(0xFF6B8CA8);
+  static const Color clientInkDark = Color(0xFFE8F1F8);
+  static const Color clientInkSoftDark = Color(0xFFB3C4D4);
+  static const Color clientOnPrimaryDark = Color(0xFF05202B);
+  static const Color clientLineDark = Color(0xFF25405A);
+  static const Color clientDangerDark = AppColors.emergencyTextDark;
 
   // Client — secondaire (palme) et accent (latérite / safran). Les aplats
   // moyens (clientSecondary) ne portent pas de texte AAA : pour du TEXTE sur
@@ -30,10 +44,14 @@ class SpaceColors {
   // les chips/badges utilisent l'aplat TEINTÉ (alpha ≤ 0,26) + encre sombre.
   static const Color clientSecondary = Totem.palmeFonce; // palme foncée (jour)
   static const Color clientOnSecondary = Colors.white; // 5,3:1 : gros texte
+  static const Color clientSecondaryText = AppColors.successText;
+  static const Color clientOnSecondaryText = Colors.white;
   static const Color clientSecondaryDark = Totem.palme; // #3DDC97 (nuit)
   static const Color clientOnSecondaryDark = Totem.onPalme; // 9,7:1
   static const Color clientTertiary = Totem.laterite; // décor uniquement
   static const Color clientOnTertiary = Colors.white; // 4,0:1 : décor
+  static const Color clientTertiaryText = AppColors.lateriteText;
+  static const Color clientOnTertiaryText = Colors.white;
   static const Color clientTertiaryDark = Totem.safran; // accent nuit
   static const Color clientOnTertiaryDark = Totem.onSafran; // 11,3:1
 
@@ -41,7 +59,9 @@ class SpaceColors {
   static const Color driverBg = Color(0xFF0D0F12);
   static const Color driverSurface = Color(0xFF161A20);
   static const Color driverSurfaceAlt = Color(0xFF1E242C);
+  static const Color driverFieldLine = Color(0xFF6A7685);
   static const Color driverLine = Color(0xFF2A323C);
+  static const Color driverDanger = AppColors.emergencyTextDark;
   // Source unique du jaune (voir AppColors.brandYellow) : #FFC400.
   static const Color driverAccent = AppColors.brandYellow; // jaune safran
   static const Color driverOnAccent = Color(0xFF1A1400); // sur safran
@@ -59,7 +79,11 @@ class SpaceColors {
   static const Color proBg = Color(0xFF0E1217);
   static const Color proSurface = Color(0xFF171D26);
   static const Color proSurfaceAlt = Color(0xFF1F2733);
+  static const Color proFieldLine = Color(0xFF55657A);
   static const Color proLine = Color(0xFF2C3746);
+  static const Color proDanger = AppColors.emergencyTextDark;
+  static const Color proTertiaryText = AppColors.orangeTextDark;
+  static const Color proOnTertiaryText = Color(0xFF1A1206);
   static const Color proAccent = Totem.signalOrange;
   static const Color proOnAccent = Color(0xFF1A1206);
   static const Color proInk = Color(0xFFF2F4F7);
@@ -74,11 +98,14 @@ class SpaceColors {
 
   // ── Admin : ardoise + vert-bleu sobre (toujours clair, dense) ───────────
   static const Color adminBg = Color(0xFFEDF0F4);
+  static const Color adminSurface = AppColors.surfaceLight;
+  static const Color adminField = AppColors.surfaceLight;
+  static const Color adminFieldLine = Color(0xFF7B8794);
   static const Color adminPrimary = Color(0xFF0F4C5C);
   static const Color adminRail = Color(0xFF0B2F39);
   static const Color adminLine = Color(0xFFC9D1DB);
   static const Color adminInk = Color(0xFF16212B);
-  static const Color adminInkSoft = Color(0xFF4A5868);
+  static const Color adminInkSoft = AppColors.textSecondaryLight;
 
   // Admin — secondaire lagune (actions secondaires) et accent safran pour les
   // validations en attente (onSafran 11,3:1). Les incidents critiques
@@ -93,21 +120,12 @@ class SpaceColors {
 class AppSpaces {
   AppSpaces._();
 
-  /// Règles, dans l'ordre :
-  ///  1. `?space=client|driver|provider|admin` force l'espace ;
-  ///  2. `/admin/...` → admin ;
-  ///  3. `/driver/...`, `/register/driver...` → driver ;
-  ///  4. `/provider/...`, `/pro/...`, `/register/provider...`,
-  ///     `/register/transport...` ou `/register/...?role=provider`
-  ///     → prestataire ;
-  ///  5. tout le reste → client.
-  static AppSpace fromUri(Uri uri) {
-    final forced = uri.queryParameters['space'];
-    if (forced == 'client') return AppSpace.client;
-    if (forced == 'driver') return AppSpace.driver;
-    if (forced == 'provider') return AppSpace.provider;
-    if (forced == 'admin') return AppSpace.admin;
-
+  /// Les routes dédiées déterminent leur espace; les routes partagées héritent
+  /// du flavor de l'application. Un paramètre d'URL ne peut pas forcer le thème.
+  static AppSpace fromUri(
+    Uri uri, {
+    AppSpace fallback = AppSpace.client,
+  }) {
     final p = uri.path;
     if (p == '/admin' || p.startsWith('/admin/')) return AppSpace.admin;
     if (p == '/driver' || p.startsWith('/driver/')) return AppSpace.driver;
@@ -122,7 +140,7 @@ class AppSpaces {
         uri.queryParameters['role'] == 'provider') {
       return AppSpace.provider;
     }
-    return AppSpace.client;
+    return fallback;
   }
 
   /// Page de connexion propre à chaque espace (une porte par rôle).

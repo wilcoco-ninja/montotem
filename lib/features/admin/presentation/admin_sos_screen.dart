@@ -23,6 +23,7 @@ import 'package:montotem/features/emergency/data/emergency_actions.dart'
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 
 /// Statuts d'une intervention SOS (contrainte serveur : ENVOYEE, ATTACHEE,
 /// ANNULEE ; l'orthographe historique ENVOYE reste acceptée en lecture).
@@ -133,7 +134,8 @@ class _AdminSosScreenState extends State<AdminSosScreen> {
             'first_name, last_name, phone)',
           )
           .order('created_at', ascending: false)
-          .limit(60);
+          .limit(60)
+          .timeout(adminRequestTimeout);
       if (!mounted) return;
       setState(() {
         _alertes = lignes

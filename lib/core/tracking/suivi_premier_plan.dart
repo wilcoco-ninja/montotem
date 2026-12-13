@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -89,11 +88,14 @@ class SuiviPremierPlan {
         jsonEncode({
           'type': type,
           'id': id,
-          'url': dotenv.env['SUPABASE_URL'] ?? '',
+          'url': const String.fromEnvironment('SUPABASE_URL'),
           'key':
-              dotenv.env['SUPABASE_ANON_KEY'] ??
-              dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
-              '',
+              const String.fromEnvironment(
+                'SUPABASE_PUBLISHABLE_KEY',
+                defaultValue: '',
+              ).isEmpty
+              ? const String.fromEnvironment('SUPABASE_ANON_KEY')
+              : const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'),
           'session': jsonEncode({
             'currentSession': session.toJson(),
             'expiresAt': session.expiresAt,

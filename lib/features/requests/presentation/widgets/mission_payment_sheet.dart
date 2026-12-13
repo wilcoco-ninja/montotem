@@ -1,3 +1,6 @@
+import 'dart:developer' as developer;
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -53,6 +56,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
 
   late final List<PayMethod> _methodes;
   late PayMethod _methode;
+  String? _clientRequestId;
+  String? _requeteFingerprint;
   bool _envoi = false;
 
   MomoAccount? get _momo => widget.mission.providerMomo;
@@ -91,21 +96,46 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       ? 'Saisissez la référence reçue par SMS'
       : null;
 
+  String _nouvelleCleIdempotence() {
+    final random = Random.secure();
+    final suffix = List<int>.generate(
+      16,
+      (_) => random.nextInt(256),
+    ).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+    return 'mission-pay-$suffix';
+  }
+
   Future<void> _envoyer() async {
+    if (_envoi) return;
     FocusScope.of(context).unfocus();
     if (_methode.mobileMoney && !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
+    final phone = _methode.mobileMoney
+        ? AuthService.normalizePhone(_phone.text)
+        : null;
+    final reference = _methode.mobileMoney ? _ref.text.trim() : null;
+    final fingerprint = [
+      widget.mission.id,
+      widget.kind,
+      _methode.code,
+      phone ?? '',
+      reference ?? '',
+    ].join('|');
+    if (_clientRequestId == null || _requeteFingerprint != fingerprint) {
+      _clientRequestId = _nouvelleCleIdempotence();
+      _requeteFingerprint = fingerprint;
+    }
+
     setState(() => _envoi = true);
     try {
       await _service.declarerPaiement(
         missionId: widget.mission.id,
         kind: widget.kind,
         methode: _methode,
-        phone: _methode.mobileMoney
-            ? AuthService.normalizePhone(_phone.text)
-            : null,
-        reference: _methode.mobileMoney ? _ref.text.trim() : null,
+        clientRequestId: _clientRequestId!,
+        phone: phone,
+        reference: reference,
       );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -120,6 +150,22 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       setState(() => _envoi = false);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e, stackTrace) {
+      developer.log(
+        'Déclaration de paiement de mission impossible',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'MissionPaymentSheet',
+      );
+      if (!mounted) return;
+      setState(() => _envoi = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Impossible d’envoyer la déclaration. Vérifiez la connexion et réessayez.',
+          ),
+        ),
+      );
     }
   }
 
@@ -276,7 +322,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                   : 'J\'ai remis l\'argent',
               icon: Icons.check_rounded,
               loading: _envoi,
-              onPressed: _envoyer,
+              onPressed: _envoi ? null : _envoyer,
             ),
           ],
         ),

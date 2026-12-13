@@ -15,12 +15,14 @@ final IntentionMoneroo _intention = (
 );
 
 MonerooGateway _passerelle({
-  Future<IntentionMoneroo> Function(int montantFcfa)? initier,
+  Future<IntentionMoneroo> Function(int montantFcfa, String idempotencyKey)?
+  initier,
   Future<bool> Function(Uri url)? ouvrir,
   Future<StatutPaiementMoneroo> Function(String reference)? lireStatut,
   int tentativesMax = 3,
 }) => MonerooGateway(
-  initier: initier ?? ((int montantFcfa) async => _intention),
+  initier:
+      initier ?? ((int montantFcfa, String idempotencyKey) async => _intention),
   ouvrir: ouvrir ?? ((Uri url) async => true),
   lireStatut:
       lireStatut ?? ((String reference) async => StatutPaiementMoneroo.reussi),
@@ -32,9 +34,11 @@ void main() {
   group('MonerooGateway — collecte avec sondage serveur', () {
     test('statut reussi → PaymentSuccess avec la référence MONTOTEM', () async {
       final List<int> montantsRecus = <int>[];
+      final List<String> clesRecues = <String>[];
       final result = await _passerelle(
-        initier: (int montantFcfa) async {
+        initier: (int montantFcfa, String idempotencyKey) async {
           montantsRecus.add(montantFcfa);
+          clesRecues.add(idempotencyKey);
           return _intention;
         },
       ).collect(_demande);
@@ -44,7 +48,66 @@ void main() {
       expect(succes.transactionId, _intention.reference);
       expect(succes.amount, 2000);
       expect(montantsRecus, <int>[2000]);
+      expect(clesRecues.single, startsWith('moneroo-'));
+      expect(clesRecues.single.length, 40);
     });
+
+    test('réutilise la clé explicitement fournie pour la tentative', () async {
+      String? cleRecue;
+      final result =
+          await _passerelle(
+            initier: (int montantFcfa, String idempotencyKey) async {
+              cleRecue = idempotencyKey;
+              return _intention;
+            },
+          ).collect(
+            const PaymentRequest(
+              amount: 2000,
+              phone: '',
+              name: '',
+              idempotencyKey: 'moneroo-client-attempt-01',
+            ),
+          );
+
+      expect(result, isA<PaymentSuccess>());
+      expect(cleRecue, 'moneroo-client-attempt-01');
+    });
+
+    test(
+      'deux notifications success pour la même référence restent uniques',
+      () async {
+        final cles = <String>[];
+        var lectures = 0;
+        final passerelle = _passerelle(
+          initier: (int montantFcfa, String idempotencyKey) async {
+            cles.add(idempotencyKey);
+            return _intention;
+          },
+          lireStatut: (String reference) async {
+            lectures++;
+            expect(reference, _intention.reference);
+            return StatutPaiementMoneroo.reussi;
+          },
+        );
+
+        const requete = PaymentRequest(
+          amount: 2000,
+          phone: '',
+          name: '',
+          idempotencyKey: 'moneroo-duplicate-webhook-001',
+        );
+        final premier = await passerelle.collect(requete);
+        final duplicate = await passerelle.collect(requete);
+
+        expect(premier, isA<PaymentSuccess>());
+        expect(duplicate, isA<PaymentSuccess>());
+        expect(cles, [
+          'moneroo-duplicate-webhook-001',
+          'moneroo-duplicate-webhook-001',
+        ]);
+        expect(lectures, 2);
+      },
+    );
 
     test('statut echoue → PaymentFailure avec message clair', () async {
       final result = await _passerelle(
@@ -87,9 +150,10 @@ void main() {
       'MonerooException à l’initiation → PaymentFailure même message',
       () async {
         final result = await _passerelle(
-          initier: (int montantFcfa) async => throw const MonerooException(
-            'Le paiement en ligne est momentanément désactivé.',
-          ),
+          initier: (int montantFcfa, String idempotencyKey) async =>
+              throw const MonerooException(
+                'Le paiement en ligne est momentanément désactivé.',
+              ),
         ).collect(_demande);
 
         expect(result, isA<PaymentFailure>());

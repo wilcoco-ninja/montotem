@@ -1,8 +1,8 @@
 -- ============================================================================
--- Seed Supabase (développement local uniquement).
+-- Seed Supabase (référentiel versionné).
 --
 -- Vide volontairement : les référentiels (app_config, véhicules, pannes,
 -- numéros d'urgence, …) sont créés et peuplés par les migrations versionnées
--- de supabase/migrations/, appliquées automatiquement par `supabase db push`
--- et `supabase db reset` AVANT ce fichier.
+-- de supabase/migrations/, appliquées sur le projet distant `montotem`
+-- (`zyjivkpmgzucfiubhbsg`) avant ce fichier.
 -- ============================================================================

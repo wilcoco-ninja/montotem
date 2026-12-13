@@ -20,8 +20,9 @@ void main() {
       expect(AdminStyle.danger, isNot(Totem.urgenceClair));
     });
 
-    test('structure console : fonds et encres inchangés (sombre)', () {
-      expect(AdminStyle.bg, const Color(0xFF0A0E14));
+    test('structure console : fonds et encres admin bureau (sombre)', () {
+      expect(AdminStyle.bg, const Color(0xFF0B1220));
+      expect(AdminStyle.surface, const Color(0xFF111A2E));
       expect(AdminStyle.ink, const Color(0xFFE9EEF4));
     });
   });

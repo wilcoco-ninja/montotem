@@ -7,7 +7,7 @@ import 'package:montotem/core/theme/app_space.dart';
 ///
 ///  - CLIENT     → MonTotem           · /login          · /register/quick
 ///  - DRIVER     → MonTotem Driver    · /driver/login   · /register/driver
-///  - PRO        → MonTotem Pro       · /pro/login      · /register/provider
+///  - PRO        → MonTotem Pro       · /pro/login      · /register/provider/depannage
 ///  - ADMIN      → console web        · /admin/login    · (réservée admin)
 ///
 /// Le rôle est fixé AVANT tout accès à `AppRouter.router` (voir main_*.dart).
@@ -19,7 +19,12 @@ enum AppFlavor {
     '/driver/login',
     '/register/driver',
   ),
-  pro('MonTotem Pro', AppSpace.provider, '/pro/login', '/register/provider'),
+  pro(
+    'MonTotem Pro',
+    AppSpace.provider,
+    '/pro/login',
+    '/register/provider/depannage',
+  ),
   admin('MonTotem Admin', AppSpace.admin, '/admin/login', '/admin/login');
 
   const AppFlavor(this.appName, this.space, this.doorRoute, this.registerRoute);
@@ -35,6 +40,14 @@ enum AppFlavor {
 
   /// Où envoyer un nouvel utilisateur qui veut s'inscrire.
   final String registerRoute;
+
+  /// Schéma Android/iOS utilisé pour le retour OAuth de cette application.
+  String get authScheme => switch (this) {
+    AppFlavor.client => 'io.montotem.bj.client',
+    AppFlavor.driver => 'io.montotem.bj.driver',
+    AppFlavor.pro => 'io.montotem.bj.pro',
+    AppFlavor.admin => 'io.montotem.bj.admin',
+  };
 
   bool get isClient => this == AppFlavor.client;
   bool get isDriver => this == AppFlavor.driver;

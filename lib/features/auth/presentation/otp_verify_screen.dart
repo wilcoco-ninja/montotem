@@ -21,6 +21,7 @@ class OtpVerifyScreen extends StatefulWidget {
 
 class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   static const int _cooldownSeconds = 60;
+  static const Duration _delaiRequete = Duration(seconds: 15);
 
   final AuthService _authService = AuthService();
   final _otpController = TextEditingController();
@@ -75,7 +76,9 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     });
 
     try {
-      final ok = await _authService.verifyPhoneOtp(widget.phone, code);
+      final ok = await _authService
+          .verifyPhoneOtp(widget.phone, code)
+          .timeout(_delaiRequete);
       if (!mounted) return;
 
       if (!ok) {
@@ -89,6 +92,12 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _errorMessage = 'La vérification prend trop de temps. Vérifiez le réseau et réessayez.',
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = 'Erreur inattendue : $e');
@@ -105,7 +114,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
       _errorMessage = null;
     });
     try {
-      await _authService.resendPhoneOtp(widget.phone);
+      await _authService.resendPhoneOtp(widget.phone).timeout(_delaiRequete);
       if (!mounted) return;
       _demarrerCooldown();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -114,6 +123,12 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _errorMessage = 'Le code n’a pas pu être renvoyé à temps. Vérifiez le réseau et réessayez.',
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = 'Impossible de renvoyer le code : $e');

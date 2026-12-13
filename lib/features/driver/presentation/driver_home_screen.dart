@@ -435,7 +435,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     return out;
   }
 
-  // ── Barre du haut : statut, capteurs, SOS, profil ────────────────────
+  // ── Barre du haut : statut, capteurs, profil ─────────────────────────
 
   Widget _barreHaut() {
     final bandeau = _bandeauOps;
@@ -461,14 +461,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     final me = _me;
                     if (me != null && _mapReady) _map.move(me, 14);
                   },
-                ),
-                const SizedBox(width: 8),
-                _rond(
-                  icon: Icons.emergency_rounded,
-                  tooltip: 'Urgence SOS. Ouvrir les secours',
-                  couleur: AppColors.emergency,
-                  iconeCouleur: Colors.white,
-                  onTap: () => context.push('/sos'),
                 ),
                 const SizedBox(width: 8),
                 _rond(

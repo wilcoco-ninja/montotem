@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'dart:developer' as developer;
+
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show RealtimeChannel, Supabase;
@@ -12,6 +15,7 @@ import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 import 'package:montotem/features/admin/data/admin_service.dart';
 import 'package:montotem/features/admin/domain/admin_stats_model.dart';
 
@@ -55,12 +59,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   AdminDashboardStats? _stats;
   List<Map<String, dynamic>> _recentes = [];
 
-  /// Poste de l'admin connecte : level de admin_roles, ou 'bootstrap' pour
-  /// le premier admin promu manuellement (role='admin', sans poste). Chaque
-  /// personne se connecte avec SON compte ; le poste decide des modules
-  /// visibles ci-dessous.
-  String? _niveauPoste;
+  /// Poste et permissions renvoyés par le serveur; jamais déduits d'un profil.
   String? _nomPoste;
+  Set<String> _permissions = <String>{};
+  String? _erreurPoste;
+  bool _posteCharge = false;
 
   bool _isLoading = true;
   bool _isRefreshing = false;
@@ -69,92 +72,87 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _chargerDonnees();
     _chargerPoste();
-    _initialiserCanauxTempsReel();
   }
 
-  /// Chaque admin ouvre une session avec son propre compte ; la console lit
-  /// son poste (admin_roles.level) et adapte les modules affiches. Le
-  /// proprietaire (premier admin, sans poste formel) garde l'acces complet.
+  bool get _estSuperAdmin => _permissions.contains('*');
+
   Future<void> _chargerPoste() async {
-    final uid = Supabase.instance.client.auth.currentUser?.id;
-    if (uid == null) return;
     try {
-      final rows = await Supabase.instance.client
-          .from('admin_roles')
-          .select('level')
-          .eq('user_id', uid)
-          .limit(1);
-      final liste = rows as List;
-      if (liste.isNotEmpty) {
-        final niveau = '${(liste.first as Map)['level']}';
+      final response = await Supabase.instance.client
+          .rpc('admin_contexte_courant')
+          .timeout(adminRequestTimeout);
+      if (response is! Map) {
+        throw const FormatException('Contexte administrateur invalide.');
+      }
+      final contexte = Map<String, dynamic>.from(response);
+      final code = contexte['role_code'] as String?;
+      final permissionsRaw = contexte['permissions'];
+      final permissions = permissionsRaw is List
+          ? permissionsRaw.whereType<String>().toSet()
+          : <String>{};
+      if (code == null || code.isEmpty) {
         if (!mounted) return;
         setState(() {
-          _niveauPoste = niveau;
-          _nomPoste = switch (niveau) {
-            'super_admin' => 'Administrateur principal',
-            'finance' => 'Finances & MoMo',
-            'validator' => 'Validation des dossiers',
-            'supervisor' => 'Superviseur Tour de Contrôle',
-            _ => 'Support & Signalements',
-          };
+          _erreurPoste = 'Aucun poste administrateur attribué.';
+          _posteCharge = true;
+          _isLoading = false;
+          _stats = _statsVides;
         });
         return;
       }
-      // Sans poste formel : admin bootstrap si profiles.role = 'admin'.
-      final prof = await Supabase.instance.client
-          .from('profiles')
-          .select('role')
-          .eq('id', uid)
-          .limit(1);
-      final pl = prof as List;
-      if (pl.isEmpty) return;
-      final role = '${(pl.first as Map)['role']}';
       if (!mounted) return;
       setState(() {
-        if (role == 'admin') {
-          _niveauPoste = 'super_admin';
-          _nomPoste = 'Propriétaire (accès total)';
-        } else {
-          _niveauPoste = null;
-          _nomPoste = null;
-        }
+        _nomPoste = contexte['role_name'] as String?;
+        _permissions = permissions;
+        _posteCharge = true;
+        _erreurPoste = null;
       });
-    } catch (_) {
-      // Poste indisponible : la console reste affichee, sans filtrage.
+      if (_estSuperAdmin) {
+        await _chargerDonnees();
+        _initialiserCanauxTempsReel();
+      } else {
+        setState(() {
+          _stats = _statsVides;
+          _isLoading = false;
+          _isRefreshing = false;
+        });
+      }
+    } catch (e, stackTrace) {
+      developer.log(
+        'Lecture des permissions admin impossible',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AdminDashboardScreen',
+      );
+      if (mounted) {
+        setState(() {
+          _erreurPoste = 'Impossible de vérifier votre poste administrateur.';
+          _posteCharge = true;
+          _isLoading = false;
+          _stats = _statsVides;
+        });
+      }
     }
   }
 
-  /// Le module est-il accessible au poste connecte ?
+  AdminDashboardStats get _statsVides => const AdminDashboardStats(
+    totalUsers: 0,
+    totalProviders: 0,
+    pendingProviders: 0,
+    activeRequests: 0,
+    completedRequests: 0,
+  );
+
   bool _peut(String route) {
-    if (_niveauPoste == 'super_admin') return true;
-    return switch (_niveauPoste) {
-      'finance' => const [
-        '/admin/revenue',
-        '/admin/topups',
-        '/admin/finance',
-        '/admin/leaderboard',
-        '/admin/users',
-        '/admin/reports',
-      ].contains(route),
-      'validator' => const [
-        '/admin/providers',
-        '/admin/users',
-        '/admin/reports',
-      ].contains(route),
-      'supervisor' => const [
-        '/admin/control',
-        '/admin/tracking',
-        '/admin/reports',
-        '/admin/rides',
-        '/admin/sos',
-        '/admin/leaderboard',
-        '/admin/users',
-      ].contains(route),
-      'support' => const ['/admin/reports', '/admin/users'].contains(route),
-      _ => true,
+    if (!_posteCharge || _erreurPoste != null) return false;
+    if (_estSuperAdmin) return true;
+    final permission = switch (route) {
+      '/admin/finance' => 'admin.route.finance_config',
+      '/admin/partenaires/pieces' => 'admin.route.documents',
+      _ => null,
     };
+    return permission != null && _permissions.contains(permission);
   }
 
   void _initialiserCanauxTempsReel() {
@@ -218,6 +216,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _chargerDonnees({bool silencieux = false}) async {
     if (!mounted) return;
+    if (!_estSuperAdmin) {
+      setState(() {
+        _stats = _statsVides;
+        _isLoading = false;
+        _isRefreshing = false;
+        _errorMessage = null;
+      });
+      return;
+    }
     if (!silencieux && _stats == null) {
       setState(() {
         _isLoading = true;
@@ -230,7 +237,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final results = await Future.wait<Object?>([
         _adminService.obtenirStatistiques(),
-        _control.recentes().catchError((_) => <Map<String, dynamic>>[]),
+        _control.recentes().catchError((Object error, StackTrace stackTrace) {
+          developer.log(
+            'Chargement des missions récentes admin impossible',
+            error: error,
+            stackTrace: stackTrace,
+            name: 'AdminDashboardScreen',
+          );
+          return <Map<String, dynamic>>[];
+        }),
       ]);
 
       if (!mounted) return;
@@ -327,6 +342,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       padding: EdgeInsets.zero,
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
+        if (_erreurPoste != null)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Material(
+              color: Theme.of(context).colorScheme.errorContainer,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(_erreurPoste!)),
+                    TextButton(
+                      onPressed: _chargerPoste,
+                      child: const Text('Réessayer'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         _entete(),
         ContentWidth(
           maxWidth: 1280,
@@ -453,6 +488,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   /// connecte (le proprietaire et le super_admin voient tout).
   List<Widget> _tuilesModules(AdminDashboardStats s) {
     return [
+      if (_peut('/admin/partenaires/pieces'))
+        QuickTile(
+          icon: Icons.badge_outlined,
+          label: 'Documents KYC',
+          color: Theme.of(context).colorScheme.primary,
+          onTap: () => context.push('/admin/partenaires/pieces'),
+        ),
       if (_peut('/admin/providers'))
         QuickTile(
           icon: Icons.build_outlined,
@@ -477,7 +519,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (_peut('/admin/finance'))
         QuickTile(
           icon: Icons.currency_exchange_rounded,
-          label: 'Finance & commissions',
+          label: _estSuperAdmin ? 'Finance & commissions' : 'Plafonds wallet',
           color: AppColors.navy,
           onTap: () => context.push('/admin/finance'),
         ),

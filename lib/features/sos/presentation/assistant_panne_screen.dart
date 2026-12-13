@@ -2,12 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/core/state/machine_etats.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
+import 'package:montotem/features/sos/data/pending_sos_request.dart';
 import 'package:montotem/features/sos/data/providers_nearest_service.dart';
 import 'package:montotem/features/sos/data/sos_service.dart';
 import 'package:montotem/features/sos/domain/sos_constants.dart';
@@ -99,6 +102,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
   String? _resultatsErreur;
   List<SosPrestataire> _contactsSecteur = const [];
   String? _commandeEnCours;
+  bool _commandeEnvoyee = false;
 
   // R4 — badges de compatibilité (flag serveur DÉSACTIVÉ par défaut : tant
   // qu'il vaut 0, AUCUN badge n'est affiché et la v1 reste appelée).
@@ -110,11 +114,24 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
   /// Avertissement affiché quand aucun professionnel VÉRIFIÉ n'existe pour
   /// la panne mais que des « déclarés » sont proposés (jamais confondus).
   String? _avertissementDeclares;
+  bool _confirmationOuverte = false;
 
   @override
   void initState() {
     super.initState();
-    _capturerPosition();
+    final pending = PendingSosRequestStore.instance.pending;
+    final vehicle = sosVehiculeParCode(pending?.vehicleCode);
+    if (pending != null &&
+        vehicle != null &&
+        sosPanneCompatible(
+          vehicule: vehicle.code,
+          panne: pending.panneCode,
+        )) {
+      _restaurerDemande(pending, vehicle);
+    } else {
+      PendingSosRequestStore.instance.clear();
+      _capturerPosition();
+    }
   }
 
   @override
@@ -286,7 +303,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
             _resultatsErreur =
                 'Aucun dépanneur SOS libre dans votre secteur pour cette panne. '
                 '${proches.length} professionnel(s) couvrent le Grand Cotonou : '
-                'appelez-les directement.';
+                'réessayez plus tard ou modifiez vos critères.';
           }
         });
       }
@@ -312,9 +329,29 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
   }
 
   Future<void> _commander(SosPrestataire pr) async {
+    if (_commandeEnCours != null || _commandeEnvoyee) return;
     final v = _vehicule;
     final p = _panne;
     if (v == null || p == null) return;
+    if (Supabase.instance.client.auth.currentSession == null) {
+      PendingSosRequestStore.instance.remember(
+        vehicleCode: v.code,
+        panneCode: p.code,
+        providerId: pr.id,
+        latitude: _lat,
+        longitude: _lng,
+        levelCode: _niveau.code,
+        localLandmark: _repere,
+        description: _description.text,
+      );
+      context.go(
+        RouteContinuation.append(
+          '/login',
+          RouteContinuation.sosAssistant,
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() => _commandeEnCours = pr.id);
     try {
@@ -329,7 +366,12 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
         description: _description.text,
       );
       if (!mounted) return;
-      setState(() => _commandeEnCours = null);
+      setState(() {
+        _commandeEnCours = null;
+        _commandeEnvoyee = true;
+      });
+      PendingSosRequestStore.instance.clear();
+      RouteContinuation.clearPending();
       // Suivi du cycle complet : acceptation, dépannage, paiement, avis.
       await context.push('/sos/intervention/$id');
     } on SosException catch (e) {
@@ -351,6 +393,118 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _restaurerDemande(
+    PendingSosRequest pending,
+    SosVehicule vehicle,
+  ) async {
+    setState(() {
+      _vehicule = vehicle;
+      _lat = pending.latitude;
+      _lng = pending.longitude;
+      _niveau = SosNiveauSecurite.fromCode(pending.levelCode);
+      _repere = pending.localLandmark;
+      _repereCtrl.text = pending.localLandmark;
+      _description.text = pending.description;
+      _etape = _Etape.panne;
+    });
+
+    await _chargerPannes();
+    if (!mounted) return;
+    SosPanne? panne;
+    for (final candidate in _pannes) {
+      if (candidate.code == pending.panneCode) {
+        panne = candidate;
+        break;
+      }
+    }
+    if (panne == null) {
+      _annulerRestauration();
+      return;
+    }
+    setState(() {
+      _panne = panne;
+      _etape = _Etape.resultat;
+    });
+    await _chargerResultats();
+    if (!mounted) return;
+    SosPrestataire? provider;
+    for (final candidate in _resultats) {
+      if (candidate.id == pending.providerId) {
+        provider = candidate;
+        break;
+      }
+    }
+    if (provider == null) {
+      _annulerRestauration();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Le dépanneur choisi n’est plus disponible. '
+            'Choisissez-en un autre.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (Supabase.instance.client.auth.currentSession != null) {
+      await _confirmerRestauration(pending, provider);
+    }
+  }
+
+  Future<void> _confirmerRestauration(
+    PendingSosRequest pending,
+    SosPrestataire provider,
+  ) async {
+    if (_confirmationOuverte || !mounted) return;
+    _confirmationOuverte = true;
+    final vehicule = _vehicule?.libelle ?? 'votre véhicule';
+    final panne = _panne?.libelle ?? 'la panne sélectionnée';
+    final confirmer = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirmer la demande SOS'),
+        content: Text(
+          'Votre formulaire a été restauré. Le SOS pour $vehicule ($panne) '
+          'à $_repere sera envoyé à ${provider.nomAffiche}. Aucun dépanneur '
+          'ne sera appelé avant votre confirmation.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Confirmer l’envoi SOS'),
+          ),
+        ],
+      ),
+    );
+    _confirmationOuverte = false;
+    if (!mounted) return;
+    if (confirmer != true) {
+      _annulerRestauration();
+      return;
+    }
+
+    final claimed = PendingSosRequestStore.instance.take();
+    if (claimed == null || !identical(claimed, pending)) {
+      _annulerRestauration();
+      return;
+    }
+    await _commander(provider);
+  }
+
+  void _annulerRestauration() {
+    PendingSosRequestStore.instance.clear();
+    RouteContinuation.clearPending();
+    if (!mounted) return;
+    setState(() {
+      _etape = _panne == null ? _Etape.panne : _Etape.resultat;
+    });
   }
 
   Future<void> _appeler(String? telephone) async {
@@ -381,6 +535,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
         _resultats = const [];
         _contactsSecteur = const [];
         _resultatsErreur = null;
+        _commandeEnvoyee = false;
       }
     });
   }
@@ -944,7 +1099,8 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
                 ),
               _CartePrestataire(
                 prestataire: _resultats[i],
-                enCommande: _commandeEnCours == _resultats[i].id,
+                enCommande:
+                    _commandeEnvoyee || _commandeEnCours != null,
                 onCommander: () => _commander(_resultats[i]),
                 onAppeler: () => _appeler(_resultats[i].telephone),
               ),

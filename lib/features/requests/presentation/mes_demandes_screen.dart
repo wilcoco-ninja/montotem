@@ -65,7 +65,9 @@ class _MesDemandesScreenState extends State<MesDemandesScreen> {
     }
     try {
       final uid = _service.currentUserId;
-      final data = await _service.mesMissions();
+      final data = await _service.mesMissions().timeout(
+        const Duration(seconds: 8),
+      );
       if (!mounted) return;
       setState(() {
         _missions = data.where((m) => m.clientId == uid).toList();

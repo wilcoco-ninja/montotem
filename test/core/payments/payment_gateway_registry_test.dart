@@ -17,7 +17,10 @@ class _GatewayFactice implements PaymentGateway {
   }
 }
 
-Future<IntentionMoneroo> _initierFactice(int montantFcfa) async => (
+Future<IntentionMoneroo> _initierFactice(
+  int montantFcfa,
+  String idempotencyKey,
+) async => (
   reference: 'MTM-TESTTESTTESTTESTTEST',
   checkoutUrl: Uri.parse('https://pay.example/checkout'),
 );
@@ -36,11 +39,9 @@ const MonerooGateway _monerooFactice = MonerooGateway(
 PaymentGatewayRegistry _registre({
   required Map<PaymentProvider, PaymentGateway> gateways,
   required Map<String, PaymentProvider> providerByCountry,
-  required PaymentProvider fallback,
 }) => PaymentGatewayRegistry(
   gateways: gateways,
   providerByCountry: providerByCountry,
-  fallback: fallback,
 );
 
 void main() {
@@ -54,14 +55,13 @@ void main() {
           ),
         },
         providerByCountry: {'BJ': PaymentProvider.moneroo},
-        fallback: PaymentProvider.moneroo,
       );
 
       expect(registry.forCountry('BJ'), same(_monerooFactice));
       expect(registry.forCountry('bj').provider, PaymentProvider.moneroo);
     });
 
-    test('un pays inconnu retourne le fallback', () {
+    test('un pays inconnu est refusé sans fallback', () {
       const flutterwave = _GatewayFactice(PaymentProvider.flutterwave);
       final registry = _registre(
         gateways: {
@@ -69,18 +69,16 @@ void main() {
           PaymentProvider.flutterwave: flutterwave,
         },
         providerByCountry: {'BJ': PaymentProvider.moneroo},
-        fallback: PaymentProvider.flutterwave,
       );
 
-      expect(registry.forCountry('FR'), same(flutterwave));
-      expect(registry.forCountry('CI'), same(flutterwave));
+      expect(() => registry.forCountry('FR'), throwsStateError);
+      expect(() => registry.forCountry('CI'), throwsStateError);
     });
 
-    test('un fallback absent de gateways lève StateError', () {
+    test('un pays sans passerelle configurée est refusé', () {
       final registry = _registre(
         gateways: {PaymentProvider.moneroo: _monerooFactice},
         providerByCountry: {'BJ': PaymentProvider.moneroo},
-        fallback: PaymentProvider.flutterwave,
       );
 
       expect(() => registry.forCountry('FR'), throwsStateError);

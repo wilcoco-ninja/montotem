@@ -20,6 +20,7 @@ class PaymentRequest {
     required this.name,
     this.email,
     this.reference,
+    this.idempotencyKey,
     this.reason = 'Paiement MONTOTEM',
     this.countryCode = 'BJ',
   });
@@ -38,6 +39,9 @@ class PaymentRequest {
 
   /// Référence serveur de rapprochement, transmise au fournisseur telle quelle.
   final String? reference;
+
+  /// Clé unique de cette tentative, réutilisée uniquement pour ses retries.
+  final String? idempotencyKey;
 
   /// Motif affiché à l'utilisateur.
   final String reason;
@@ -97,14 +101,13 @@ abstract interface class PaymentGateway {
 
 /// Aiguillage pays → fournisseur → passerelle.
 ///
-/// La sélection suit [providerByCountry] (code ISO, insensible à la casse) et
-/// retombe sur [fallback] pour tout pays absent. Un fournisseur résolu mais
-/// sans passerelle enregistrée est une erreur de configuration : [StateError].
+/// La sélection suit [providerByCountry] (code ISO, insensible à la casse).
+/// Tout pays absent est refusé : aucune passerelle ne doit être déduite par
+/// défaut pour un pays non activé.
 class PaymentGatewayRegistry {
   PaymentGatewayRegistry({
     required Map<PaymentProvider, PaymentGateway> gateways,
     required Map<String, PaymentProvider> providerByCountry,
-    required this.fallback,
   }) : _gateways = Map.unmodifiable(gateways),
        _providerByCountry = Map.unmodifiable(
          providerByCountry.map(
@@ -118,16 +121,16 @@ class PaymentGatewayRegistry {
   /// Code pays ISO → fournisseur à utiliser.
   final Map<String, PaymentProvider> _providerByCountry;
 
-  /// Fournisseur utilisé quand le pays n'est pas référencé.
-  final PaymentProvider fallback;
-
   /// Passerelle responsable du paiement dans [countryCode].
   ///
-  /// Lève [StateError] si le fournisseur résolu (référencé ou fallback) n'a
-  /// aucune passerelle enregistrée : configuration incomplète.
+  /// Lève [StateError] si le pays est absent ou si sa passerelle n'est pas
+  /// enregistrée : aucune passerelle par défaut n'est utilisée.
   PaymentGateway forCountry(String countryCode) {
-    final provider =
-        _providerByCountry[countryCode.trim().toUpperCase()] ?? fallback;
+    final code = countryCode.trim().toUpperCase();
+    final provider = _providerByCountry[code];
+    if (provider == null) {
+      throw StateError('Paiement non configuré pour le pays « $code ».');
+    }
     final gateway = _gateways[provider];
     if (gateway == null) {
       throw StateError(

@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
 import 'package:montotem/features/auth/data/auth_service.dart';
+import 'package:montotem/features/sos/data/pending_sos_request.dart';
 
 /// Saisie du code OTP à 6 chiffres reçu par E-MAIL (confirmation
 /// d'inscription). La session n'est ouverte qu'après vérification réussie
@@ -18,11 +20,11 @@ class EmailOtpVerifyScreen extends StatefulWidget {
   const EmailOtpVerifyScreen({
     super.key,
     required this.email,
-    this.destination = '/register/client',
+    this.pendingDestination,
   });
 
   final String email;
-  final String destination;
+  final String? pendingDestination;
 
   @override
   State<EmailOtpVerifyScreen> createState() => _EmailOtpVerifyScreenState();
@@ -92,7 +94,12 @@ class _EmailOtpVerifyScreenState extends State<EmailOtpVerifyScreen> {
     try {
       await _service.verifyEmailOtp(widget.email, code);
       if (!mounted) return;
-      context.go(widget.destination);
+      context.go(
+        RouteContinuation.append(
+          '/register/client',
+          widget.pendingDestination,
+        ),
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -139,6 +146,8 @@ class _EmailOtpVerifyScreenState extends State<EmailOtpVerifyScreen> {
   }
 
   Future<void> _retour() async {
+    PendingSosRequestStore.instance.clear();
+    RouteContinuation.clearPending();
     await _service.signOut();
     if (!mounted) return;
     context.go('/login');

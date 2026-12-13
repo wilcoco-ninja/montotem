@@ -43,6 +43,28 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "app"
+    productFlavors {
+        create("client") {
+            dimension = "app"
+            applicationId = "bj.montotem.app"
+            resValue("string", "app_name", "MonTotem")
+            manifestPlaceholders["authScheme"] = "io.montotem.bj.client"
+        }
+        create("driver") {
+            dimension = "app"
+            applicationId = "bj.montotem.driver"
+            resValue("string", "app_name", "MonTotem Driver")
+            manifestPlaceholders["authScheme"] = "io.montotem.bj.driver"
+        }
+        create("pro") {
+            dimension = "app"
+            applicationId = "bj.montotem.pro"
+            resValue("string", "app_name", "MonTotem Pro")
+            manifestPlaceholders["authScheme"] = "io.montotem.bj.pro"
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {

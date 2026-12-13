@@ -4,9 +4,12 @@
 
 - Chaque migration est un fichier numéroté dans `supabase/migrations/`
   (ex. `013_providers.sql`), appliqué une seule fois, dans l'ordre.
-- `supabase db push` applique les migrations manquantes sur l'environnement
-  distant ; `supabase db reset` reconstruit une base locale neuve
-  (migrations + `supabase/seed.sql`).
+- Toutes les opérations PostgreSQL ciblent uniquement le projet distant
+  `montotem` (`zyjivkpmgzucfiubhbsg`).
+- Utiliser `supabase migration list --remote` pour l'inventaire et
+  `supabase db push --remote --include-all` pour appliquer les migrations.
+- `supabase start`, `supabase db reset` et toute connexion PostgreSQL locale
+  sont interdits dans ce dépôt.
 - Une migration appliquée n'est **jamais** modifiée : toute correction passe
   par une nouvelle migration.
 
@@ -22,10 +25,11 @@
 
 - `supabase/tests/*.sql` : tests SQL (pgTAP) d'isolation RLS, de RPC et de
   rôles (admin, pro, driver, client).
-- Exécution locale :
+- Exécution distante uniquement : SQL Editor Supabase ou psql avec un secret
+  de connexion du projet distant. Ne jamais utiliser localhost/54322.
   ```bash
-  supabase db reset
-  for f in supabase/tests/*.sql; do psql -h localhost -p 54322 -U postgres -d postgres -f "$f"; done
+  supabase migration list --remote
+  supabase db push --remote --include-all
   ```
 - Exécution en CI : job `supabase` de `.github/workflows/ci.yml` (la CI
   échoue au moindre `not ok`).
@@ -41,12 +45,11 @@
 
 ## Lot 1 « prod-hardening » — correspondance scripts SQL Editor → migrations versionnées
 
-Toute la base doit être reconstruisible uniquement depuis `supabase/migrations/`
-(`supabase db reset` sur une base vierge doit donner exactement l'état de
-production). Historiquement, une partie du schéma a été construite en exécutant
-des scripts dans le SQL Editor de Supabase, sans passer par des migrations
-versionnées. Ce document trace la conversion de ces scripts, effectuée le
-2026-12-02 (lot 1 « prod-hardening »).
+Toute la gouvernance du schéma doit passer par `supabase/migrations/` et le
+projet distant lié `montotem`. Historiquement, une partie du schéma a été
+construite en exécutant des scripts dans le SQL Editor de Supabase, sans passer
+par des migrations versionnées. Ce document trace la conversion de ces scripts,
+effectuée le 2026-12-02 (lot 1 « prod-hardening »).
 
 Règles de conversion appliquées :
 
@@ -66,17 +69,42 @@ Règles de conversion appliquées :
 | --- | --- | --- |
 | `20261204000001_admin_postes_tour_controle` | Socle admin complet : postes (contrainte `admin_roles.level` à 5 niveaux, RPC `admin_attribuer_poste` / `admin_modifier_poste` / `admin_retirer_poste` super_admin-only avec garde-fous anti-lockout), sous-tables mission (`mission_events`, `mission_payments`, `mission_messages`), `provider_reports` + RLS lecture admin, RPC `admin_finance_summary` / `admin_resolve_report` / `admin_dashboard_stats` (041), table `admin_audit_log` + déclencheurs d'audit (F-24) | `admin_roles_screen.dart` (réécrit sur le vrai schéma `admin_roles`), Tour de Contrôle (finance, signalements, détail mission) |
 | `20261204000002_app_config_socle` | Socle app_config : table + RLS/policies 063, RPC `admin_set_config` (drop surcharges + recréation), semis idempotent des 18 clés (11 tarifs courses/déplacement/SOS, `cash_credit_limit_fcfa`, `wallet_block_threshold_fcfa`, 3 commissions, `nuit_debut_heure`/`nuit_fin_heure`) — `on conflict do nothing`, jamais d'écrasement | `admin_tariffs_screen.dart` (Tarifs & prix), `admin_finance_screen.dart` (Finance & commission), `admin_parametres_screen.dart`, `main.dart` (protocole nuit) |
-| `20261204000003_recharge_automatique` | Recharge wallet automatique : RPC `recharge_auto_min(devise)` (clé `recharge_auto_min_<DEVISE>` d'app_config, repli 500), semis 5 seuils (XOF 500, XAF 500, NGN 1500, GHS 15, KES 150 — équivalents ~500 FCFA), réécriture de `submit_wallet_topup` (retour `text` : 'approved' | 'awaiting_validation') — crédit immédiat via `admin_credit_wallet` quand le montant ≥ seuil de la devise du prestataire (`devise_du_prestataire`), statut `approved` avec `reviewed_by` NULL, notification `wallet_topup_approved` ; sinon file admin inchangée | `wallet_service.dart` (declarerRecharge renvoie le statut), `provider_wallet_screen.dart` (message « créditée automatiquement »), `admin_topups_screen.dart` (badge « Validée automatiquement » quand `reviewed_by` IS NULL) |
+| `20261204000003_recharge_automatique` | Migration historique : recharge automatique déclarative par seuil ; son crédit sans confirmation serveur est désactivé par `20261210000001_financial_credit_hardening` | Ancien parcours `submit_wallet_topup`, retiré de l'interface |
+| `20261210000001_financial_credit_hardening` | Verrouille `admin_credit_wallet` (aucun EXECUTE pour `PUBLIC`/`anon`/`authenticated`, garde serveur, `service_role` autorisé) ; désactive les déclarations manuelles comme source de crédit et bloque l'approbation admin des demandes historiques ; conserve les crédits Moneroo confirmés serveur et ajoute l'idempotence de son RPC d'initiation avec compatibilité de l'ancienne Edge Function ; révoque les écritures applicatives sur `ledger_entries` et retire sa policy INSERT | `provider_wallet_screen.dart` et `wallet_service.dart` (recharge Moneroo seulement), `admin_topups_screen.dart` (refus des anciennes demandes uniquement), vérification SQL `supabase/scripts/verify_financial_hardening.sql` |
 | `20261205000001_ride_payment_lifecycle` | Cycle de vie paiement des courses (Lot A1) : machine à états stricte `accepted → en_route_pickup → in_progress → awaiting_payment → completed` (+ `cancelled`, `disputed`) avec migration des données (`arrived`→`en_route_pickup`, `verifying`→`awaiting_payment`) ; colonnes `fare_quoted`, `destination_arrived_at`, `paid_method` (cash\|momo), `momo_payment_id`/`momo_paid_at`, `driver_confirmed_paid_at`/`client_confirmed_paid_at` ; `ride_action` recalé (`en_route` nouveau, `complete`→`awaiting_payment`), `ride_confirm_otp` opère depuis `awaiting_payment` (code correct = double confirmation), `ride_build_json`/`rides_guard_one_active`/`update_ride_provider_position`/`create_ride` alignés ; clôture automatique `clore_ride_si_paye` (double confirmation OU grâce app_config `paiement_grace_min` après `momo_paid_at`) ; RPC `driver_mark_arrived`, `driver_confirm_payment`, `client_confirm_payment` | `ride_model.dart` (fromValue : nouveaux statuts mappés), `machine_etats.dart` (depuisCourse), UI paiement dédiée : lot suivant |
 | `20261205000002_ride_payment_hotfix_cron` | Hotfix Lot A1 appliqué sur production (la version d'origine de `20261205000001` y a été poussée avant correction) : `ride_action` sans référence à `fin_abonnement` (colonne supprimée par 056), suppression de la surcharge `create_ride` à 9 arguments (prix client), `ride_confirm_otp` sans notification dupliquée, `clore_ride_si_paye` idempotent (notification unique), `cloturer_courses_paiement()` et `purger_courses_attente_paiement(p_heures)`, jobs pg_cron `montotem_ride_paiement_cloture` et `montotem_ride_paiement_purge` (*/2 min) | Aucun changement Dart |
 
 
+## Correctif sécurité préparé (non appliqué)
+
+`20261211000001_scheduled_rpc_access_hardening.sql` retire EXECUTE des rôles
+`PUBLIC`, `anon` et `authenticated` sur les RPC d'automatisation
+`expire_unpaid_missions`, `purge_old_notifications` et
+`sync_provider_sos_profile(uuid)` si elle existe. Le propriétaire PostgreSQL
+des jobs planifiés et `service_role` restent autorisés. Aucune migration n'a
+été appliquée à la production pour ce correctif.
+
+`20261211000002_dynamic_admin_rbac.sql` ajoute un catalogue fermé de
+permissions et des postes configurables par le super-administrateur, puis
+restreint les anciens points d'entrée non migrés au super-administrateur.
+Finance reçoit initialement les deux permissions de plafonds wallet et
+Validator les permissions de lecture/revue des documents. La configuration
+est limitée aux 15 clés inscrites au catalogue; Storage et les RPC KYC
+vérifient les permissions côté serveur. Les modules non associés à une
+permission restent masqués aux postes limités. Aucun de ces correctifs n'a été
+appliqué à la production.
+
+Après application contrôlée en environnement cible, les scripts
+`supabase/scripts/verify_scheduled_rpc_acl.sql`,
+`supabase/scripts/verify_financial_hardening.sql` et
+`supabase/scripts/verify_dynamic_admin_rbac.sql` effectuent des vérifications
+en lecture seule.
+
 ## Dérogation 2026-12-05
 
 `20261205000001_ride_payment_lifecycle.sql` a été modifié en place dans le
-dépôt après application en production (version d'origine poussée). La version
-du dépôt ne vaut que pour les reconstructions locales (`db reset`, CI) ; l'état
-de production est convergé par `20261205000002_ride_payment_hotfix_cron.sql`,
+dépôt après application en production (version d'origine poussée). L'état
+du projet distant est convergé par `20261205000002_ride_payment_hotfix_cron.sql`,
 qui est idempotent. Ne plus jamais éditer une migration déjà poussée : cas
 `20261205000002` créé vide puis rechargé en production, à ne pas reproduire.
 
@@ -105,6 +133,10 @@ qui est idempotent. Ne plus jamais éditer une migration déjà poussée : cas
 
 - `supabase/scripts/audit_grants.sql` — outil de diagnostic des grants,
   référencé par la migration `062_grants_moindre_privilege.sql`.
+- `supabase/scripts/verify_financial_hardening.sql` — vérification post-migration
+  en lecture seule des grants financiers, de la policy du grand livre et des RPC Moneroo.
+- `supabase/scripts/verify_scheduled_rpc_acl.sql` — vérification post-migration
+  en lecture seule des privilèges des RPC planifiés et du job d'expiration.
 - `supabase/tests/rls_isolation_test.sql` — suite de référence RLS/isolation
   (section F-31 incluse) à exécuter contre la base après changement de policies.
 - `supabase/tests/sos_match_v2_test.sql` — suite de référence du matching SOS.

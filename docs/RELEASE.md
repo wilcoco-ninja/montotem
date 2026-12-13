@@ -31,9 +31,11 @@ et chaque PR (signature debug en CI).
 ## Checklist avant publication
 
 - [ ] `flutter analyze` : 0 issue ; `flutter test` : 100 % vert ; CI verte.
-- [ ] Migrations appliquées sur le projet Supabase cible (`supabase db push`).
+- [ ] Migrations appliquées uniquement sur `montotem`
+      (`zyjivkpmgzucfiubhbsg`) avec
+      `supabase db push --remote --include-all`.
 - [ ] Aucun secret dans le dépôt ni dans l'APK (scan CI + contrôle manuel).
-- [ ] `assets/.env` : clés publiques uniquement, `KKIAPAY_SANDBOX=false`
-      uniquement en production.
+- [ ] Variables publiques injectées via `--dart-define`; aucun fichier `.env`
+      dans `assets/`, aucun secret dans le bundle.
 - [ ] Prise de photo testée Android + iOS, permissions refusées gérées.
 - [ ] Crash reporting actif, sans données personnelles.

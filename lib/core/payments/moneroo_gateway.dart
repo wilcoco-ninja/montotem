@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:url_launcher/url_launcher.dart';
 
@@ -6,7 +7,10 @@ import 'package:montotem/core/payments/moneroo_paiements_api.dart';
 import 'package:montotem/core/payments/payment_gateway.dart';
 
 /// Crée un paiement Moneroo et renvoie la référence + l'URL de checkout.
-typedef InitiateurMoneroo = Future<IntentionMoneroo> Function(int montantFcfa);
+typedef InitiateurMoneroo = Future<IntentionMoneroo> Function(
+  int montantFcfa,
+  String idempotencyKey,
+);
 
 /// Ouvre l'URL de checkout (navigateur externe / onglet personnalisé).
 typedef OuvreurUrl = Future<bool> Function(Uri url);
@@ -37,8 +41,10 @@ class MonerooGateway implements PaymentGateway {
   factory MonerooGateway.creerDefaut() {
     const MonerooPaiementsApi api = MonerooPaiementsApi();
     return MonerooGateway(
-      initier: (int montantFcfa) =>
-          api.initierRecharge(montantFcfa: montantFcfa),
+      initier: (int montantFcfa, String idempotencyKey) => api.initierRecharge(
+        montantFcfa: montantFcfa,
+        idempotencyKey: idempotencyKey,
+      ),
       ouvrir: (Uri url) => launchUrl(url, mode: LaunchMode.externalApplication),
       lireStatut: api.statutRecharge,
     );
@@ -59,7 +65,10 @@ class MonerooGateway implements PaymentGateway {
   Future<PaymentResult> collect(PaymentRequest request) async {
     final IntentionMoneroo intention;
     try {
-      intention = await initier(request.amount);
+      intention = await initier(
+        request.amount,
+        request.idempotencyKey ?? _nouvelleCleIdempotence(),
+      );
     } on MonerooException catch (e) {
       return PaymentFailure(e.message);
     }
@@ -96,5 +105,14 @@ class MonerooGateway implements PaymentGateway {
       'Délai dépassé. Si le paiement aboutit, votre wallet sera crédité '
       'automatiquement.',
     );
+  }
+
+  static String _nouvelleCleIdempotence() {
+    final random = Random.secure();
+    final suffix = List<int>.generate(
+      16,
+      (_) => random.nextInt(256),
+    ).map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+    return 'moneroo-$suffix';
   }
 }

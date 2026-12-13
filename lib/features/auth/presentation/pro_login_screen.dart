@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
@@ -20,7 +19,9 @@ import 'package:montotem/features/auth/data/door_service.dart';
 ///
 /// Route : /pro/login
 class ProLoginScreen extends StatefulWidget {
-  const ProLoginScreen({super.key});
+  const ProLoginScreen({super.key, this.isDriver = false});
+
+  final bool isDriver;
 
   @override
   State<ProLoginScreen> createState() => _ProLoginScreenState();
@@ -103,10 +104,10 @@ class _ProLoginScreenState extends State<ProLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    final bool conducteur = AppFlavor.current.isDriver;
+    final bool conducteur = widget.isDriver;
     final String inscription = conducteur
         ? '/register/driver'
-        : '/register/provider';
+        : '/register/provider/depannage';
 
     return AuthShell(
       title: conducteur ? 'Espace conducteur' : 'Espace prestataire',

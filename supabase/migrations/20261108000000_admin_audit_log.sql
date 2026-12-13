@@ -6,7 +6,7 @@
 -- production via l'éditeur SQL. Or les migrations suivantes (référentiel
 -- véhicules 20261108000001, outillage, r6/r7, partenaires…) créent des
 -- déclencheurs et des RPC qui écrivent dans cette table : en base FRAÎCHE
--- (ci.yml, supabase db reset) elle n'existait pas -> SQLSTATE 42P01.
+-- (ancienne CI locale) elle n'existait pas -> SQLSTATE 42P01.
 --
 -- Ce fichier miroir est strictement idempotent (create table if not exists,
 -- drop/create policy, revoke/grant) : l'exécuter sur une base où F-24 est

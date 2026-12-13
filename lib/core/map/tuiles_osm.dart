@@ -38,6 +38,11 @@ class TileDiskCache {
 
   Directory? _dir;
 
+  /// Prépare le dossier local sans télécharger de lots de tuiles.
+  Future<void> preparerCache() async {
+    await _dossier();
+  }
+
   Future<Directory?> _dossier() async {
     if (kIsWeb) return null;
     if (_dir != null) return _dir;

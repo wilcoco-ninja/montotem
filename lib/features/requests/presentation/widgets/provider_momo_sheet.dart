@@ -35,6 +35,7 @@ class _MomoSheetState extends State<_MomoSheet> {
   final _titulaire = TextEditingController();
 
   PayMethod? _operateur;
+  MomoAccount? _compteEnregistre;
   bool _loading = true;
   bool _saving = false;
 
@@ -56,6 +57,7 @@ class _MomoSheetState extends State<_MomoSheet> {
       final acc = await _service.monMomo();
       if (!mounted) return;
       if (acc != null) {
+        _compteEnregistre = acc;
         setState(() {
           _operateur = acc.methode;
           _numero.text = acc.numero;
@@ -81,6 +83,7 @@ class _MomoSheetState extends State<_MomoSheet> {
   }
 
   Future<void> _enregistrer() async {
+    if (_saving) return;
     FocusScope.of(context).unfocus();
     final op = _operateur;
     if (op == null) {
@@ -88,11 +91,40 @@ class _MomoSheetState extends State<_MomoSheet> {
       return;
     }
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final numero = AuthService.normalizePhone(_numero.text);
+    final precedent = _compteEnregistre;
+    final changement =
+        precedent != null &&
+        (precedent.methode != op || precedent.numero != numero);
+    if (changement) {
+      final confirme = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Confirmer le changement de numéro'),
+          content: Text(
+            'Le numéro de réception des paiements sera remplacé par '
+            '${op.libelle} $numero. Vérifiez que vous contrôlez ce compte.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Annuler'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Confirmer'),
+            ),
+          ],
+        ),
+      );
+      if (confirme != true || !mounted) return;
+    }
+
     setState(() => _saving = true);
     try {
       await _service.definirMomo(
         operateur: op.code,
-        numero: AuthService.normalizePhone(_numero.text),
+        numero: numero,
         titulaire: _titulaire.text.trim(),
       );
       if (!mounted) return;
@@ -187,7 +219,7 @@ class _MomoSheetState extends State<_MomoSheet> {
                     label: 'Enregistrer',
                     icon: Icons.check_rounded,
                     loading: _saving,
-                    onPressed: _enregistrer,
+                    onPressed: _saving ? null : _enregistrer,
                   ),
                 ],
               ),

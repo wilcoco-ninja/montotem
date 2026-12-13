@@ -9,7 +9,8 @@ import 'package:material_ui/material_ui.dart';
 ///  - Latérite: la terre rouge des pistes (décor, jamais du texte) ;
 ///  - Sable   : le fond chaud de l'harmattan (jour).
 ///
-/// Tous les couples texte / fond ont été calculés (WCAG 2.x) : ≥ 7:1 (AAA).
+/// Les variantes dédiées au texte respectent WCAG 2.x AAA (≥ 7:1).
+/// Les couleurs qualifiées de décoratives ne doivent pas porter de texte.
 ///
 /// C'est la source des couleurs de marque consommées par les thèmes des
 /// espaces (app_space.dart, space_theme.dart) et par les icônes Totem
@@ -62,10 +63,10 @@ class Totem {
   /// Sur lagune #0B4F6C : 8,9:1 (AAA tout texte).
   static const Color onLagune = Color(0xFFFFFFFF);
 
-  /// Sur palme foncée #1B7A54 : 5,3:1 (aplat / gros texte).
+  /// Contraste 5,3:1 sur palme foncée : décor uniquement, pas de texte courant.
   static const Color onPalmeFonce = Color(0xFFFFFFFF);
 
-  /// Sur latérite #D9542B : 4,0:1 (décor / gros texte uniquement).
+  /// Contraste 4,0:1 sur latérite : décor uniquement, pas de texte courant.
   static const Color onLaterite = Color(0xFFFFFFFF);
 
   // ── Urgence ─────────────────────────────────────────────────────────────

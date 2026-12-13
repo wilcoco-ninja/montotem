@@ -12,8 +12,9 @@ import 'package:montotem/core/widgets/entete_univers.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
 import 'package:montotem/features/provider/data/provider_identity_service.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
-import 'package:montotem/features/provider/presentation/widgets/provider_momo_sheet.dart';
+import 'package:montotem/features/requests/presentation/widgets/provider_momo_sheet.dart';
 import 'package:montotem/features/requests/domain/mission_payment_model.dart';
+import 'package:montotem/features/auth/data/auth_service.dart';
 
 /// Profil conducteur : infos, indicateurs, wallet, déconnexion.
 class DriverProfileScreen extends StatefulWidget {
@@ -174,7 +175,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
       ),
     );
     if (ok != true) return;
-    await Supabase.instance.client.auth.signOut();
+    await AuthService().signOut();
     if (!mounted) return;
     context.go('/login');
   }

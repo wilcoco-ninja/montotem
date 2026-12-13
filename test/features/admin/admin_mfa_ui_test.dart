@@ -116,6 +116,11 @@ class _FakePiecesService extends AdminPartenairesService {
   Future<bool> antivirusActif() async => false;
 
   @override
+  Future<Map<String, dynamic>> chargerContexteCourant() async => const {
+    'permissions': ['documents.read', 'documents.review'],
+  };
+
+  @override
   String? get currentUserId => '11111111-1111-1111-1111-111111111111';
 
   @override

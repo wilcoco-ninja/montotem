@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/admin/data/admin_finance_service.dart';
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 import 'package:montotem/features/admin/presentation/widgets/admin_style.dart';
 import 'package:montotem/features/wallet/data/ledger_service.dart';
 import 'package:montotem/features/wallet/domain/montant_local.dart';
@@ -69,10 +71,13 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
   List<Map<String, dynamic>> _ledger = [];
   Map<String, dynamic> _summary = {};
   Map<String, dynamic> _resumeFin = {};
+  Map<String, dynamic> _anomalies = {};
   Map<String, int> _config = {};
   int _joursFin = 30;
 
   String _filtreLedger = 'tous';
+  bool _configSeule = false;
+  bool _accesFinance = false;
   bool _configChargee = false;
   bool _loading = true;
   String? _error;
@@ -80,7 +85,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
   @override
   void initState() {
     super.initState();
-    _chargerTout();
+    _initialiser();
   }
 
   @override
@@ -89,6 +94,73 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     _seuilCtrl.dispose();
     super.dispose();
   }
+
+  Future<void> _initialiser() async {
+    try {
+      final response = await Supabase.instance.client
+          .rpc('admin_contexte_courant')
+          .timeout(adminRequestTimeout);
+      if (response is! Map) {
+        throw const FormatException('Contexte administrateur invalide.');
+      }
+      final rawPermissions = response['permissions'];
+      final permissions = rawPermissions is List
+          ? rawPermissions.whereType<String>().toSet()
+          : <String>{};
+      if (!mounted) return;
+      setState(() {
+        _accesFinance =
+            permissions.contains('*') ||
+            permissions.contains('admin.route.finance_config');
+        _configSeule =
+            !permissions.contains('*') &&
+            permissions.contains('admin.route.finance_config');
+      });
+      if (!_accesFinance) {
+        setState(() {
+          _error = 'Votre poste ne permet pas d’accéder à ce module.';
+          _loading = false;
+        });
+        return;
+      }
+      if (_configSeule) {
+        await _chargerConfigSeule();
+      } else {
+        await _chargerTout();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Impossible de vérifier les permissions finance : $e';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _chargerConfigSeule() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final config = await _service.chargerConfigCles(_clesConfig);
+      if (!mounted) return;
+      setState(() {
+        _config = config;
+        _majControllers();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e'.replaceFirst('Exception: ', '');
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _recharger() =>
+      _configSeule ? _chargerConfigSeule() : _chargerTout();
 
   Future<void> _chargerTout({bool silencieux = false}) async {
     if (!silencieux) {
@@ -104,6 +176,10 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       final summary = await _service.resumeCommission();
       final config = await _service.chargerConfigCles(_clesConfig);
       final ledger = await _service.chargerLedger();
+      Map<String, dynamic> anomalies = {};
+      try {
+        anomalies = await _service.chargerAnomaliesFinancieres();
+      } catch (_) {}
       // Synthese financiere : chargement secondaire, sans jamais faire
       // echouer l'ecran si le RPC 041 n'est pas encore deploye.
       Map<String, dynamic> resumeFin = {};
@@ -119,6 +195,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
         _resumeFin = resumeFin;
         _config = config;
         _ledger = ledger;
+        _anomalies = anomalies;
         _majControllers();
         _loading = false;
       });
@@ -168,20 +245,23 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     return Theme(
       data: AdminStyle.theme(),
       child: DefaultTabController(
-        length: 6,
+        length: _configSeule ? 1 : 7,
         child: Scaffold(
           backgroundColor: AdminStyle.bg,
           appBar: AppBar(
             title: const Text('FINANCE'),
-            bottom: const TabBar(
+            bottom: TabBar(
               isScrollable: true,
-              tabs: [
+              tabs: _configSeule
+                  ? const [Tab(text: 'Plafond cash')]
+                  : const [
                 Tab(text: 'Synthèse'),
                 Tab(text: 'Devises'),
                 Tab(text: 'Zones'),
                 Tab(text: 'Commissions'),
                 Tab(text: 'Plafond cash'),
                 Tab(text: 'Grand livre'),
+                Tab(text: 'Anomalies'),
               ],
             ),
           ),
@@ -198,19 +278,22 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     if (_error != null) {
       return Center(
         child: SingleChildScrollView(
-          child: ErrorState(message: _error!, onRetry: _chargerTout),
+          child: ErrorState(message: _error!, onRetry: _recharger),
         ),
       );
     }
     return TabBarView(
-      children: [
-        _ongletSynthese(),
-        _ongletDevises(),
-        _ongletZones(),
-        _ongletCommissions(),
-        _ongletPlafond(),
-        _ongletLedger(),
-      ],
+      children: _configSeule
+          ? [_ongletPlafond()]
+          : [
+              _ongletSynthese(),
+              _ongletDevises(),
+              _ongletZones(),
+              _ongletCommissions(),
+              _ongletPlafond(),
+              _ongletLedger(),
+              _ongletAnomalies(),
+            ],
     );
   }
 
@@ -1209,6 +1292,125 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
 
   // -- GRAND LIVRE ------------------------------------------------------------
 
+  Widget _ongletAnomalies() {
+    final refunds = Map<String, dynamic>.from(
+      _anomalies['refunds'] as Map? ?? const <String, dynamic>{},
+    );
+    final moneroo = Map<String, dynamic>.from(
+      _anomalies['moneroo'] as Map? ?? const <String, dynamic>{},
+    );
+    final ledger = Map<String, dynamic>.from(
+      _anomalies['ledger'] as Map? ?? const <String, dynamic>{},
+    );
+    final withdrawals = Map<String, dynamic>.from(
+      _anomalies['withdrawals'] as Map? ?? const <String, dynamic>{},
+    );
+
+    Widget carteAnomalie({
+      required String titre,
+      required String valeur,
+      required String detail,
+      required bool alerte,
+    }) {
+      final couleur = alerte ? AdminStyle.danger : AdminStyle.live;
+      return McPanel(
+        title: titre,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              alerte ? Icons.warning_amber_rounded : Icons.verified_rounded,
+              color: couleur,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(valeur, style: AdminStyle.label(15, color: couleur)),
+                  const SizedBox(height: 4),
+                  Text(
+                    detail,
+                    style: AdminStyle.label(
+                      12,
+                      color: AdminStyle.inkDim,
+                      w: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => _chargerTout(silencieux: true),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        children: [
+          ..._enteteOnglet(
+            'Réconciliation financière',
+            'Anomalies calculées côté serveur. Une alerte exige une vérification '
+                'avant toute action manuelle.',
+          ),
+          carteAnomalie(
+            titre: 'REMBOURSEMENTS',
+            valeur:
+                '${_entier(refunds['pending']) + _entier(refunds['failed'])} '
+                'opération(s) à traiter',
+            detail:
+                '${_entier(refunds['requested'])} demandée · '
+                '${_entier(refunds['pending'])} en cours · '
+                '${_entier(refunds['failed'])} en échec',
+            alerte:
+                _entier(refunds['pending']) > 0 ||
+                _entier(refunds['failed']) > 0,
+          ),
+          const SizedBox(height: 12),
+          carteAnomalie(
+            titre: 'MONEROO',
+            valeur: '${_entier(moneroo['pending'])} paiement(s) en attente',
+            detail:
+                '${_entier(moneroo['failed'])} échec(s) · '
+                '${_entier(moneroo['succeeded_without_wallet_credit'])} succès '
+                'sans crédit wallet détecté',
+            alerte:
+                _entier(moneroo['pending']) > 0 ||
+                _entier(moneroo['failed']) > 0 ||
+                _entier(moneroo['succeeded_without_wallet_credit']) > 0,
+          ),
+          const SizedBox(height: 12),
+          carteAnomalie(
+            titre: 'GRAND LIVRE',
+            valeur:
+                '${_entier(ledger['refund_references_without_wallet_transaction'])} '
+                'référence(s) sans mouvement',
+            detail:
+                'Références de remboursement présentes au ledger mais absentes '
+                'des transactions wallet.',
+            alerte:
+                _entier(
+                  ledger['refund_references_without_wallet_transaction'],
+                ) >
+                0,
+          ),
+          const SizedBox(height: 12),
+          carteAnomalie(
+            titre: 'RETRAITS / PAYOUTS',
+            valeur: withdrawals['tracked'] == true
+                ? '${_entier(withdrawals['alert_count'])} alerte(s)'
+                : 'Non suivi',
+            detail:
+                '${withdrawals['message'] ?? 'Aucun circuit de retrait actif.'}',
+            alerte: _entier(withdrawals['alert_count']) > 0,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _ongletLedger() {
     final entrees = _filtreLedger == 'tous'
         ? _ledger
@@ -1472,10 +1674,11 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                 ),
                 const SizedBox(height: 8),
                 AppTextField(
-                  label: 'Note (litige, motif)',
+                  label: 'Motif obligatoire (litige ou justification)',
                   controller: noteCtrl,
                   maxLength: 300,
                   maxLines: 2,
+                  onChanged: (_) => setDialogState(() {}),
                 ),
               ],
             ),
@@ -1486,7 +1689,8 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
               child: const Text('Annuler'),
             ),
             FilledButton(
-              onPressed: prestataire == null
+              onPressed: prestataire == null ||
+                      noteCtrl.text.trim().length < 5
                   ? null
                   : () => Navigator.pop(ctx, true),
               child: const Text('Enregistrer'),
@@ -1495,11 +1699,21 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
         ),
       ),
     );
+    final montantSaisi = montantCtrl.text.trim();
+    final motifSaisi = noteCtrl.text.trim();
+    final prestataireSelectionne = prestataire;
     montantCtrl.dispose();
     noteCtrl.dispose();
     if (ok != true || !mounted) return;
 
-    final montantUnites = int.tryParse(montantCtrl.text.trim()) ?? -1;
+    if (motifSaisi.length < 5) {
+      _message(
+        'Indiquez un motif explicite d’au moins 5 caractères.',
+        erreur: true,
+      );
+      return;
+    }
+    final montantUnites = int.tryParse(montantSaisi) ?? -1;
     if (montantUnites <= 0) {
       _message('Entrez un montant superieur a zero.', erreur: true);
       return;
@@ -1526,11 +1740,11 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     final requestId = 'admin-${DateTime.now().millisecondsSinceEpoch}';
     try {
       await _service.ajusterLedger(
-        providerId: prestataire!['id'] as String,
+        providerId: prestataireSelectionne!['id'] as String,
         deviseCode: devise.code,
         montantMinor: minor * signe,
         kind: genre,
-        note: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
+        note: motifSaisi,
         clientRequestId: requestId,
       );
       if (!mounted) return;

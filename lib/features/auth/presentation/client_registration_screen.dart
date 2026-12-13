@@ -4,15 +4,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/core/models/app_user.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
 import 'package:montotem/features/auth/data/auth_service.dart';
 import 'package:montotem/features/auth/presentation/widgets/photo_picker_field.dart';
+import 'package:montotem/features/sos/data/pending_sos_request.dart';
 
 class ClientRegistrationScreen extends StatefulWidget {
-  const ClientRegistrationScreen({super.key});
+  const ClientRegistrationScreen({
+    super.key,
+    this.destination,
+    this.onProfileUpdated,
+  });
+
+  final String? destination;
+  final void Function()? onProfileUpdated;
 
   @override
   State<ClientRegistrationScreen> createState() =>
@@ -70,7 +79,14 @@ class _ClientRegistrationScreenState extends State<ClientRegistrationScreen> {
     );
   }
 
+  void _annulerInscription() {
+    PendingSosRequestStore.instance.clear();
+    RouteContinuation.clearPending();
+    context.go('/welcome');
+  }
+
   Future<void> _valider() async {
+    if (_isLoading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     setState(() => _isLoading = true);
@@ -127,7 +143,8 @@ class _ClientRegistrationScreenState extends State<ClientRegistrationScreen> {
       _afficherMessage('Impossible de créer votre profil. Réessayez.');
       return;
     }
-    context.go('/home');
+    widget.onProfileUpdated?.call();
+    context.go(RouteContinuation.resume(widget.destination));
   }
 
   @override
@@ -139,7 +156,7 @@ class _ClientRegistrationScreenState extends State<ClientRegistrationScreen> {
       title: 'Votre profil client',
       subtitle: 'Dernière étape avant de trouver un dépanneur',
       icon: Icons.person_outline_rounded,
-      onBack: _isLoading ? null : () => context.go('/welcome'),
+      onBack: _isLoading ? null : _annulerInscription,
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

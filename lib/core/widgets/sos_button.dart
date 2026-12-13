@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 
@@ -152,10 +153,9 @@ class SosLink extends StatelessWidget {
   }
 }
 
-/// SOS OMNIPRÉSENT : pastille rouge flottante, visible sur TOUS les écrans
-/// (accueil, carte, connexion, profil, admin…) et accessible en 1 seul geste.
+/// Pastille SOS flottante globale, montée uniquement pour client et driver.
 ///
-/// - se masque toute seule sur /sos et /emergency (inutile d'y être) ;
+/// - se masque sur les parcours SOS et d'urgence ;
 /// - se masque quand le clavier est ouvert ;
 /// - se déplace verticalement au glisser (pour ne rien cacher d'important) ;
 /// - ne dépend PAS du contexte GoRouter (placée au-dessus du Navigator,
@@ -167,7 +167,12 @@ class SosOverlay extends StatefulWidget {
     required this.routerListenable,
     required this.currentPath,
     required this.onSos,
-    this.hiddenPrefixes = const ['/sos', '/emergency'],
+    this.hiddenPrefixes = const [
+      '/sos',
+      '/emergency',
+      '/survie',
+      '/assistant/panne',
+    ],
   });
 
   final Widget child;
@@ -185,6 +190,22 @@ class SosOverlay extends StatefulWidget {
 
   @override
   State<SosOverlay> createState() => _SosOverlayState();
+}
+
+Widget wrapWithSosOverlayForFlavor({
+  required AppFlavor flavor,
+  required Widget child,
+  required Listenable routerListenable,
+  required String Function() currentPath,
+  required VoidCallback onSos,
+}) {
+  if (flavor != AppFlavor.client && flavor != AppFlavor.driver) return child;
+  return SosOverlay(
+    routerListenable: routerListenable,
+    currentPath: currentPath,
+    onSos: onSos,
+    child: child,
+  );
 }
 
 class _SosOverlayState extends State<SosOverlay> {
@@ -265,6 +286,7 @@ class _SosFab extends StatelessWidget {
         behavior: HitTestBehavior.deferToChild,
         onVerticalDragUpdate: (d) => onDrag(d.delta.dy),
         child: Semantics(
+          key: const Key('sos_floating_button'),
           button: true,
           label: 'Urgence SOS. Ouvrir les secours',
           excludeSemantics: true,

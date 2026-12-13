@@ -33,7 +33,7 @@ class WalletSnapshot {
 }
 
 /// Wallet du prestataire connecté. Le solde ne se modifie que côté serveur
-/// (triggers de commission, validation d'une recharge par un admin).
+/// (triggers de commission et confirmation serveur Moneroo).
 class WalletService {
   static const List<String> _clesConfig = [
     'commission_cash_pct',
@@ -210,73 +210,6 @@ class WalletService {
       developer.log('derniereDemande', error: e, name: 'WalletService');
       return null;
     }
-  }
-
-  /// Déclare une recharge déjà envoyée par Mobile Money.
-  ///
-  /// À partir du seuil automatique du pays (500 FCFA au Bénin, configurable
-  /// par devise côté base), le wallet est crédité immédiatement et la
-  /// fonction renvoie 'approved'. En dessous du seuil, la déclaration part
-  /// en vérification administrateur et la fonction renvoie
-  /// 'awaiting_validation'.
-  Future<String> declarerRecharge({
-    required int montantFcfa,
-    required String operateur,
-    required String payerPhone,
-    required String reference,
-  }) async {
-    try {
-      final res = await _sb.rpc(
-        'submit_wallet_topup',
-        params: {
-          'p_amount': montantFcfa,
-          'p_operateur': operateur,
-          'p_payer_phone': payerPhone,
-          'p_transaction_ref': reference.trim(),
-        },
-      );
-      return res == null ? 'awaiting_validation' : '$res';
-    } on PostgrestException catch (e) {
-      developer.log('declarerRecharge', error: e, name: 'WalletService');
-      throw WalletException(_message(e));
-    } catch (e) {
-      developer.log(
-        'declarerRecharge inattendu',
-        error: e,
-        name: 'WalletService',
-      );
-      throw const WalletException(
-        'Impossible d\'envoyer votre déclaration. Vérifiez votre connexion.',
-      );
-    }
-  }
-
-  String _message(PostgrestException e) {
-    final m = e.message;
-    if (m.contains('NON_CONNECTE')) return 'Session expirée. Reconnectez-vous.';
-    if (m.contains('PAS_PRESTATAIRE')) {
-      return 'Dossier prestataire introuvable.';
-    }
-    if (m.contains('MONTANT_INVALIDE')) {
-      return 'Le montant doit être compris entre $kRechargeMinFcfa et '
-          '1 000 000 FCFA.';
-    }
-    if (m.contains('OPERATEUR_INVALIDE')) {
-      return 'Cet opérateur n\'est pas accepté pour le moment.';
-    }
-    if (m.contains('TELEPHONE_INVALIDE')) {
-      return 'Numéro de téléphone invalide. Exemple : 01 97 00 00 00';
-    }
-    if (m.contains('REFERENCE_INVALIDE')) {
-      return 'Saisissez la référence reçue par SMS (6 caractères minimum).';
-    }
-    if (m.contains('REFERENCE_DEJA_UTILISEE')) {
-      return 'Cette référence de transaction a déjà été utilisée.';
-    }
-    if (m.contains('DEMANDE_EN_COURS')) {
-      return 'Une recharge est déjà en attente de validation.';
-    }
-    return 'Impossible d\'envoyer votre déclaration. Réessayez.';
   }
 
   /// Écoute le wallet ET les demandes de recharge du prestataire.

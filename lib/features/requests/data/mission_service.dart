@@ -399,6 +399,7 @@ class MissionService {
     required String missionId,
     required String kind,
     required PayMethod methode,
+    required String clientRequestId,
     String? phone,
     String? reference,
   }) => _run(
@@ -410,6 +411,7 @@ class MissionService {
         'p_operateur': methode.code,
         'p_phone': phone,
         'p_ref': reference,
+        'p_client_request_id': clientRequestId,
       },
     ),
   );
@@ -645,6 +647,10 @@ class MissionService {
     }
     if (m.contains('DEJA_DECLARE')) {
       return 'Un paiement est déjà déclaré pour cette étape.';
+    }
+    if (m.contains('IDEMPOTENCY_KEY_REUSED')) {
+      return 'Cette tentative existe déjà avec des informations différentes. '
+          'Vérifiez le statut du paiement avant de recommencer.';
     }
     if (m.contains('RIEN_A_PAYER')) {
       return 'Aucun montant à payer pour le moment.';

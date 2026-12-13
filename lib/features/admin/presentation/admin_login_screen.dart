@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
@@ -26,6 +28,7 @@ class AdminLoginScreen extends StatefulWidget {
 class _AdminLoginScreenState extends State<AdminLoginScreen> {
   static const int _maxEssais = 5;
   static const Duration _blocage = Duration(seconds: 60);
+  static const Duration _delaiRequete = Duration(seconds: 15);
 
   final _formKey = GlobalKey<FormState>();
   final AuthService _authService = AuthService();
@@ -36,12 +39,106 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   String? _errorMessage;
   int _echecs = 0;
   DateTime? _bloqueJusqua;
+  String? _sessionRefusee;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_verifierSessionExistante());
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _verifierSessionExistante() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return;
+    setState(() {
+      _isLoading = true;
+      _sessionRefusee = null;
+    });
+    try {
+      final isAdmin = await client
+          .rpc('admin_a_un_poste')
+          .timeout(_delaiRequete);
+      if (isAdmin != true) {
+        if (mounted) {
+          setState(
+            () => _sessionRefusee =
+                'Accès refusé : ce compte n’est pas administrateur.',
+          );
+        }
+        return;
+      }
+      final uid = client.auth.currentUser?.id;
+      if (uid != null) {
+        final row = await client
+            .from('profiles')
+            .select('role, inscription_complete')
+            .eq('id', uid)
+            .maybeSingle()
+            .timeout(_delaiRequete);
+        if (row?['role'] != 'admin' || row?['inscription_complete'] != true) {
+          if (mounted) {
+            setState(
+              () => _sessionRefusee =
+                  'Accès refusé : profil administrateur incomplet.',
+            );
+          }
+          return;
+        }
+      }
+      final mfa = AdminMfaService();
+      final besoinEnrolement = await mfa.besoinEnrolement();
+      final aal2Actif = await mfa.aal2Actif();
+      if (besoinEnrolement || !aal2Actif) {
+        if (mounted) context.go('/admin/mfa');
+        return;
+      }
+      if (mounted) context.go('/admin/dashboard');
+    } catch (e, stackTrace) {
+      developer.log(
+        'Vérification de la session admin impossible',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AdminLoginScreen',
+      );
+      if (mounted) {
+        setState(
+          () => _sessionRefusee = 'Accès refusé : impossible de vérifier les droits administrateur.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _seDeconnecter() async {
+    setState(() {
+      _isLoading = true;
+      _sessionRefusee = null;
+    });
+    try {
+      await _authService.signOut().timeout(_delaiRequete);
+    } catch (e, stackTrace) {
+      developer.log(
+        'Déconnexion admin impossible',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AdminLoginScreen',
+      );
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Déconnexion impossible. Réessayez.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _seConnecter() async {
@@ -59,10 +156,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final success = await _authService.signInAdmin(
-        _emailController.text.trim(),
-        _passwordController.text,
-      );
+      final success = await _authService
+          .signInAdmin(_emailController.text.trim(), _passwordController.text)
+          .timeout(_delaiRequete);
       if (!mounted) return;
 
       if (!success) {
@@ -80,18 +176,32 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
       _echecs = 0;
       TextInput.finishAutofillContext();
-      // R7-F : enrôlement TOTP FORCÉ à la première connexion admin — aucun
-      // facteur TOTP vérifié → écran de sécurité avant la console. En cas
-      // d'échec technique de la vérification, on ouvre quand même la console :
-      // la vraie porte reste côté serveur (admin_peut_partenaires).
-      var destination = '/admin/dashboard';
-      try {
-        if (await AdminMfaService().besoinEnrolement()) {
-          destination = '/admin/mfa';
+      final uid = Supabase.instance.client.auth.currentUser?.id;
+      if (uid != null) {
+        final row = await Supabase.instance.client
+            .from('profiles')
+            .select('role, inscription_complete')
+            .eq('id', uid)
+            .maybeSingle()
+            .timeout(_delaiRequete);
+        if (row?['role'] != 'admin' || row?['inscription_complete'] != true) {
+          await _authService.signOut();
+          if (mounted) {
+            setState(
+              () => _sessionRefusee =
+                  'Accès refusé : profil administrateur incomplet.',
+            );
+          }
+          return;
         }
-      } catch (_) {
-        // Ne jamais bloquer la connexion sur une erreur de vérification.
       }
+      // MFA obligatoire avant toute navigation vers la console.
+      final mfa = AdminMfaService();
+      final besoinEnrolement = await mfa.besoinEnrolement();
+      final aal2Actif = await mfa.aal2Actif();
+      final destination = besoinEnrolement || !aal2Actif
+          ? '/admin/mfa'
+          : '/admin/dashboard';
       if (!mounted) return;
       context.go(destination);
     } catch (e, stackTrace) {
@@ -102,8 +212,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       );
       if (!mounted) return;
       setState(
-        () => _errorMessage =
-            'Une erreur de connexion est survenue. Veuillez réessayer.',
+        () => _errorMessage = e is TimeoutException
+            ? 'La connexion est trop lente. Vérifiez le réseau et réessayez.'
+            : 'Une erreur de connexion est survenue. Veuillez réessayer.',
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -146,6 +257,17 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                 const AuthErrorBanner(
                   message:
                       'Session expirée après inactivité — reconnectez-vous.',
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (_sessionRefusee != null) ...[
+                AuthErrorBanner(message: _sessionRefusee!),
+                const SizedBox(height: 10),
+                AppButton(
+                  label: 'Se déconnecter',
+                  icon: Icons.logout_rounded,
+                  loading: _isLoading,
+                  onPressed: _seDeconnecter,
                 ),
                 const SizedBox(height: 16),
               ],

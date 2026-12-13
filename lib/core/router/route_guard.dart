@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, kIsWeb;
 
 import 'package:montotem/core/flavor/app_flavor.dart';
 
@@ -13,18 +13,20 @@ class AuthSnapshot {
     this.inscriptionComplete = false,
     this.isAdmin = false,
     this.compteVerifie = true,
+    this.verificationIndisponible = false,
   });
 
   /// Visiteur non connecté.
   const AuthSnapshot.visiteur() : this(connected: false);
 
-  /// Utilisateur connecté. [role] peut être null si la lecture du profil a
-  /// échoué (la garde adopte alors le comportement le moins bloquant).
+  /// Utilisateur connecté. [role] peut être null si son profil n'existe pas;
+  /// une erreur de lecture est signalée par [verificationIndisponible].
   const AuthSnapshot.utilisateur({
     required this.role,
     required this.inscriptionComplete,
     this.isAdmin = false,
     this.compteVerifie = true,
+    this.verificationIndisponible = false,
   }) : connected = true;
 
   final bool connected;
@@ -42,61 +44,170 @@ class AuthSnapshot {
   /// est ouverte mais non vérifiée n'accède à aucun écran, pas même à la
   /// création de profil (/register/*).
   final bool compteVerifie;
+
+  /// La lecture du profil ou la vérification admin a échoué. Ce n'est pas une
+  /// preuve que le profil est incomplet : les routes protégées restent fermées
+  /// et proposent une nouvelle tentative.
+  final bool verificationIndisponible;
 }
 
 /// Garde de routage pure : décide, sans effet de bord, si un emplacement est
 /// accessible ou vers où rediriger.
 ///
-/// Règles (phase 3) :
-///  1. Non connecté → la porte d'authentification du rôle visé (jamais un
-///     espace protégé).
-///  2. Chaque rôle est enfermé dans SON espace : forcer une URL d'un autre
-///     rôle renvoie chez soi, jamais dans l'espace étranger.
-///  3. Profil incomplet → le formulaire d'inscription de son application.
-///  4. L'app client ouvre sur l'écran de découverte '/decouverte' pour un
-///     visiteur (avant la carte et sa position) ; une fois la découverte
-///     validée, la carte '/' redevient directement accessible. Les autres
-///     applications sont renvoyées à leur porte ou leur espace.
-///  5. Session ouverte mais compte non vérifié (OTP non confirmé) → la porte :
-///     aucun écran protégé ni création de profil tant que le code n'est pas
-///     confirmé.
+/// Règles :
+///  1. Chaque application accepte uniquement ses routes propres et les routes
+///     communes.
+///  2. Non connecté → la porte d'authentification du rôle visé.
+///  3. Chaque rôle est enfermé dans SON espace.
+///  4. Profil incomplet → le formulaire d'inscription de son application.
+///  5. Session ouverte mais compte non vérifié (OTP non confirmé) → la porte.
 class RouteGuard {
   RouteGuard._();
 
-  /// Session courante : le visiteur a vu et validé l'écran de découverte
-  /// ('Entrer comme visiteur' ou carte Client). Tant qu'il ne l'a pas fait,
-  /// la racine de l'app client le renvoie vers '/decouverte'. Réinitialisé
-  /// à chaque lancement de l'application.
-  static bool decouverteValidee = false;
+  static const String routeVerificationIndisponible = '/session-indisponible';
 
-  /// Routes accessibles sans compte.
-  static List<String> publics({bool releaseMode = false}) => [
-    '/',
-    '/decouverte',
-    '/explore',
-    '/welcome',
-    '/join',
-    '/login',
-    '/confidentialite',
-    '/pro',
-    '/pro/login',
-    '/pro/register',
-    '/driver/login',
-    '/forgot-password',
-    '/admin/login',
-    '/sos',
-    '/emergency',
-    '/survie',
-    // Diagnostic panne : visible même aux visiteurs (la commande exige un
-    // compte côté serveur).
-    '/assistant/panne',
-  ];
+  /// Routes accessibles sans compte dans le flavor lancé.
+  static List<String> publics({required AppFlavor flavor}) {
+    const shared = [
+      '/confidentialite',
+      '/forgot-password',
+      routeVerificationIndisponible,
+    ];
+    const inscriptionsPartagees = [
+      '/register/phone',
+      '/register/verify-phone',
+      '/register/signup',
+      '/register/password',
+      '/register/verify/email',
+    ];
 
-  static bool estPublic(String path, {bool releaseMode = false}) {
-    if (publics(releaseMode: releaseMode).contains(path)) return true;
-    if (path.startsWith('/register')) return true;
-    if (path.startsWith('/emergency/')) return true;
-    return false;
+    return [
+      ...shared,
+      ...switch (flavor) {
+        AppFlavor.client => [
+          '/',
+          '/explore',
+          '/welcome',
+          '/login',
+          '/home',
+          '/register/quick',
+          '/register/client',
+          '/register/client/email',
+          ...inscriptionsPartagees,
+          '/sos',
+          '/emergency',
+          '/survie',
+        ],
+        AppFlavor.driver => [
+          '/driver/login',
+          '/register/driver',
+          '/register/transport',
+          ...inscriptionsPartagees,
+          '/sos',
+          '/emergency',
+          '/survie',
+        ],
+        AppFlavor.pro => [
+          '/pro',
+          '/pro/login',
+          '/register/provider',
+          ...inscriptionsPartagees,
+        ],
+        AppFlavor.admin => ['/admin/login'],
+      },
+    ];
+  }
+
+  static bool estPublic(String path, {required AppFlavor flavor}) {
+    if (publics(flavor: flavor).contains(path)) return true;
+    final prefixes = switch (flavor) {
+      AppFlavor.client => ['/register/quick', '/register/client', '/emergency'],
+      AppFlavor.driver => [
+        '/register/driver',
+        '/register/transport',
+        '/emergency',
+      ],
+      AppFlavor.pro => ['/register/provider'],
+      AppFlavor.admin => const <String>[],
+    };
+    return prefixes.any((prefix) => path.startsWith('$prefix/'));
+  }
+
+  /// Vérifie que [path] appartient à l'application [flavor].
+  ///
+  /// Les routes communes restent accessibles à tous les flavors. Toute route
+  /// étrangère revient à la racine du client ou à la porte de l'autre app.
+  static bool cheminAutorise(String path, AppFlavor flavor) {
+    const communes = <String>[
+      '/confidentialite',
+      '/forgot-password',
+      '/session-indisponible',
+    ];
+    if (communes.contains(path)) {
+      return true;
+    }
+
+    return switch (flavor) {
+      AppFlavor.client => [
+        '/',
+        '/explore',
+        '/welcome',
+        '/login',
+        '/register/client',
+        '/register/quick',
+        '/register/phone',
+        '/register/verify-phone',
+        '/register/signup',
+        '/register/password',
+        '/register/client/email',
+        '/register/verify/email',
+        '/home',
+        '/rides',
+        '/account',
+        '/coffres',
+        '/matching',
+        '/ride',
+        '/nouvelle-demande',
+        '/mes-demandes',
+        '/payment',
+        '/assistant/course',
+        '/assistant/panne',
+        '/sos',
+        '/emergency',
+        '/survie',
+      ].any((p) => path == p || path.startsWith('$p/')),
+      AppFlavor.driver => [
+        '/',
+        '/driver',
+        '/register/driver',
+        '/register/transport',
+        '/register/phone',
+        '/register/verify-phone',
+        '/register/signup',
+        '/register/password',
+        '/register/verify/email',
+        '/driver/login',
+        '/sos',
+        '/emergency',
+        '/survie',
+      ].any((p) => path == p || path.startsWith('$p/')),
+      AppFlavor.pro => [
+        '/',
+        '/provider',
+        '/register/provider',
+        '/pro/login',
+        '/pro',
+        '/register/phone',
+        '/register/verify-phone',
+        '/register/signup',
+        '/register/password',
+        '/register/verify/email',
+      ].any((p) => path == p || path.startsWith('$p/')),
+      AppFlavor.admin => [
+        '/',
+        '/admin',
+      ].any((p) => path == p || path.startsWith('$p/')),
+    };
   }
 
   /// Écrans réservés au rôle client (prefixes).
@@ -110,6 +221,8 @@ class RouteGuard {
     '/coffres',
     '/rides',
     '/payment',
+    '/assistant/course',
+    '/assistant/panne',
   ];
 
   static bool _estEcranClient(String path) =>
@@ -129,10 +242,46 @@ class RouteGuard {
     required AppFlavor flavor,
     required AuthSnapshot auth,
     bool isWeb = kIsWeb,
-    bool releaseMode = false,
   }) {
+    if (kDebugMode) {
+      debugPrint(
+        '[RouteGuard] flavor=${flavor.name} location=$location '
+        'connected=${auth.connected} role=${auth.role ?? "-"} '
+        'complete=${auth.inscriptionComplete} isAdmin=${auth.isAdmin}',
+      );
+    }
+    if (location == routeVerificationIndisponible) {
+      return auth.connected && auth.verificationIndisponible ? null : '/';
+    }
+    if (flavor == AppFlavor.client &&
+        (location == '/pro/login' || location == '/driver/login') &&
+        (!auth.connected || auth.role != 'provider')) {
+      return '/';
+    }
+    if (flavor == AppFlavor.client &&
+        (location == '/pro/login' || location == '/driver/login') &&
+        auth.role == 'provider') {
+      if (auth.compteVerifie) return null;
+    }
+    if (!cheminAutorise(location, flavor)) {
+      return flavor == AppFlavor.client ? '/' : flavor.doorRoute;
+    }
+    if (auth.connected && auth.verificationIndisponible) {
+      if (location != '/' &&
+          !location.startsWith('/register') &&
+          estPublic(location, flavor: flavor)) {
+        return null;
+      }
+      return routeVerificationIndisponible;
+    }
+
     if (location == '/explore') return '/';
     if (location == '/') return _racine(flavor, auth, isWeb);
+    if (location == '/assistant/panne' &&
+        flavor == AppFlavor.client &&
+        !auth.connected) {
+      return null;
+    }
 
     // 2.3 Compte non vérifié : tout renvoyer à la porte (y compris /register/*,
     // normalement public). Si l'emplacement est déjà la porte, ne pas
@@ -142,38 +291,74 @@ class RouteGuard {
       if (porte != location) return porte;
     }
 
-    if (estPublic(location, releaseMode: releaseMode)) return null;
+    if (estPublic(location, flavor: flavor)) return null;
 
     if (!auth.connected) return _porte(location, flavor);
 
-    if (location.startsWith('/admin')) {
-      if (auth.isAdmin) return null;
-      // Non-admin : dans la console admin, retour à sa porte ; ailleurs,
-      // à l'accueil de son espace.
-      return flavor == AppFlavor.admin ? '/admin/login' : '/home';
+    if (_estDansEspace(location, 'admin')) {
+      if (flavor != AppFlavor.admin) {
+        return _destinationEspace(flavor, auth);
+      }
+      if (auth.role == 'admin' && auth.isAdmin && auth.inscriptionComplete) {
+        return null;
+      }
+      return '/admin/login';
     }
 
-    if (location.startsWith('/provider') || location.startsWith('/driver')) {
-      final role = auth.role;
-      if (role != null && role != 'provider') return '/home';
-      return null;
+    if (_estDansEspace(location, 'driver')) {
+      if (flavor != AppFlavor.driver) {
+        return _destinationEspace(flavor, auth);
+      }
+      return _accesProvider(auth, flavor);
+    }
+
+    if (_estDansEspace(location, 'provider')) {
+      if (flavor != AppFlavor.pro) {
+        return _destinationEspace(flavor, auth);
+      }
+      return _accesProvider(auth, flavor);
     }
 
     if (_estEcranClient(location)) {
-      switch (auth.role) {
-        case 'provider':
-          return '/pro/login';
-        case 'admin':
-          // La console admin n'existe que sur le web ; sur mobile, l'admin
-          // retombe sur la carte publique.
-          return isWeb ? '/admin/dashboard' : '/';
-        case 'client':
-        case null:
-          return null;
+      if (flavor != AppFlavor.client) {
+        return _destinationEspace(flavor, auth);
       }
+      if (auth.role != 'client') return _destinationEspace(flavor, auth);
+      if (!auth.inscriptionComplete) return '/register/client';
+      return null;
     }
 
     return null;
+  }
+
+  static bool _estDansEspace(String path, String espace) =>
+      path == '/$espace' || path.startsWith('/$espace/');
+
+  static String? _accesProvider(AuthSnapshot auth, AppFlavor flavor) {
+    if (auth.role != 'provider') return flavor.doorRoute;
+    if (!auth.inscriptionComplete) return flavor.registerRoute;
+    return null;
+  }
+
+  /// Renvoie un utilisateur authentifié vers l'espace associé au flavor lancé.
+  static String _destinationEspace(AppFlavor flavor, AuthSnapshot auth) {
+    if (flavor == AppFlavor.client) {
+      if (auth.role == 'client') {
+        return auth.inscriptionComplete ? '/home' : '/register/client';
+      }
+      if (auth.role == 'provider') return '/pro/login';
+      return auth.role == 'admin' ? '/' : '/login';
+    }
+
+    if (flavor == AppFlavor.admin) {
+      return auth.role == 'admin' && auth.isAdmin
+          ? '/admin/dashboard'
+          : '/admin/login';
+    }
+
+    if (auth.role != 'provider') return flavor.doorRoute;
+    if (!auth.inscriptionComplete) return flavor.registerRoute;
+    return flavor.homeRoute;
   }
 
   /// Sortie sur '/'. La carte est publique pour l'app client ; les autres
@@ -181,9 +366,10 @@ class RouteGuard {
   static String? _racine(AppFlavor flavor, AuthSnapshot auth, bool isWeb) {
     if (flavor != AppFlavor.client) return _espaceOuPorte(flavor, auth, isWeb);
 
-    if (!auth.connected) return decouverteValidee ? null : '/decouverte';
+    if (!auth.connected) return null;
     if (auth.role == 'provider') return '/pro/login';
-    if (auth.role == 'admin') return isWeb ? '/admin/dashboard' : null;
+    if (auth.role == 'admin') return null;
+    if (auth.role != 'client') return '/login';
     if (!auth.inscriptionComplete) return '/register/client';
     return null;
   }
@@ -202,7 +388,7 @@ class RouteGuard {
       return switch (flavor) {
         AppFlavor.client => '/register/client',
         AppFlavor.driver => '/register/driver',
-        AppFlavor.pro => '/register/provider',
+        AppFlavor.pro => '/register/provider/depannage',
         AppFlavor.admin => '/admin/login',
       };
     }

@@ -17,7 +17,8 @@ class RideTariffService {
       final rows = await _sb
           .from('app_config')
           .select('key, value_int')
-          .inFilter('key', RideTariffs.cles);
+          .inFilter('key', RideTariffs.cles)
+          .timeout(const Duration(seconds: 3));
       final tarifs = RideTariffs.fromRows(rows as List<dynamic>);
       await LocalCache.instance.ecrire(_cleCache, jsonEncode(tarifs.toRows()));
       return tarifs;

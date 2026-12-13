@@ -18,7 +18,6 @@ import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/auth_service.dart' show AuthService;
-import 'package:montotem/features/wallet/data/payment_account_service.dart';
 import 'package:montotem/features/wallet/data/wallet_service.dart';
 import 'package:montotem/features/wallet/domain/topup_request_model.dart';
 import 'package:montotem/features/wallet/domain/wallet_model.dart';
@@ -48,8 +47,6 @@ class ProviderWalletScreen extends StatefulWidget {
 
 class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
   final WalletService _service = WalletService();
-  final PaymentAccountService _paymentAccountService =
-      const PaymentAccountService();
   final DateFormat _format = DateFormat('dd/MM/yyyy HH:mm');
 
   RealtimeChannel? _canal;
@@ -67,7 +64,6 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
   int? _cashEncaisse;
 
   TopupRequest? _derniere;
-  List<PaymentAccount> _comptes = const [];
   bool _loading = true;
   bool _monerooEnCours = false;
   String? _error;
@@ -77,7 +73,6 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
     super.initState();
     unawaited(ProtectionEcran.activer());
     _charger();
-    _chargerComptes();
     _canal = _service.ecouter(_planifierRecharge);
   }
 
@@ -150,18 +145,6 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
     }
   }
 
-  Future<void> _chargerComptes() async {
-    final c = await _paymentAccountService.obtenirComptesPaiement();
-    if (mounted) setState(() => _comptes = c);
-  }
-
-  Future<void> _copier(String texte) async {
-    await Clipboard.setData(ClipboardData(text: texte));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Numéro copié.')));
-  }
-
   /// Recharge par Moneroo : initiation serveur (prix relu côté base, kill
   /// switch serveur), ouverture de la page de paiement, puis sondage du
   /// statut jusqu'à la confirmation par le webhook vérifié. Le wallet n'est
@@ -173,14 +156,14 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
     if (suggere < kRechargeMinFcfa) suggere = kRechargeMinFcfa;
     if (suggere > kRechargeMaxFcfa) suggere = kRechargeMaxFcfa;
 
-    final montant = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => _DialogueMontantMoneroo(suggere: suggere),
-    );
-    if (montant == null || !mounted) return;
-
     setState(() => _monerooEnCours = true);
     try {
+      final montant = await showDialog<int>(
+        context: context,
+        builder: (dialogContext) => _DialogueMontantMoneroo(suggere: suggere),
+      );
+      if (montant == null || !mounted) return;
+
       final request = PaymentRequest(amount: montant, phone: '', name: '');
       final registry = context.read<PaymentGatewayRegistry>();
       final resultat = await registry
@@ -220,47 +203,6 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
       }
     } finally {
       if (mounted) setState(() => _monerooEnCours = false);
-    }
-  }
-
-  Future<void> _declarer(WalletSnapshot snap) async {
-    final dette = snap.wallet.balanceFcfa < 0 ? -snap.wallet.balanceFcfa : 0;
-    var suggere = ((dette + 499) ~/ 500) * 500;
-    if (suggere < kRechargeMinFcfa) suggere = kRechargeMinFcfa;
-    if (suggere > kRechargeMaxFcfa) suggere = kRechargeMaxFcfa;
-
-    final ok = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-        ),
-        child: _TopupSheet(
-          service: _service,
-          comptes: _comptes,
-          montantSuggere: dette > 0 ? suggere : null,
-        ),
-      ),
-    );
-    if (ok != null && ok.isNotEmpty && mounted) {
-      // 'approved' : crédit automatique (>= seuil du pays) ; sinon la
-      // déclaration rejoint la file de vérification administrateur.
-      final autoCreditee = ok == 'approved';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            autoCreditee
-                ? 'Recharge créditée automatiquement. Votre wallet est à jour.'
-                : 'Recharge déclarée. L’administrateur la vérifie puis '
-                      'crédite votre wallet.',
-          ),
-          duration: const Duration(seconds: 6),
-        ),
-      );
-      unawaited(_charger(silencieux: true));
     }
   }
 
@@ -374,6 +316,14 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
               _carteSolde(snap),
               const SizedBox(height: 12),
               _pavesLedger(snap),
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 12),
+                child: Text(
+                  'Les fonds en séquestre ne sont pas suivis séparément dans '
+                  'le modèle actuel du wallet.',
+                  style: TextStyle(fontSize: 13, color: context.textSecondary),
+                ),
+              ),
               if (_bloqueCash() && !snap.wallet.blocked) ...[
                 const SizedBox(height: 12),
                 _cartePlafondCash(snap),
@@ -384,10 +334,8 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
               ],
               const SectionTitle('Comment ça marche'),
               _carteRegles(snap.config),
-              if (_comptes.isNotEmpty) ...[
-                const SectionTitle('Recharger mon wallet'),
-                _carteRecharge(snap),
-              ],
+              const SectionTitle('Recharger mon wallet'),
+              _carteRecharge(snap),
               if (demande != null) ...[const SizedBox(height: 12), demande],
               const SectionTitle('Historique'),
               ..._historique(snap),
@@ -512,8 +460,8 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: _Pave(
-            titre: 'Commission due',
-            sousTitre: 'courses cash',
+            titre: 'Dette de commission',
+            sousTitre: 'cash · séparée du disponible',
             texte: formaterFcfaSigne(due),
             icon: Icons.receipt_long_rounded,
             couleur: due > 0
@@ -531,8 +479,8 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: _Pave(
-            titre: 'Solde MoMo',
-            sousTitre: 'retirable',
+            titre: 'Disponible au retrait',
+            sousTitre: 'paiements confirmés',
             texte: formaterFcfaSigne(_soldeMomo(snap)),
             icon: Icons.account_balance_wallet_outlined,
             couleur: Theme.of(context).colorScheme.secondary,
@@ -714,17 +662,13 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
   }
 
   Widget _carteRecharge(WalletSnapshot snap) {
-    final scheme = Theme.of(context).colorScheme;
-    final enAttente = _derniere?.statut == StatutRecharge.enAttente;
-
     return SoftCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '1. Envoyez le montant par Mobile Money à l\'un de ces numéros.\n'
-            '2. Déclarez votre paiement avec la référence reçue par SMS.\n'
-            '3. Un administrateur vérifie puis crédite votre wallet.',
+            'Payez depuis le parcours sécurisé Moneroo. Votre wallet sera '
+            'crédité uniquement après confirmation du paiement par le serveur.',
             style: TextStyle(
               fontSize: 15.5,
               height: 1.45,
@@ -732,77 +676,13 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          for (final c in _comptes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            c.libelleOperateur,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: context.textSecondary,
-                            ),
-                          ),
-                          Text(
-                            c.numero,
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (c.titulaire.isNotEmpty)
-                            Text(
-                              'Au nom de ${c.titulaire}',
-                              style: const TextStyle(fontSize: 14),
-                            ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Copier le numéro',
-                      icon: const Icon(Icons.copy_rounded),
-                      onPressed: () => _copier(c.numero),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          const SizedBox(height: 4),
           AppButton(
-            label: 'J\'ai payé : déclarer ma recharge',
-            icon: Icons.send_rounded,
-            onPressed: enAttente ? null : () => _declarer(snap),
+            label: _monerooEnCours
+                ? 'Paiement en cours de confirmation…'
+                : 'Payer par Mobile Money (Moneroo)',
+            icon: Icons.phone_android_rounded,
+            onPressed: _monerooEnCours ? null : () => _rechargerMoneroo(snap),
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: AppButton(
-              label: _monerooEnCours
-                  ? 'Paiement en cours de confirmation…'
-                  : 'Payer par Mobile Money (Moneroo)',
-              icon: Icons.phone_android_rounded,
-              onPressed: _monerooEnCours ? null : () => _rechargerMoneroo(snap),
-            ),
-          ),
-          if (enAttente)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Une recharge est déjà en cours de vérification.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14.5, color: context.textSecondary),
-              ),
-            ),
         ],
       ),
     );
@@ -851,6 +731,17 @@ class _ProviderWalletScreenState extends State<ProviderWalletScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
+                if (enAttente)
+                  Text(
+                    'Cette ancienne déclaration manuelle ne peut plus '
+                    'créditer le wallet. Utilisez Moneroo pour une nouvelle '
+                    'recharge.',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      height: 1.35,
+                      color: context.textSecondary,
+                    ),
+                  ),
                 Text(
                   '${formaterFcfaSigne(d.amountFcfa)} · ${d.libelleOperateur} · '
                   'réf. ${d.transactionRef}',
@@ -1044,197 +935,6 @@ class _Pave extends StatelessWidget {
   }
 }
 
-class _TopupSheet extends StatefulWidget {
-  const _TopupSheet({
-    required this.service,
-    required this.comptes,
-    this.montantSuggere,
-  });
-
-  final WalletService service;
-  final List<PaymentAccount> comptes;
-  final int? montantSuggere;
-
-  @override
-  State<_TopupSheet> createState() => _TopupSheetState();
-}
-
-class _TopupSheetState extends State<_TopupSheet> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _montant;
-  final TextEditingController _phone = TextEditingController();
-  final TextEditingController _ref = TextEditingController();
-
-  String? _operateur;
-  bool _envoi = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _montant = TextEditingController(
-      text: widget.montantSuggere == null ? '' : '${widget.montantSuggere}',
-    );
-    if (widget.comptes.length == 1) _operateur = widget.comptes.first.operateur;
-  }
-
-  @override
-  void dispose() {
-    _montant.dispose();
-    _phone.dispose();
-    _ref.dispose();
-    super.dispose();
-  }
-
-  void _msg(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-
-  String? _validerMontant(String? v) {
-    final n = int.tryParse((v ?? '').trim());
-    if (n == null) return 'Saisissez le montant envoyé';
-    if (n < kRechargeMinFcfa || n > kRechargeMaxFcfa) {
-      return 'Entre $kRechargeMinFcfa et 1 000 000 FCFA';
-    }
-    return null;
-  }
-
-  String? _validerPhone(String? v) {
-    if (v == null || v.trim().isEmpty) return 'Champ obligatoire';
-    if (!AuthService.isValidPhone(AuthService.normalizePhone(v))) {
-      return 'Numéro invalide. Exemple : 01 97 00 00 00';
-    }
-    return null;
-  }
-
-  String? _validerRef(String? v) => (v == null || v.trim().length < 6)
-      ? 'Saisissez la référence reçue par SMS (6 caractères minimum)'
-      : null;
-
-  Future<void> _envoyer() async {
-    FocusScope.of(context).unfocus();
-    final op = _operateur;
-    if (op == null) {
-      _msg('Choisissez l\'opérateur utilisé pour payer.');
-      return;
-    }
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-
-    setState(() => _envoi = true);
-    try {
-      final statut = await widget.service.declarerRecharge(
-        montantFcfa: int.parse(_montant.text.trim()),
-        operateur: op,
-        payerPhone: AuthService.normalizePhone(_phone.text),
-        reference: _ref.text,
-      );
-      if (!mounted) return;
-      Navigator.pop(context, statut);
-    } on WalletException catch (e) {
-      if (!mounted) return;
-      setState(() => _envoi = false);
-      _msg(e.message);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Déclarer ma recharge',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Renseignez le paiement que vous venez d\'envoyer. À partir de '
-              '500 FCFA, votre wallet est crédité automatiquement ; en '
-              'dessous, l’équipe vérifie votre déclaration.',
-              style: TextStyle(
-                fontSize: 16,
-                height: 1.4,
-                color: context.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Opérateur utilisé',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final c in widget.comptes)
-                  ChoiceChip(
-                    label: Text(
-                      c.libelleOperateur,
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                    selected: _operateur == c.operateur,
-                    onSelected: _envoi
-                        ? null
-                        : (_) => setState(() => _operateur = c.operateur),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            AppTextField(
-              label: 'Montant envoyé (FCFA)',
-              hint: 'Ex. : 5000',
-              helper: 'Entre $kRechargeMinFcfa et 1 000 000 FCFA',
-              icon: Icons.payments_outlined,
-              controller: _montant,
-              enabled: !_envoi,
-              keyboardType: TextInputType.number,
-              textInputAction: TextInputAction.next,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              maxLength: 7,
-              validator: _validerMontant,
-            ),
-            const SizedBox(height: 14),
-            AppTextField(
-              label: 'Numéro avec lequel vous avez payé',
-              hint: '01 97 00 00 00',
-              icon: Icons.phone_outlined,
-              controller: _phone,
-              enabled: !_envoi,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.next,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
-              ],
-              validator: _validerPhone,
-            ),
-            const SizedBox(height: 14),
-            AppTextField(
-              label: 'Référence de la transaction',
-              helper: 'Reçue par SMS après le paiement',
-              icon: Icons.receipt_long_outlined,
-              controller: _ref,
-              enabled: !_envoi,
-              textInputAction: TextInputAction.done,
-              validator: _validerRef,
-              onSubmitted: (_) => _envoi ? null : _envoyer(),
-            ),
-            const SizedBox(height: 20),
-            AppButton(
-              label: 'Envoyer pour validation',
-              icon: Icons.send_rounded,
-              loading: _envoi,
-              onPressed: _envoyer,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Paiement de la commission due par Mobile Money : RPC
 /// `payer_commission_cash` (script finance/13), idempotent via
 /// `client_request_id` (anti double-débit en réseau instable).
@@ -1310,10 +1010,18 @@ class _PaiementCommissionSheetState extends State<_PaiementCommissionSheet> {
     if (message.contains('MONTANT_INVALIDE')) {
       return 'Montant invalide.';
     }
+    if (message.contains('IDEMPOTENCY_KEY_REQUIRED')) {
+      return 'Identifiant de paiement manquant. Fermez puis rouvrez le formulaire.';
+    }
+    if (message.contains('IDEMPOTENCY_KEY_REUSED')) {
+      return 'Cette demande a déjà été utilisée avec un autre montant. '
+          'Vérifiez votre dette avant de réessayer.';
+    }
     return 'Paiement impossible pour le moment. Réessayez.';
   }
 
   Future<void> _envoyer() async {
+    if (_envoi) return;
     FocusScope.of(context).unfocus();
     final op = _operateur;
     if (op == null) {
@@ -1447,7 +1155,7 @@ class _PaiementCommissionSheetState extends State<_PaiementCommissionSheet> {
               label: payeTotal ? 'Payer la totalité' : 'Payer ce montant',
               icon: Icons.send_rounded,
               loading: _envoi,
-              onPressed: _envoyer,
+              onPressed: _envoi ? null : _envoyer,
             ),
           ],
         ),

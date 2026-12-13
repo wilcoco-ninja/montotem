@@ -65,12 +65,18 @@ class _FakePartenairesService extends AdminPartenairesService {
     List<EntreeReferentiel> metiers = const [],
     Map<String, List<EntreeReferentiel>> ciblesFusion = const {},
     Map<String, Object> erreursRpc = const {},
+    List<String> permissions = const ['documents.read', 'documents.review'],
+    Object? erreurContexte,
+    bool contexteVide = false,
   }) : super() {
     _pieces = pieces;
     _propositions = propositions;
     _metiers = metiers;
     _ciblesFusion = ciblesFusion;
     _erreursRpc = erreursRpc;
+    _permissions = permissions;
+    _erreurContexte = erreurContexte;
+    _contexteVide = contexteVide;
   }
 
   late final List<PieceAVerifier> _pieces;
@@ -78,6 +84,9 @@ class _FakePartenairesService extends AdminPartenairesService {
   late final List<EntreeReferentiel> _metiers;
   late final Map<String, List<EntreeReferentiel>> _ciblesFusion;
   late final Map<String, Object> _erreursRpc;
+  late final List<String> _permissions;
+  late final Object? _erreurContexte;
+  late final bool _contexteVide;
 
   // R7-D/E/F : l'écran des pièces appelle désormais ces trois méthodes
   // (identifiant courant, kill switch MFA, option antivirus) — sans ces
@@ -91,6 +100,14 @@ class _FakePartenairesService extends AdminPartenairesService {
 
   @override
   Future<bool> antivirusActif() async => false;
+
+  @override
+  Future<Map<String, dynamic>> chargerContexteCourant() async {
+    final erreur = _erreurContexte;
+    if (erreur != null) throw erreur;
+    if (_contexteVide) return const {};
+    return {'permissions': _permissions};
+  }
 
   final appels = <String, Map<String, dynamic>>{};
   final propositionsAcceptees = <String>[];
@@ -250,6 +267,79 @@ Future<void> _pomperPieces(
 }
 
 void main() {
+  group('RBAC négatif — file des pièces', () {
+    testWidgets('sans documents.review, aucune action de revue n’est visible', (
+      tester,
+    ) async {
+      final service = _FakePartenairesService(
+        pieces: [_piece()],
+        permissions: const ['documents.read'],
+      );
+
+      await _pomperPieces(tester, service);
+
+      expect(find.text('Atelier Zinsou'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Valider'), findsNothing);
+      expect(find.widgetWithText(AppButton, 'Refuser'), findsNothing);
+    });
+
+    testWidgets('sans documents.read, la file reste inaccessible', (
+      tester,
+    ) async {
+      final service = _FakePartenairesService(
+        pieces: [_piece()],
+        permissions: const ['documents.review'],
+      );
+
+      await _pomperPieces(tester, service);
+
+      expect(
+        find.text('Votre poste ne permet pas de lire les documents KYC.'),
+        findsOneWidget,
+      );
+      expect(find.text('Atelier Zinsou'), findsNothing);
+      expect(find.widgetWithText(AppButton, 'Valider'), findsNothing);
+      expect(find.widgetWithText(AppButton, 'Refuser'), findsNothing);
+      expect(service.appels, isNot(contains('admin_file_documents')));
+    });
+
+    testWidgets('contexte RBAC en erreur → refus par défaut', (tester) async {
+      final service = _FakePartenairesService(
+        pieces: [_piece()],
+        erreurContexte: Exception('contexte indisponible'),
+      );
+
+      await _pomperPieces(tester, service);
+
+      expect(
+        find.textContaining('Impossible de vérifier les permissions KYC'),
+        findsOneWidget,
+      );
+      expect(find.text('Atelier Zinsou'), findsNothing);
+      expect(find.widgetWithText(AppButton, 'Valider'), findsNothing);
+      expect(find.widgetWithText(AppButton, 'Refuser'), findsNothing);
+      expect(service.appels, isNot(contains('admin_file_documents')));
+    });
+
+    testWidgets('contexte RBAC vide → refus par défaut', (tester) async {
+      final service = _FakePartenairesService(
+        pieces: [_piece()],
+        contexteVide: true,
+      );
+
+      await _pomperPieces(tester, service);
+
+      expect(
+        find.text('Votre poste ne permet pas de lire les documents KYC.'),
+        findsOneWidget,
+      );
+      expect(find.text('Atelier Zinsou'), findsNothing);
+      expect(find.widgetWithText(AppButton, 'Valider'), findsNothing);
+      expect(find.widgetWithText(AppButton, 'Refuser'), findsNothing);
+      expect(service.appels, isNot(contains('admin_file_documents')));
+    });
+  });
+
   group('File des pièces (R5.1)', () {
     testWidgets(
       'affiche les pièces, le badge d\u2019ancienneté et jamais de chemin',

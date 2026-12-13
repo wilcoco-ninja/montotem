@@ -1,10 +1,14 @@
 import { authenticatedUser, serviceClient } from "../_shared/clients.ts";
-import { initializePayment } from "../_shared/moneroo.ts";
+import {
+  initializePayment,
+  MonerooInitializationError,
+} from "../_shared/moneroo.ts";
 import { json, preflight, readJson } from "../_shared/http.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const MONTANT_MIN = 500;
 const MONTANT_MAX = 1000000;
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9._:-]{16,120}$/;
 
 function userClient(jwt: string): SupabaseClient {
   const url = Deno.env.get("SUPABASE_URL");
@@ -17,8 +21,9 @@ function userClient(jwt: string): SupabaseClient {
 }
 
 function asPositiveInt(value: unknown): number | null {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+    ? value
+    : null;
 }
 
 Deno.serve(async (req: Request) => {
@@ -35,14 +40,23 @@ Deno.serve(async (req: Request) => {
 
   const body = await readJson(req);
   const amount = asPositiveInt(body?.amount);
+  const idempotencyKey = typeof body?.idempotency_key === "string"
+    ? body.idempotency_key.trim()
+    : "";
   if (amount === null || amount < MONTANT_MIN || amount > MONTANT_MAX) {
     return json({ error: "montant_invalide" }, 400);
+  }
+  if (!IDEMPOTENCY_KEY.test(idempotencyKey)) {
+    return json({ error: "idempotency_key_invalid" }, 400);
   }
 
   // Le JWT de l'appelant est transmis au RPC : auth.uid() y identifie le
   // prestataire, le kill switch est relu côté serveur.
   const { data: intent, error: intentError } = await userClient(jwt)
-    .rpc("initier_recharge_moneroo", { p_amount: amount });
+    .rpc("initier_recharge_moneroo", {
+      p_amount: amount,
+      p_idempotency_key: idempotencyKey,
+    });
 
   if (intentError || !intent || intent.length === 0) {
     const message = intentError?.message ?? "intent_vide";
@@ -50,13 +64,43 @@ Deno.serve(async (req: Request) => {
     if (message.includes("PAIEMENT_DESACTIVE")) return json({ error: "paiement_desactive" }, 403);
     if (message.includes("PAS_PRESTATAIRE")) return json({ error: "pas_prestataire" }, 403);
     if (message.includes("RECHARGE_EN_COURS")) return json({ error: "recharge_en_cours" }, 409);
+    if (message.includes("INITIALIZATION_IN_PROGRESS")) {
+      return json({ error: "initialisation_en_cours" }, 409);
+    }
+    if (message.includes("IDEMPOTENCY_KEY_REUSED")) {
+      return json({ error: "idempotency_key_reused" }, 409);
+    }
+    if (message.includes("IDEMPOTENCY_KEY_ALREADY_FINAL")) {
+      return json({ error: "idempotency_key_final" }, 409);
+    }
     if (message.includes("MONTANT_INVALIDE")) return json({ error: "montant_invalide" }, 400);
     return json({ error: "internal_error" }, 500);
   }
 
   const reference = String(intent[0].reference ?? "");
-  const montant = asPositiveInt(intent[0].montant_fcfa) ?? amount;
-  if (!reference) return json({ error: "internal_error" }, 500);
+  const montant = asPositiveInt(intent[0].montant_fcfa);
+  if (!reference || montant === null) {
+    console.error("moneroo-initiate-recharge: intention invalide", intent[0]);
+    return json({ error: "internal_error" }, 500);
+  }
+
+  const existingPaymentId = typeof intent[0].moneroo_payment_id === "string"
+    ? intent[0].moneroo_payment_id
+    : "";
+  const existingCheckoutUrl = typeof intent[0].checkout_url === "string"
+    ? intent[0].checkout_url
+    : "";
+  if (intent[0].already_initialized === true) {
+    if (!existingPaymentId || !existingCheckoutUrl) {
+      console.error("moneroo-initiate-recharge: paiement idempotent incomplet");
+      return json({ error: "initialisation_en_cours" }, 409);
+    }
+    return json({
+      reference,
+      montant_fcfa: montant,
+      checkout_url: existingCheckoutUrl,
+    });
+  }
 
   // Client Moneroo : identité du profil (email de repli documenté, l'API
   // Moneroo exige email + prénom + nom).
@@ -86,12 +130,24 @@ Deno.serve(async (req: Request) => {
     payment = await initializePayment(payload);
   } catch (e) {
     console.error("moneroo-initiate-recharge: Moneroo injoignable", e);
-    await db.rpc("echouer_recharge_moneroo", {
-      p_reference: reference,
-      p_raison: "initialisation_moneroo_impossible",
-      p_raw: null,
-    });
+    if (e instanceof MonerooInitializationError && e.definitive) {
+      const { error } = await db.rpc("echouer_recharge_moneroo", {
+        p_reference: reference,
+        p_raison: "initialisation_refusee_par_fournisseur",
+        p_raw: null,
+      });
+      if (error) {
+        console.error("moneroo-initiate-recharge: libération de l'intention", error);
+        return json({ error: "internal_error" }, 500);
+      }
+    }
+    // A transport failure may happen after Moneroo created the payment. Keep
+    // the intent locked rather than risk creating a second charge on retry.
     return json({ error: "provider_unreachable" }, 502);
+  }
+  if (!payment.checkoutUrl) {
+    console.error("moneroo-initiate-recharge: URL checkout absente", payment.id);
+    return json({ error: "initialisation_incomplete" }, 502);
   }
 
   const { error: updateError } = await db
@@ -101,15 +157,29 @@ Deno.serve(async (req: Request) => {
       checkout_url: payment.checkoutUrl,
       status: "pending",
     })
-    .eq("reference", reference);
+    .eq("reference", reference)
+    .is("moneroo_payment_id", null);
   if (updateError) {
     console.error("moneroo-initiate-recharge: rattachement paiement", updateError);
+    return json({ error: "internal_error" }, 500);
+  }
+
+  const { data: storedPayment, error: storedPaymentError } = await db
+    .from("moneroo_payments")
+    .select("moneroo_payment_id, checkout_url")
+    .eq("reference", reference)
+    .maybeSingle();
+  if (storedPaymentError || storedPayment?.moneroo_payment_id !== payment.id) {
+    console.error(
+      "moneroo-initiate-recharge: rattachement non confirmé",
+      storedPaymentError,
+    );
     return json({ error: "internal_error" }, 500);
   }
 
   return json({
     reference,
     montant_fcfa: montant,
-    checkout_url: payment.checkoutUrl,
+    checkout_url: storedPayment.checkout_url,
   });
 });

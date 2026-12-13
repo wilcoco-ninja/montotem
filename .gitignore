@@ -1,9 +1,17 @@
+# Environnement et MCP
 .env
 .env.*
 !.env.example
-!assets/.env
+assets/.env
+*.env
+.mcp.json
 .vscode/
-node_modules
+!.vscode/mcp.json
+.vscode/mcp.json
+
+# Dépendances
+node_modules/
+
 # Flutter/Dart
 .dart_tool/
 build/
@@ -35,21 +43,22 @@ create_*.ps1
 # NB : le dossier web/ EST versionné (configuration de l'hôte web,
 # indispensable à `flutter run -d chrome`). Les artefacts de build web
 # vont dans build/ (ignoré ci-dessus).
+
 # Environnement et clés de signature Android
 env/*.json
 !env/*.example.json
+android/app/src/*/google-services.json
 *.jks
 *.keystore
 key.properties
 
+# Base locale et rapports d'audit
 db.sqlite3
-
-# Secrets et rapports d'audit
-.env
-.env.*
-!.env.example
-env/*.json
-!env/*.example.json
 SECURITY-REVIEW*.md
 gitleaks-report.json
-*.env
+
+# Widget Preview related
+.widget_preview/
+docs/audit/
+
+docs/audit/

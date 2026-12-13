@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:dio/dio.dart';
 
 import '../../../core/constants/app_constants.dart';
 
@@ -23,6 +24,7 @@ import '../../../core/services/routing_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_ui.dart';
+import '../../auth/data/auth_service.dart';
 import '../../../core/widgets/bandeau_hors_ligne.dart';
 import '../../../core/widgets/client_ui.dart';
 import '../../../core/theme/totem_icons.dart';
@@ -37,6 +39,9 @@ import 'widgets/auth_gate_sheet.dart';
 import 'widgets/feuille_qcm.dart';
 import 'widgets/provider_detail_sheet.dart';
 import 'widgets/route_overlay.dart';
+import 'widgets/search_bar.dart';
+import 'widgets/services_sheet.dart';
+import 'widgets/map_marker_badge.dart';
 
 // ----------------------------------------------------------------------------
 // Catégories
@@ -147,6 +152,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     AppConstants.initialLongitude,
   );
   bool _positionReelle = false;
+  String _locationLabel = 'Ma position';
   bool _isMapReady = false;
   bool _isLoading = true;
   bool _routeEnCours = false;
@@ -181,7 +187,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   List<Prestataire> _visibles = [];
   List<LatLng> _routeGeometry = const [];
 
-  /// id prestataire -> types de véhicules (RPC publique provider_vehicle_map).
+  /// id prestataire -> types de véhicules (RPC authenticated provider_vehicle_map).
   Map<String, List<String>> _vehicules = const {};
 
   bool get _connecte => Supabase.instance.client.auth.currentSession != null;
@@ -222,7 +228,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       final resultats = await Future.wait([
         _matchingService.obtenirPourCarte(),
         _chargerVehicules(),
-      ]);
+      ]).timeout(const Duration(seconds: 8));
       if (!mounted) return;
       setState(() {
         _tous = resultats[0] as List<Prestataire>;
@@ -244,7 +250,9 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   /// d'authentification).
   Future<void> _chargerCourse() async {
     try {
-      final course = await _rideService.courseActiveClient();
+      final course = await _rideService.courseActiveClient().timeout(
+        const Duration(seconds: 5),
+      );
       if (!mounted) return;
       setState(() => _course = course);
     } on RideException {
@@ -258,6 +266,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   /// Ne lève jamais : sans cette RPC, les filtres montrent simplement tout.
   Future<Map<String, List<String>>> _chargerVehicules() async {
+    if (!_connecte) return const {};
     try {
       final data =
           await Supabase.instance.client.rpc('provider_vehicle_map') as List;
@@ -282,6 +291,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         _positionReelle = true;
         _recalculer();
       });
+      unawaited(_chargerNomPosition(_userPosition));
       if (_isMapReady) {
         _mapController.move(_userPosition, AppConstants.defaultZoom);
       }
@@ -292,6 +302,44 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         _msg('Impossible de vous localiser. Activez le GPS.');
       }
     }
+  }
+
+  Future<void> _chargerNomPosition(LatLng position) async {
+    try {
+      final response =
+          await Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 8),
+              receiveTimeout: const Duration(seconds: 8),
+            ),
+          ).get(
+            'https://nominatim.openstreetmap.org/reverse',
+            queryParameters: {
+              'lat': position.latitude,
+              'lon': position.longitude,
+              'format': 'jsonv2',
+            },
+            options: Options(
+              headers: {'User-Agent': 'MonTotemApp/1.0 (contact@montotem.com)'},
+            ),
+          );
+      final address = response.data?['address'] as Map?;
+      final city =
+          address?['city'] ??
+          address?['town'] ??
+          address?['village'] ??
+          address?['suburb'];
+      final suburb =
+          address?['suburb'] ??
+          address?['neighbourhood'] ??
+          address?['quarter'];
+      if (!mounted) return;
+      final parts = [
+        if (city is String && city.trim().isNotEmpty) city.trim(),
+        if (suburb is String && suburb.trim().isNotEmpty) suburb.trim(),
+      ];
+      if (parts.isNotEmpty) setState(() => _locationLabel = parts.join(' – '));
+    } catch (_) {}
   }
 
   void _msg(String m) =>
@@ -699,13 +747,14 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
     if (ok != true) return;
     try {
-      await Supabase.instance.client.auth.signOut();
+      await AuthService().signOut();
       if (mounted) _msg('Vous êtes déconnecté.');
     } catch (_) {
       if (mounted) _msg('Déconnexion impossible. Réessayez.');
     }
   }
 
+  // ignore: unused_element
   void _surMenu(String valeur) {
     if (valeur == 'logout') {
       _deconnecter();
@@ -799,25 +848,22 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     // qu'une alerte (orage, pluie, vent) est active, la pilule discrète
     // s'efface — l'alerte reste la seule voix de la météo.
     final alerteMeteoActive = context.watch<WeatherProvider>().alerte != null;
-    // Les FAB (ma position, SOS) flottent juste au-dessus de la zone basse ;
-    // la carte course active les fait monter pour ne jamais les recouvrir.
-    final double fabsBas = _course != null ? 356.0 : 172.0;
     return ClientShell(
       index: 0,
       onSelect: _aller,
       items: const [
         ClientNavItem(
-          label: 'Accueil',
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home_rounded,
+          label: 'Explorer',
+          icon: Icons.explore_outlined,
+          selectedIcon: Icons.explore_rounded,
         ),
         ClientNavItem(
-          label: 'Mes courses',
+          label: 'Mes Activités',
           icon: Icons.receipt_long_outlined,
           selectedIcon: Icons.receipt_long_rounded,
         ),
         ClientNavItem(
-          label: 'Profil',
+          label: 'Compte',
           icon: Icons.person_outline_rounded,
           selectedIcon: Icons.person_rounded,
         ),
@@ -834,67 +880,72 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               child: SafeArea(child: LinearProgressIndicator(minHeight: 3)),
             ),
           Positioned(
-            right: 12,
-            bottom: fabsBas,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FloatingActionButton.small(
-                  heroTag: 'map_home_locate',
-                  tooltip: 'Ma position',
-                  onPressed: () => _localiser(message: true),
-                  child: const Icon(Icons.my_location_rounded),
-                ),
-                const SizedBox(height: 10),
-                _sosFab(context),
-              ],
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: _entete(context),
+              ),
             ),
           ),
-          Positioned.fill(
-            child: SafeArea(
+          if (_banniereVisible)
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 72,
+              left: 16,
+              right: 16,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: _entete(context),
-                  ),
-                  // Bannière contextuelle (météo, sécurité nuit) : s'efface
-                  // dès qu'une action démarre, revient au retour accueil.
-                  if (_banniereVisible) ...[
-                    // Météo temps réel : pilule discrète, détail au tap ;
-                    // masquée dès qu'une alerte météo prend la main.
-                    if (!alerteMeteoActive)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: LiveWeatherChip(position: _userPosition),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: WeatherAlertBanner(
-                        key: ValueKey<String>(
-                          'meteo-${_userPosition.latitude.toStringAsFixed(2)}'
-                          '-${_userPosition.longitude.toStringAsFixed(2)}',
-                        ),
-                        position: _userPosition,
-                      ),
+                  if (!alerteMeteoActive)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: LiveWeatherChip(position: _userPosition),
                     ),
-                    if (nuit) _piluleNuit(context),
-                  ],
-                  // Résilience hors ligne : n'apparaît QUE si des actions
-                  // patientent dans la boîte d'envoi locale (outbox).
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: BandeauHorsLigne(),
+                  WeatherAlertBanner(
+                    key: ValueKey<String>(
+                      'meteo-${_userPosition.latitude.toStringAsFixed(2)}'
+                      '-${_userPosition.longitude.toStringAsFixed(2)}',
+                    ),
+                    position: _userPosition,
                   ),
+                  if (nuit) _piluleNuit(context),
+                  const BandeauHorsLigne(),
                   if (!_positionReelle) _piluleGps(context),
                   if (_etaZemidjan != null) _piluleEta(context),
-                  const Spacer(),
-                  _zoneBasse(context),
                 ],
               ),
+            ),
+          Positioned(
+            right: 16,
+            bottom: MediaQuery.sizeOf(context).height * 0.42,
+            child: FloatingActionButton(
+              heroTag: 'ma_position',
+              tooltip: 'Ma position',
+              backgroundColor: AppColors.surfaceLight,
+              foregroundColor: AppColors.inkLight,
+              onPressed: () => _localiser(message: true),
+              child: const Icon(Icons.my_location_rounded),
+            ),
+          ),
+          DraggableScrollableSheet(
+            initialChildSize: 0.40,
+            minChildSize: 0.34,
+            maxChildSize: 0.78,
+            snap: true,
+            snapSizes: const [0.40, 0.78],
+            builder: (context, scrollController) => ServicesSheet(
+              scrollController: scrollController,
+              onZemidjan: () =>
+                  unawaited(_allerNouvelleCourse('/ride/new?kind=zemidjan')),
+              onKloboto: () => unawaited(
+                _allerNouvelleCourse('/ride/new?kind=tricycle_passenger'),
+              ),
+              onRepair: _ouvrirPanne,
+              onSos: () => context.push('/sos'),
             ),
           ),
         ],
@@ -911,28 +962,62 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       unawaited(_chargerCourse());
       return;
     }
-    context.go(i == 1 ? '/rides' : '/account');
+    context.go(i == 1 ? '/mes-demandes' : '/account');
   }
 
-  /// En-tête minimaliste flottant sur la carte : logo discret à gauche,
-  /// icône circulaire de compte à droite (profil, contacts d'urgence,
-  /// paramètres).
+  /// Barre flottante avec profil, position et accès SOS.
   Widget _entete(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Material(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          elevation: 2,
-          shadowColor: Colors.black26,
-          child: const Padding(
-            padding: EdgeInsets.all(7),
-            child: TotemIcon(TotemGlyph.mark, size: 24),
+        Row(
+          children: [
+            Expanded(
+              child: MapSearchBar(onSearch: _ouvrirPanne, onVoice: _ecouter),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Material(
+            color: AppColors.surfaceLight,
+            shape: const StadiumBorder(),
+            elevation: 2,
+            child: InkWell(
+              onTap: () => _localiser(message: true),
+              customBorder: const StadiumBorder(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.location_on_rounded,
+                      size: 18,
+                      color: AppColors.emergencyStrong,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _locationLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.inkLight,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
-        const Spacer(),
-        _avatar(context),
       ],
     );
   }
@@ -1041,78 +1126,180 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
   }
 
-  /// Zone basse ergonomie pouce : carte course active, actions rapides,
-  /// barre de commande flottante, attribution OpenStreetMap.
-  Widget _zoneBasse(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_course != null) ...[
-            _courseActive(context),
-            const SizedBox(height: 10),
-          ],
-          _barreCommande(context),
-          const SizedBox(height: 5),
-          Text(
-            '© OpenStreetMap contributors',
-            style: TextStyle(fontSize: 9.5, color: context.textSecondary),
+  // ignore: unused_element
+  Widget _grilleServices(BuildContext context) {
+    final services = [
+      _AccueilServiceCard(
+        titre: 'Zémidjan',
+        glyph: TotemGlyph.zemidjan,
+        couleur: Totem.safran,
+        onTap: () => unawaited(_allerNouvelleCourse('/ride/new?kind=zemidjan')),
+      ),
+      _AccueilServiceCard(
+        titre: 'Kloboto',
+        glyph: TotemGlyph.klobotoPassager,
+        couleur: Totem.lagune,
+        onTap: () => unawaited(
+          _allerNouvelleCourse('/ride/new?kind=tricycle_passenger'),
+        ),
+      ),
+      _AccueilServiceCard(
+        titre: 'Dépannage Pro',
+        glyph: TotemGlyph.depannage,
+        couleur: AppColors.lateriteText,
+        onTap: _ouvrirPanne,
+      ),
+      _AccueilServiceCard(
+        titre: 'Urgence SOS',
+        glyph: TotemGlyph.sos,
+        couleur: AppColors.emergencyStrong,
+        onTap: () => context.push('/assistant/panne'),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 560 ? 4 : 2;
+        return GridView.count(
+          crossAxisCount: columns,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: columns == 2 ? 2.15 : 1.8,
+          children: services,
+        );
+      },
+    );
+  }
+
+  // ignore: unused_element
+  Widget _raccourciRecent(
+    BuildContext context, {
+    required String titre,
+    required IconData icon,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Destination récente : $titre',
+      child: Material(
+        color: scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            _actionDemarree();
+            unawaited(_allerNouvelleCourse('/ride/new'));
+          },
+          child: SizedBox(
+            height: 52,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  Icon(icon, size: 19, color: scheme.primary),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      titre,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: scheme.onSurface,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  /// Barre de recherche/commande flottante unique avec micro proéminent
-  /// pour la commande vocale (français, mots-clés MonTotem).
+  /// Recherche universelle, avec loupe et commande vocale indépendantes.
+  // ignore: unused_element
   Widget _barreCommande(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surface,
-      borderRadius: BorderRadius.circular(99),
-      elevation: 3,
-      shadowColor: Colors.black26,
-      child: InkWell(
-        onTap: _ouvrirPanne,
-        customBorder: const StadiumBorder(),
+    const label = 'Où allez-vous ou de quel service avez-vous besoin ?';
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: scheme.surface,
+        shape: const StadiumBorder(),
+        elevation: 2,
         child: SizedBox(
           height: 58,
           child: Row(
             children: [
-              const SizedBox(width: 18),
-              Icon(Icons.forum_rounded, size: 24, color: scheme.primary),
-              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  'Réparateur ou course ? Laissez-vous guider…',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    color: context.textSecondary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.all(8),
                 child: InkWell(
-                  onTap: _ecouter,
-                  customBorder: const CircleBorder(),
-                  child: CircleAvatar(
-                    radius: 22,
-                    backgroundColor: _ecouteEnCours
-                        ? AppColors.success
-                        : scheme.primary,
-                    child: Icon(
-                      _ecouteEnCours ? Icons.stop_rounded : Icons.mic_rounded,
-                      size: 24,
-                      color: scheme.onPrimary,
+                  onTap: _ouvrirPanne,
+                  customBorder: const StadiumBorder(),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 16, right: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.search_rounded,
+                          size: 23,
+                          color: scheme.onSurface,
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.15,
+                              fontWeight: FontWeight.w600,
+                              color: context.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
+              Tooltip(
+                message: _ecouteEnCours
+                    ? 'Arrêter la commande vocale'
+                    : 'Rechercher par la voix',
+                child: InkWell(
+                  onTap: _ecouter,
+                  customBorder: const CircleBorder(),
+                  child: SizedBox.square(
+                    dimension: 52,
+                    child: Center(
+                      child: CircleAvatar(
+                        radius: 21,
+                        backgroundColor: _ecouteEnCours
+                            ? AppColors.successText
+                            : scheme.primary,
+                        child: Icon(
+                          _ecouteEnCours
+                              ? Icons.stop_rounded
+                              : Icons.mic_rounded,
+                          size: 21,
+                          color: scheme.onPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
             ],
           ),
         ),
@@ -1122,6 +1309,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
 
   /// Bannière d'état + carte chauffeur quand une course est active.
   /// Vert « confirmé » / ambre « en attente » : textes AAA uniquement.
+  // ignore: unused_element
   Widget _courseActive(BuildContext context) {
     final ride = _course!;
     final enAttente = ride.status == RideStatus.requested;
@@ -1217,21 +1405,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
   }
 
-  /// Bouton SOS : le SEUL élément de l'accueil autorisé à porter le rouge
-  /// d'urgence #D32F2F (règle de sécurité visuelle, blanc dessus 4,98:1 —
-  /// icône d'aplat, sans texte).
-  Widget _sosFab(BuildContext context) {
-    return FloatingActionButton(
-      heroTag: 'sos_client',
-      tooltip: 'SOS dépannage d\'urgence',
-      backgroundColor: AppColors.emergency,
-      foregroundColor: AppColors.surfaceLight,
-      shape: const CircleBorder(),
-      onPressed: () => context.push('/assistant/panne'),
-      child: const Icon(Icons.sos_rounded, size: 28),
-    );
-  }
-
   Widget _carte() {
     return FlutterMap(
       mapController: _mapController,
@@ -1293,115 +1466,6 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           ..sort((a, b) => _km(a).compareTo(_km(b)));
     if (zs.isEmpty) return null;
     return _eta(_km(zs.first));
-  }
-
-  Widget _avatar(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final user = Supabase.instance.client.auth.currentUser;
-    final identite = (user?.email?.isNotEmpty ?? false)
-        ? user!.email!
-        : (user?.phone ?? 'Mon compte');
-
-    return PopupMenuButton<String>(
-      tooltip: _connecte ? 'Mon compte' : 'Se connecter',
-      offset: const Offset(0, 48),
-      onSelected: _surMenu,
-      itemBuilder: (_) => _connecte
-          ? [
-              PopupMenuItem<String>(
-                enabled: false,
-                child: Text(
-                  identite,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-              const PopupMenuItem(
-                value: '/rides',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.two_wheeler_rounded),
-                  title: Text('Mes courses'),
-                ),
-              ),
-              const PopupMenuItem(
-                value: '/mes-demandes',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.receipt_long_outlined),
-                  title: Text('Mes demandes de dépannage'),
-                ),
-              ),
-              const PopupMenuItem(
-                value: '/emergency',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.emergency_rounded),
-                  title: Text('Contacts d\'urgence'),
-                ),
-              ),
-              const PopupMenuItem(
-                value: '/account',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.person_outline_rounded),
-                  title: Text('Mon compte'),
-                ),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 'logout',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.logout_rounded,
-                    color: AppTheme.errorColor,
-                  ),
-                  title: Text(
-                    'Se déconnecter',
-                    style: TextStyle(color: AppTheme.errorColor),
-                  ),
-                ),
-              ),
-            ]
-          : const [
-              PopupMenuItem(
-                value: '/register/client/email',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.phone_iphone_rounded),
-                  title: Text('S\'inscrire / se connecter'),
-                ),
-              ),
-              PopupMenuItem(
-                value: '/emergency',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.emergency_rounded),
-                  title: Text('Contacts d\'urgence'),
-                ),
-              ),
-              PopupMenuItem(
-                value: '/login',
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.password_rounded),
-                  title: Text('Connexion avec mot de passe'),
-                ),
-              ),
-            ],
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: CircleAvatar(
-          radius: 19,
-          backgroundColor: scheme.primary,
-          child: Icon(
-            _connecte ? Icons.person_rounded : Icons.person_outline_rounded,
-            color: scheme.onPrimary,
-            size: 22,
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -1512,23 +1576,82 @@ class _ProviderMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ring = disponible ? genre.color : AppColors.textSecondaryLight;
-    return Container(
-      decoration: BoxDecoration(
-        color: selected ? ring : AppColors.surfaceLight,
-        shape: BoxShape.circle,
-        border: Border.all(color: ring, width: 3),
-        boxShadow: [
-          BoxShadow(
-            color: Totem.nuit.withValues(alpha: 0.25),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+    return MapMarkerBadge(
+      glyph: genre.glyphe,
+      background: selected ? ring : AppColors.brandYellow,
+    );
+  }
+}
+
+class _AccueilServiceCard extends StatelessWidget {
+  const _AccueilServiceCard({
+    required this.titre,
+    required this.glyph,
+    required this.couleur,
+    required this.onTap,
+  });
+
+  final String titre;
+  final TotemGlyph glyph;
+  final Color couleur;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final iconColor = AppColors.ensureContrast(couleur, scheme.surface);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+    );
+    return Semantics(
+      button: true,
+      label: titre,
+      excludeSemantics: true,
+      child: Material(
+        color: couleur.withValues(alpha: 0.10),
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: shape,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: TotemIcon(
+                      glyph,
+                      size: 25,
+                      color: iconColor,
+                      accent: couleur,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    titre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontSize: 14,
+                      height: 1.1,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-      child: TotemIcon(
-        genre.glyphe,
-        size: selected ? 28 : 22,
-        color: selected ? AppColors.surfaceLight : ring,
+        ),
       ),
     );
   }

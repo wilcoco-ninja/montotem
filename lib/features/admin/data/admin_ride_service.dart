@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/features/rides/domain/ride_model.dart';
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 
 class AdminRideException implements Exception {
   const AdminRideException(this.message);
@@ -19,7 +20,9 @@ class AdminRideService {
 
   Future<List<Ride>> lister({int limite = 150}) async {
     try {
-      final data = await _sb.rpc('admin_rides', params: {'p_limit': limite});
+      final data = await avecDelaiAdmin(
+        _sb.rpc('admin_rides', params: {'p_limit': limite}),
+      );
       return (data as List)
           .whereType<Map<String, dynamic>>()
           .map((e) => Ride.fromJson(Map<String, dynamic>.from(e)))
@@ -35,9 +38,8 @@ class AdminRideService {
 
   Future<void> annuler(String id, String motif) async {
     try {
-      await _sb.rpc(
-        'admin_cancel_ride',
-        params: {'p_ride': id, 'p_reason': motif},
+      await avecDelaiAdmin(
+        _sb.rpc('admin_cancel_ride', params: {'p_ride': id, 'p_reason': motif}),
       );
     } on PostgrestException catch (e) {
       developer.log('Annulation course', error: e, name: 'AdminRideService');

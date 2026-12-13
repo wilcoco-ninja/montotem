@@ -4,35 +4,20 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/features/auth/data/quick_auth_service.dart'
     show QuickAuthException;
-import 'package:montotem/features/provider/domain/provider_catalog_model.dart';
+import 'package:montotem/features/tracking/data/provider_catalog_service.dart';
+import 'package:montotem/features/tracking/domain/provider_catalog_model.dart';
 
 // Les écrans importent ServiceTarif / ProviderPublicCatalog depuis ce fichier.
-export 'package:montotem/features/provider/domain/provider_catalog_model.dart';
+export 'package:montotem/features/tracking/domain/provider_catalog_model.dart';
 
 class ProviderCatalogService {
   SupabaseClient get _sb => Supabase.instance.client;
 
   String? get idConnecte => _sb.auth.currentUser?.id;
 
-  /// Accessible aux visiteurs (RPC publique, aucune donnée sensible).
-  Future<ProviderPublicCatalog?> obtenirFiche(String providerId) async {
-    try {
-      final data = await _sb.rpc(
-        'provider_public_catalog',
-        params: {'p_provider': providerId},
-      );
-      if (data is! Map) return null;
-      return ProviderPublicCatalog.fromJson(Map<String, dynamic>.from(data));
-    } catch (e, st) {
-      developer.log(
-        'obtenirFiche',
-        error: e,
-        stackTrace: st,
-        name: 'ProviderCatalogService',
-      );
-      return null;
-    }
-  }
+  /// La RPC est réservée aux sessions authentifiées.
+  Future<ProviderPublicCatalog?> obtenirFiche(String providerId) =>
+      PublicProviderCatalogService().obtenirFiche(providerId);
 
   /// RPC `set_provider_catalog` : véhicules, prestations à prix fixe, frais
   /// kilométriques et rayon. Les prestations déjà existantes gardent leur

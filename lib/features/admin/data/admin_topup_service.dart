@@ -2,6 +2,8 @@ import 'dart:developer' as developer;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
+
 /// Recharges de wallet déclarées par les prestataires (côté administrateur).
 /// La sécurité repose sur la RLS et sur les RPC `admin_*` (is_admin()).
 class AdminTopupService {
@@ -18,9 +20,9 @@ class AdminTopupService {
       if (statut != null) {
         requete = requete.eq('statut', statut);
       }
-      final rows = await requete
-          .order('created_at', ascending: false)
-          .limit(200);
+      final rows = await avecDelaiAdmin(
+        requete.order('created_at', ascending: false).limit(200),
+      );
       return rows
           .map<Map<String, dynamic>>((e) => Map<String, dynamic>.from(e))
           .toList();
@@ -30,20 +32,31 @@ class AdminTopupService {
     }
   }
 
-  Future<void> valider(String id) => _revoir(id, approuver: true);
-
-  Future<void> refuser(String id, String motif) =>
-      _revoir(id, approuver: false, motif: motif);
-
-  Future<void> _revoir(
-    String id, {
-    required bool approuver,
-    String? motif,
-  }) async {
+  Future<void> refuser(String id, String motif) async {
     try {
-      await _sb.rpc(
-        'admin_review_wallet_topup',
-        params: {'p_request_id': id, 'p_approve': approuver, 'p_reason': motif},
+      await avecDelaiAdmin(
+        _sb.rpc(
+          'admin_review_wallet_topup',
+          params: {
+            'p_request_id': id,
+            'p_approve': false,
+            'p_reason': motif,
+          },
+        ),
+      );
+      await avecDelaiAdmin(
+        _sb.rpc(
+          'journaliser_action_admin',
+          params: {
+            'p_action': 'admin_refuser_recharge_wallet',
+            'p_cible': id,
+            'p_details': {
+              'request_id': id,
+              'approuve': false,
+              'motif': motif,
+            },
+          },
+        ),
       );
     } on PostgrestException catch (e) {
       developer.log('Revue recharge', error: e, name: 'AdminTopupService');
@@ -73,6 +86,9 @@ class AdminTopupService {
   String _msg(PostgrestException e) {
     final m = e.message;
     if (m.contains('INTERDIT')) return 'Action réservée à l\'administrateur.';
+    if (m.contains('PAIEMENT_VERIFIE_REQUIS')) {
+      return 'Cette ancienne demande ne peut pas créditer un wallet.';
+    }
     if (m.contains('DEJA_TRAITEE')) return 'Cette demande a déjà été traitée.';
     if (m.contains('INTROUVABLE')) return 'Demande ou prestataire introuvable.';
     if (m.contains('MOTIF_OBLIGATOIRE')) return 'Un motif est obligatoire.';

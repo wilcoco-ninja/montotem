@@ -1,28 +1,28 @@
 import 'dart:async';
+import 'dart:developer' as developer;
+import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'package:montotem/core/constants/app_constants.dart';
+import 'package:montotem/core/map/tuiles_osm.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/utils/responsive.dart';
-import 'package:montotem/core/widgets/app_button.dart';
-import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
-import 'package:montotem/core/widgets/glissiere_confirmation.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/data/ride_tariff_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/features/rides/domain/ride_tariff.dart';
-import 'package:montotem/features/rides/presentation/ride_point_picker_screen.dart';
 import 'package:montotem/features/wallet/domain/montant_local.dart';
 
-/// Demande de course : service, départ, destination, prix fixe calculé, paiement.
+/// Demande de course : itinéraire, service, estimation tarifaire et paiement.
 class RideRequestScreen extends StatefulWidget {
   const RideRequestScreen({super.key, this.kind});
 
@@ -34,6 +34,11 @@ class RideRequestScreen extends StatefulWidget {
 
 class _RideRequestScreenState extends State<RideRequestScreen> {
   static const int _tarifMin = 100;
+  static const LatLng _dantokpa = LatLng(6.3727119, 2.4335084);
+  static const LatLng _positionRepli = LatLng(
+    AppConstants.initialLatitude,
+    AppConstants.initialLongitude,
+  );
 
   /// Devise de la zone de prise en charge (XOF au Bénin). La ville sera
   /// passée ici quand le parcours client la connaîtra (profil, géocodage).
@@ -43,25 +48,27 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
   final RideTariffService _tarifsService = RideTariffService();
   final LocationService _location = LocationService();
   final RoutingService _routing = RoutingService();
+  final MapController _mapController = MapController();
   final TextEditingController _repereDepart = TextEditingController();
-  final TextEditingController _repereArrivee = TextEditingController();
+  final TextEditingController _repereArrivee = TextEditingController(
+    text: 'Marché Dantokpa',
+  );
 
   late RideKind _kind = widget.kind ?? RideKind.zemidjan;
-  RidePaymentMethod _paiement = RidePaymentMethod.cash;
+  RidePaymentMethod _paiement = RidePaymentMethod.mtn;
   RideTariffs _tarifs = const RideTariffs();
 
   LatLng? _depart;
-  LatLng? _arrivee;
+  final LatLng _arrivee = _dantokpa;
+  List<LatLng> _routeGeometry = const [];
   int? _distanceM;
   int? _durationSeconds; // Durée réelle récupérée par le service de routage
-  bool _estimation = false; // true si l'itinéraire routier est indisponible
   int _tarif = 0; // Tarif calculé automatiquement par l'application
 
   bool _initialisation = true;
-  bool _localisation = false;
   bool _calcul = false;
-  bool _envoi = false;
-  String? _erreurLocalisation;
+  bool _isSubmitting = false;
+  bool _mapReady = false;
   int _calculSeq = 0;
 
   @override
@@ -72,6 +79,7 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
 
   @override
   void dispose() {
+    _mapController.dispose();
     _repereDepart.dispose();
     _repereArrivee.dispose();
     super.dispose();
@@ -83,7 +91,9 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
   Future<void> _init() async {
     // Une course déjà en cours : on y retourne au lieu d'en créer une autre.
     try {
-      final active = await _rides.courseActiveClient();
+      final active = await _rides.courseActiveClient().timeout(
+        const Duration(seconds: 3),
+      );
       if (active != null) {
         if (mounted) context.pushReplacement('/rides/${active.id}');
         return;
@@ -91,9 +101,34 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
     } on RideException {
       // Hors ligne : on laisse l'utilisateur continuer, le serveur refusera
       // au besoin (COURSE_EN_COURS).
+    } on TimeoutException catch (e, stackTrace) {
+      developer.log(
+        'Vérification de course active expirée',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'RideRequestScreen',
+      );
+    } catch (e, stackTrace) {
+      developer.log(
+        'Vérification de course active impossible',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'RideRequestScreen',
+      );
     }
 
-    final t = await _tarifsService.charger();
+    RideTariffs t;
+    try {
+      t = await _tarifsService.charger().timeout(const Duration(seconds: 3));
+    } on TimeoutException catch (e, stackTrace) {
+      developer.log(
+        'Chargement des tarifs expiré, tarifs par défaut utilisés',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'RideRequestScreen',
+      );
+      t = const RideTariffs();
+    }
     if (!mounted) return;
     setState(() {
       _tarifs = t;
@@ -103,64 +138,32 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
   }
 
   Future<void> _localiser() async {
-    setState(() {
-      _localisation = true;
-      _erreurLocalisation = null;
-    });
     try {
       final p = await _location.getCurrentLocation();
       if (!mounted) return;
       setState(() => _depart = LatLng(p.latitude, p.longitude));
+      _ajusterCarte();
       unawaited(_recalculer());
     } on LocationPermissionException catch (e) {
-      if (mounted) setState(() => _erreurLocalisation = e.message);
+      if (mounted) _msg(e.message);
     } catch (_) {
-      if (mounted) {
-        setState(
-          () => _erreurLocalisation =
-              'Impossible de vous localiser. Activez le GPS ou choisissez le '
-              'départ sur la carte.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _localisation = false);
+      if (mounted) _msg('Impossible de vous localiser. Activez le GPS.');
     }
-  }
-
-  Future<void> _choisirPoint({required bool depart}) async {
-    final scheme = Theme.of(context).colorScheme;
-    final r = await Navigator.push<LatLng>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => RidePointPickerScreen(
-          titre: depart ? 'Point de départ' : 'Destination',
-          consigne: depart
-              ? 'Touchez la carte à l\'endroit où le conducteur doit venir vous '
-                    'chercher'
-              : 'Touchez la carte à l\'endroit où vous allez',
-          positionInitiale: depart ? _depart : (_arrivee ?? _depart),
-          couleur: depart ? scheme.secondary : scheme.error,
-        ),
-      ),
-    );
-    if (r == null || !mounted) return;
-    setState(() {
-      if (depart) {
-        _depart = r;
-        _erreurLocalisation = null;
-      } else {
-        _arrivee = r;
-      }
-    });
-    unawaited(_recalculer());
   }
 
   Future<void> _recalculer() async {
     final d = _depart;
     final a = _arrivee;
-    if (d == null || a == null) return;
+    if (d == null) return;
     final seq = ++_calculSeq;
-    setState(() => _calcul = true);
+    setState(() {
+      _calcul = true;
+      _routeGeometry = const [];
+      _distanceM = null;
+      _durationSeconds = null;
+      _tarif = 0;
+    });
+    _ajusterCarte();
 
     final routeRes = await _routing.getRoute(origin: d, destination: a);
     if (!mounted || seq != _calculSeq) return;
@@ -171,7 +174,7 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
     final metres = (routeRes.distanceMeters * coef).round();
     final secondes = (routeRes.durationSeconds * coef).round();
 
-    // Calcul automatique et fixe du tarif par l'application (style Gozem)
+    // Estimation calculée selon la grille tarifaire active.
     final tarifCalcule = _tarifs
         .pour(_kind)
         .estimer(metres, durationSeconds: secondes);
@@ -179,10 +182,32 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
     setState(() {
       _distanceM = metres;
       _durationSeconds = secondes;
-      _estimation = routeRes.isFallback;
+      _routeGeometry = routeRes.geometry;
       _calcul = false;
       _tarif = tarifCalcule;
     });
+    _ajusterCarte();
+  }
+
+  void _ajusterCarte() {
+    if (!_mapReady) return;
+    final points = _routeGeometry.length >= 2
+        ? _routeGeometry
+        : [_depart ?? _positionRepli, _arrivee];
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: points,
+        padding: const EdgeInsets.fromLTRB(32, 72, 32, 28),
+      ),
+    );
+  }
+
+  int _tarifPour(RideKind kind) {
+    final distance = _distanceM;
+    if (distance == null) return 0;
+    return _tarifs
+        .pour(kind)
+        .estimer(distance, durationSeconds: _durationSeconds ?? 0);
   }
 
   void _changerService(RideKind k) {
@@ -210,20 +235,17 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
   String _dureeTexte() {
     final s = _durationSeconds;
     if (s == null || s <= 0) return '';
-    return ' · ≈ ${(s / 60).ceil()} min';
+    return '≈ ${(s / 60).ceil()} min';
   }
 
   Future<void> _envoyer() async {
+    if (_isSubmitting) return;
     FocusScope.of(context).unfocus();
     final d = _depart;
     final a = _arrivee;
     final m = _distanceM;
     if (d == null) {
       _msg('Indiquez le point de départ.');
-      return;
-    }
-    if (a == null) {
-      _msg('Choisissez la destination sur la carte.');
       return;
     }
     if (m != null && m < 100) {
@@ -235,7 +257,7 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
       return;
     }
 
-    setState(() => _envoi = true);
+    setState(() => _isSubmitting = true);
     try {
       final id = await _rides.creer(
         kind: _kind,
@@ -264,367 +286,380 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
       }
       if (mounted) _msg(e.message);
     } finally {
-      if (mounted) setState(() => _envoi = false);
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Demander une course'),
-        actions: [
-          IconButton(
-            tooltip: 'Mes courses',
-            icon: const Icon(Icons.history_rounded),
-            onPressed: () => context.push('/rides'),
-          ),
-        ],
-      ),
-      body: _initialisation
-          ? const Center(child: CircularProgressIndicator())
-          : SafeArea(
-              child: ContentWidth(
-                maxWidth: 720,
-                child: ListView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    context.gutter,
-                    8,
-                    context.gutter,
-                    32,
-                  ),
-                  children: _contenu(),
-                ),
-              ),
-            ),
-    );
-  }
-
-  List<Widget> _contenu() {
-    return [
-      const SectionTitle('Quel service ?'),
-      Row(
-        children: [
-          for (final k in RideKind.values) ...[
-            if (k != RideKind.values.first) const SizedBox(width: 10),
+      body: ContentWidth(
+        maxWidth: 720,
+        child: Column(
+          children: [
+            Expanded(flex: 6, child: _carteItineraire(theme)),
             Expanded(
-              child: _KindTile(
-                kind: k,
-                selected: _kind == k,
-                onTap: () => _changerService(k),
-              ),
-            ),
-          ],
-        ],
-      ),
-      const SectionTitle('Départ'),
-      _carteDepart(),
-      const SectionTitle('Destination'),
-      _carteArrivee(),
-      if (_depart != null && _arrivee != null) ...[
-        const SectionTitle('Tarif de la course'),
-        _carteTarif(),
-      ],
-      const SectionTitle('Comment payez-vous ?'),
-      _cartePaiement(),
-      const SizedBox(height: 20),
-      // Validation sécurisée : prix fixe + paiement + délai affichés, puis
-      // un geste délibéré (bouton à glisser) au lieu d'un simple tap.
-      Text(
-        'Prix fixe : ${MontantLocal.formater(_tarif, devise: _devise)}'
-        '${_paiement.mobileMoney ? ' · ${_paiement.libelle}' : ''}'
-        '${_dureeTexte()}',
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 12),
-      GlissiereConfirmation(
-        libelle: 'Glisser pour demander la course',
-        chargee: _envoi,
-        onConfirm: _envoyer,
-      ),
-      const SizedBox(height: 10),
-      Text(
-        'Le conducteur voit votre numéro et votre point de départ exact '
-        'seulement après avoir accepté.',
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 14, color: context.textSecondary),
-      ),
-    ];
-  }
-
-  Widget _carteDepart() {
-    final scheme = Theme.of(context).colorScheme;
-    final d = _depart;
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.trip_origin_rounded,
-                color: scheme.secondary,
-                size: 28,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
+              flex: 4,
+              child: Material(
+                color: AppColors.clientSheetCream,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      d != null
-                          ? 'Position définie'
-                          : (_localisation
-                                ? 'Recherche de votre position…'
-                                : 'Position inconnue'),
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    Expanded(
+                      child: _initialisation
+                          ? const Center(child: CircularProgressIndicator())
+                          : ListView(
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              padding: EdgeInsets.fromLTRB(
+                                context.gutter,
+                                22,
+                                context.gutter,
+                                20,
+                              ),
+                              children: _contenu(),
+                            ),
                     ),
-                    if (d != null)
-                      Text(
-                        '${d.latitude.toStringAsFixed(5)}, '
-                        '${d.longitude.toStringAsFixed(5)}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: context.textSecondary,
-                        ),
-                      ),
+                    if (!_initialisation) _boutonCommander(theme),
                   ],
                 ),
               ),
-              if (_localisation)
-                const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                ),
-            ],
-          ),
-          if (_erreurLocalisation != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _erreurLocalisation!,
-              style: TextStyle(
-                fontSize: 14.5,
-                height: 1.35,
-                color: context.readable(scheme.error),
-              ),
             ),
           ],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Ma position',
-                  icon: Icons.my_location_rounded,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: _localisation ? null : _localiser,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AppButton(
-                  label: 'Sur la carte',
-                  icon: Icons.map_outlined,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () => _choisirPoint(depart: true),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            label: 'Repère de départ (facultatif)',
-            hint: 'Ex. : devant le marché, près de la pharmacie',
-            icon: Icons.signpost_outlined,
-            controller: _repereDepart,
-            maxLength: 120,
-            textInputAction: TextInputAction.next,
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _carteArrivee() {
-    final scheme = Theme.of(context).colorScheme;
-    final a = _arrivee;
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.flag_rounded, color: scheme.error, size: 28),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      a != null
-                          ? 'Destination définie'
-                          : 'Destination à choisir',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (a != null)
-                      Text(
-                        '${a.latitude.toStringAsFixed(5)}, '
-                        '${a.longitude.toStringAsFixed(5)}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: context.textSecondary,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          AppButton(
-            label: a == null
-                ? 'Choisir la destination sur la carte'
-                : 'Modifier la destination',
-            icon: a == null
-                ? Icons.add_location_alt_outlined
-                : Icons.edit_location_alt_outlined,
-            variant: a == null
-                ? AppButtonVariant.primary
-                : AppButtonVariant.secondary,
-            onPressed: () => _choisirPoint(depart: false),
-          ),
-          const SizedBox(height: 12),
-          AppTextField(
-            label: 'Repère d\'arrivée (facultatif)',
-            hint: 'Ex. : carrefour, nom du quartier',
-            icon: Icons.signpost_outlined,
-            controller: _repereArrivee,
-            maxLength: 120,
-            textInputAction: TextInputAction.done,
-          ),
-        ],
-      ),
+  Widget _carteItineraire(ThemeData theme) {
+    final depart = _depart ?? _positionRepli;
+    final arrivee = _arrivee;
+    final centre = LatLng(
+      (depart.latitude + arrivee.latitude) / 2,
+      (depart.longitude + arrivee.longitude) / 2,
     );
-  }
+    final geometry = _routeGeometry.length >= 2
+        ? _routeGeometry
+        : [depart, arrivee];
+    final scheme = theme.colorScheme;
 
-  Widget _carteTarif() {
-    final scheme = Theme.of(context).colorScheme;
-    final distance = _distanceM;
-
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.route_rounded, size: 26),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _calcul || distance == null
-                      ? 'Calcul de l\'itinéraire…'
-                      : 'Distance : ${formaterDistance(distance)}'
-                            '${_dureeTexte()}',
-                  style: const TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (_calcul)
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                ),
-            ],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: centre,
+            initialZoom: 13,
+            onMapReady: () {
+              _mapReady = true;
+              _ajusterCarte();
+            },
           ),
-          const SizedBox(height: 16),
-          Center(
-            child: Column(
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _calcul
-                        ? '...'
-                        : MontantLocal.formater(_tarif, devise: _devise),
-                    style: TextStyle(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
-                      color: context.readable(scheme.primary),
-                    ),
+          children: [
+            const TuilesMonTotem(),
+            PolylineLayer(
+              polylines: [
+                Polyline(
+                  points: geometry,
+                  strokeWidth: 7,
+                  color: scheme.surface,
+                ),
+                Polyline(
+                  points: geometry,
+                  strokeWidth: 4,
+                  color: AppColors.routeBlue,
+                ),
+              ],
+            ),
+            MarkerLayer(
+              markers: [
+                Marker(
+                  point: depart,
+                  width: 46,
+                  height: 46,
+                  child: _RouteMarker(
+                    color: scheme.secondary,
+                    icon: Icons.trip_origin_rounded,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  _estimation
-                      ? 'Tarif estimé (itinéraire indisponible)'
-                      : 'Tarif officiel calculé (fixe)',
-                  style: TextStyle(fontSize: 14, color: context.textSecondary),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Montant en ${_devise.libelle} · code ${_devise.code}',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: context.textSecondary.withValues(alpha: 0.85),
+                Marker(
+                  point: arrivee,
+                  width: 46,
+                  height: 46,
+                  child: _RouteMarker(
+                    color: scheme.error,
+                    icon: Icons.flag_rounded,
                   ),
                 ),
               ],
             ),
+          ],
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: Row(
+                children: [
+                  _CarteIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Retour',
+                    onPressed: () => context.pop(),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Départ',
+                            style: TextStyle(
+                              color: context.textSecondary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            _texteOuNull(_repereDepart) ?? 'Ma position',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: scheme.onSurface,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Arrivée',
+                            style: TextStyle(
+                              color: context.textSecondary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            _texteOuNull(_repereArrivee) ?? 'Destination',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: scheme.onSurface,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _CarteIconButton(
+                    icon: Icons.history_rounded,
+                    tooltip: 'Mes courses',
+                    onPressed: () => context.push('/rides'),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
+        Positioned(
+          right: 10,
+          bottom: 10,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(alpha: 0.95),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              child: Text(
+                '© OpenStreetMap',
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _contenu() {
+    final kinds = [RideKind.zemidjan, RideKind.tricyclePassagers];
+    return [
+      const Text(
+        'Sélection et paiement',
+        style: TextStyle(
+          color: AppColors.inkLight,
+          fontSize: 22,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      const SizedBox(height: 6),
+      const SizedBox(height: 10),
+      for (final kind in kinds) ...[
+        _KindTile(
+          kind: kind,
+          selected: _kind == kind,
+          prix: _tarifPour(kind),
+          duree: _dureeTexte(),
+          devise: _devise,
+          onTap: () => _changerService(kind),
+        ),
+        const SizedBox(height: 10),
+      ],
+      const SizedBox(height: 8),
+      _cartePaiement(),
+    ];
+  }
+
+  Widget _boutonCommander(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    final peutCommander =
+        !_isSubmitting && !_calcul && _depart != null && _tarif >= _tarifMin;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(context.gutter, 10, context.gutter, 12),
+        child: SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: FilledButton(
+            onPressed: peutCommander ? _envoyer : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.paymentTeal,
+              foregroundColor: AppColors.surfaceLight,
+              disabledBackgroundColor: scheme.surfaceContainerHighest,
+              disabledForegroundColor: scheme.onSurfaceVariant,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            child: _isSubmitting
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: AppColors.surfaceLight,
+                    ),
+                  )
+                : Text(
+                    _calcul ? 'Calcul du trajet...' : 'Commander maintenant',
+                    textAlign: TextAlign.center,
+                  ),
+          ),
+        ),
       ),
     );
   }
 
-  Widget _cartePaiement() {
-    return SoftCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final m in RidePaymentMethod.values)
-                ChoiceChip(
-                  label: Text(m.libelle, style: const TextStyle(fontSize: 16)),
-                  selected: _paiement == m,
-                  onSelected: _envoi
-                      ? null
-                      : (_) => setState(() => _paiement = m),
+  Future<void> _choisirPaiement() async {
+    final choix = await showModalBottomSheet<RidePaymentMethod>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final method in RidePaymentMethod.values)
+              ListTile(
+                title: Text(method.libelle),
+                leading: Icon(
+                  method == _paiement
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  color: method == _paiement
+                      ? AppColors.paymentTeal
+                      : AppColors.textSecondaryLight,
                 ),
+                onTap: () => Navigator.pop(sheetContext, method),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choix != null && mounted) setState(() => _paiement = choix);
+  }
+
+  Widget _cartePaiement() {
+    return InkWell(
+      onTap: _isSubmitting ? null : _choisirPaiement,
+      borderRadius: BorderRadius.circular(16),
+      child: Material(
+        color: AppColors.surfaceLight,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: AppColors.inkLight.withValues(alpha: 0.10)),
+        ),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                Icons.account_balance_wallet_rounded,
+                color: AppColors.paymentTeal,
+                size: 28,
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mobile Money (Moneroo)',
+                      style: TextStyle(
+                        color: AppColors.inkLight,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Débit sécurisé',
+                      style: TextStyle(
+                        color: AppColors.textSecondaryLight,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textSecondaryLight,
+              ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            _paiement.mobileMoney
-                ? 'Vous paierez directement le conducteur au numéro '
-                      '${_paiement.libelle} qui s\'affichera quand il aura '
-                      'accepté. Seuls les conducteurs qui reçoivent par '
-                      '${_paiement.libelle} peuvent prendre cette course.'
-                : 'Vous remettrez '
-                      '${_tarif > 0 ? MontantLocal.formater(_tarif, devise: _devise) : 'le prix de la course'} en espèces au '
-                      'conducteur, à l\'arrivée.',
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.4,
-              color: context.textSecondary,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -634,11 +669,17 @@ class _KindTile extends StatelessWidget {
   const _KindTile({
     required this.kind,
     required this.selected,
+    required this.prix,
+    required this.duree,
+    required this.devise,
     required this.onTap,
   });
 
   final RideKind kind;
   final bool selected;
+  final int prix;
+  final String duree;
+  final Devise devise;
   final VoidCallback onTap;
 
   /// Libellé exact de la maquette + badge coloré + couleur TEXTE AAA.
@@ -651,7 +692,7 @@ class _KindTile extends StatelessWidget {
       AppColors.amberText, // 7,9:1 sur blanc
     ),
     RideKind.tricyclePassagers => (
-      'Cloboto passager',
+      'Kloboto Passager',
       'Passagers',
       AppColors.successText, // 7,3:1 sur blanc
     ),
@@ -685,7 +726,7 @@ class _KindTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(AppTheme.radiusMd);
+    final radius = BorderRadius.circular(18);
     final (libelle, badge, accent) = _presentation(kind);
     return Semantics(
       button: true,
@@ -693,13 +734,13 @@ class _KindTile extends StatelessWidget {
       label: '$libelle. ${kind.description}',
       child: Material(
         color: selected
-            ? scheme.primary.withValues(alpha: 0.09)
+            ? AppColors.paymentTeal.withValues(alpha: 0.07)
             : scheme.surface,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: BorderSide(
             color: selected
-                ? scheme.primary
+                ? AppColors.paymentTeal
                 : scheme.onSurface.withValues(alpha: 0.25),
             width: selected ? 2 : 1,
           ),
@@ -707,58 +748,130 @@ class _KindTile extends StatelessWidget {
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
-            child: Column(
-              children: [
-                _icone(kind, accent),
-                const SizedBox(height: 6),
-                Text(
-                  libelle,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                // Badge coloré (texte AAA sur aplat teinté, jamais d'aplat
-                // moyen sous du texte normal).
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    badge.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.7,
-                      color: accent,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 76),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  _icone(kind, accent),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          libelle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: scheme.onSurface,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '$badge · ${duree.isEmpty ? 'durée à calculer' : duree}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: context.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  kind.description,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    height: 1.3,
-                    color: context.textSecondary,
+                  const SizedBox(width: 8),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        prix > 0
+                            ? MontantLocal.formater(prix, devise: devise)
+                            : 'Calcul...',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          color: scheme.onSurface,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [ui.FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      if (selected) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Sélectionné',
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RouteMarker extends StatelessWidget {
+  const _RouteMarker({required this.color, required this.icon});
+
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          shape: BoxShape.circle,
+          border: Border.all(color: color, width: 2.5),
+        ),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, color: color, size: 23),
+        ),
+      ),
+    );
+  }
+}
+
+class _CarteIconButton extends StatelessWidget {
+  const _CarteIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface.withValues(alpha: 0.96),
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        constraints: const BoxConstraints.tightFor(width: 52, height: 52),
+        icon: Icon(icon, color: scheme.onSurface),
       ),
     );
   }

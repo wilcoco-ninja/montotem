@@ -3,6 +3,8 @@ import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/features/admin/data/admin_request_timeout.dart';
+
 /// Données du poste « Responsable Partenaires » (phase R5, flavor admin).
 ///
 /// Toute action passe par des RPC security definer auditées
@@ -213,7 +215,7 @@ class EntreeReferentiel {
 
 /// Durées autorisées pour une URL signée (convention F-29 : 5 à 15 minutes).
 const int dureeUrlMinSecondes = 300;
-const int dureeUrlMaxSecondes = 900;
+const int dureeUrlMaxSecondes = 600;
 
 /// Un lieu de travail de la file admin (R6 G) — mêmes filtres et même
 /// audit que la file des pièces.
@@ -336,11 +338,11 @@ class AdminPartenairesService {
   /// Appel RPC centralisé, surveillable pour les tests.
   @visibleForTesting
   Future<dynamic> appelerRpc(String fonction, Map<String, dynamic> params) =>
-      _sb.rpc(fonction, params: params);
+      avecDelaiAdmin(_sb.rpc(fonction, params: params));
 
   Future<T> _run<T>(Future<T> Function() action) async {
     try {
-      return await action();
+      return await avecDelaiAdmin(action());
     } on PostgrestException catch (e) {
       throw AdminPartenairesException(_message(e.message));
     } on AdminPartenairesException {
@@ -350,6 +352,17 @@ class AdminPartenairesService {
       throw const AdminPartenairesReseauException();
     }
   }
+
+  /// Contexte RBAC dynamique du poste administrateur courant.
+  Future<Map<String, dynamic>> chargerContexteCourant() => _run(() async {
+    final data = await avecDelaiAdmin(_sb.rpc('admin_contexte_courant'));
+    if (data is! Map) {
+      throw const AdminPartenairesException(
+        'Contexte administrateur invalide.',
+      );
+    }
+    return Map<String, dynamic>.from(data);
+  });
 
   String _message(String m) {
     if (m.contains('Réservé aux administrateurs')) {
@@ -468,7 +481,7 @@ class AdminPartenairesService {
 
   // ---------------------------------------------------------------------------
   // 2. Ouverture d'une pièce — CHAQUE ouverture est auditée côté serveur
-  //    (admin_ouvrir_document), l'URL signée vit 5 à 15 minutes maximum.
+  //    (admin_ouvrir_document), l'URL signée vit 5 à 10 minutes maximum.
   // ---------------------------------------------------------------------------
   Future<String> urlOuvrirDocument(
     String documentId, {
@@ -480,9 +493,11 @@ class AdminPartenairesService {
     if (chemin is! String || chemin.isEmpty) {
       throw const AdminPartenairesException('Document introuvable.');
     }
-    // Verrou F-29 : jamais plus de 15 minutes, jamais moins de 5.
+    // Verrou F-29 : jamais plus de 10 minutes, jamais moins de 5.
     final duree = dureeSecondes.clamp(dureeUrlMinSecondes, dureeUrlMaxSecondes);
-    return _sb.storage.from('pro-documents').createSignedUrl(chemin, duree);
+    return avecDelaiAdmin(
+      _sb.storage.from('pro-documents').createSignedUrl(chemin, duree),
+    );
   });
 
   // ---------------------------------------------------------------------------

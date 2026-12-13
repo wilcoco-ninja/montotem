@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
@@ -153,7 +154,7 @@ class _PasswordSetupScreenState extends State<PasswordSetupScreen> {
 
       await Future.delayed(const Duration(milliseconds: 800));
       if (!mounted) return;
-      context.go('/register/role');
+      context.go(AppFlavor.current.doorRoute);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);

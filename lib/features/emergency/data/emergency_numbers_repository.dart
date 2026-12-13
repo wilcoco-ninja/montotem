@@ -56,24 +56,67 @@ class EmergencyNumbersRepository {
   Future<void> init() async {
     if (_pret) return;
     try {
-      final brut = await rootBundle.loadString('assets/emergency_numbers.json');
+      final brut = await rootBundle
+          .loadString('assets/emergency_numbers.json')
+          .timeout(const Duration(seconds: 1));
       _appliquer(jsonDecode(brut) as List);
-    } catch (e) {
-      developer.log('fichier numéros', error: e, name: 'EmergencyNumbers');
+    } catch (e, stackTrace) {
+      developer.log(
+        'fichier numéros',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'EmergencyNumbers',
+      );
     }
-    final prefs = await SharedPreferences.getInstance();
-    _choix = prefs.getString(_kPays);
-    _choixLat = prefs.getDouble(_kPaysLat);
-    _choixLng = prefs.getDouble(_kPaysLng);
-    final d = prefs.getString(_kPaysDate);
-    _choixDate = d == null ? null : DateTime.tryParse(d);
-    final cache = prefs.getString(_kCache);
-    if (cache != null) {
-      try {
-        _appliquer(jsonDecode(cache) as List);
-      } catch (_) {}
+    try {
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      _choix = prefs.getString(_kPays);
+      _choixLat = prefs.getDouble(_kPaysLat);
+      _choixLng = prefs.getDouble(_kPaysLng);
+      final d = prefs.getString(_kPaysDate);
+      _choixDate = d == null ? null : DateTime.tryParse(d);
+      final cache = prefs.getString(_kCache);
+      if (cache != null) {
+        try {
+          _appliquer(jsonDecode(cache) as List);
+        } catch (e, stackTrace) {
+          developer.log(
+            'cache numéros illisible',
+            error: e,
+            stackTrace: stackTrace,
+            name: 'EmergencyNumbers',
+          );
+        }
+      }
+    } catch (e, stackTrace) {
+      _effacerChoix();
+      developer.log(
+        'préférences numéros indisponibles; valeurs locales conservées',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'EmergencyNumbers',
+      );
+    } finally {
+      _pret = true;
     }
+  }
+
+  /// Termine l'initialisation avec les données embarquées si le démarrage
+  /// atteint son délai maximal.
+  void utiliserValeursLocalesParDefaut() {
+    _effacerChoix();
+    _pays = _map.values.toList()
+      ..sort((a, b) => _cle(a.nom).compareTo(_cle(b.nom)));
     _pret = true;
+  }
+
+  void _effacerChoix() {
+    _choix = null;
+    _choixLat = null;
+    _choixLng = null;
+    _choixDate = null;
   }
 
   static String _cle(String s) => s
@@ -108,7 +151,9 @@ class EmergencyNumbersRepository {
           .timeout(const Duration(seconds: 6));
       if (data is! List) return;
       _appliquer(data);
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
       await prefs.setString(_kCache, jsonEncode(data));
     } catch (e) {
       developer.log(
@@ -181,22 +226,33 @@ class EmergencyNumbersRepository {
     _choixLat = lat;
     _choixLng = lng;
     _choixDate = code == null ? null : DateTime.now();
-    final prefs = await SharedPreferences.getInstance();
-    if (code == null) {
-      await prefs.remove(_kPays);
-      await prefs.remove(_kPaysLat);
-      await prefs.remove(_kPaysLng);
-      await prefs.remove(_kPaysDate);
-    } else {
-      await prefs.setString(_kPays, code);
-      await prefs.setString(_kPaysDate, _choixDate!.toIso8601String());
-      if (lat != null && lng != null) {
-        await prefs.setDouble(_kPaysLat, lat);
-        await prefs.setDouble(_kPaysLng, lng);
-      } else {
+    try {
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 3),
+      );
+      if (code == null) {
+        await prefs.remove(_kPays);
         await prefs.remove(_kPaysLat);
         await prefs.remove(_kPaysLng);
+        await prefs.remove(_kPaysDate);
+      } else {
+        await prefs.setString(_kPays, code);
+        await prefs.setString(_kPaysDate, _choixDate!.toIso8601String());
+        if (lat != null && lng != null) {
+          await prefs.setDouble(_kPaysLat, lat);
+          await prefs.setDouble(_kPaysLng, lng);
+        } else {
+          await prefs.remove(_kPaysLat);
+          await prefs.remove(_kPaysLng);
+        }
       }
+    } catch (e, stackTrace) {
+      developer.log(
+        'sauvegarde du pays indisponible; choix valable pour cette session',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'EmergencyNumbers',
+      );
     }
   }
 }

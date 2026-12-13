@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:montotem/features/provider/data/pro_stock_service.dart';
+import 'package:montotem/features/requests/data/mission_invoice_service.dart';
+import 'package:montotem/features/requests/domain/mission_invoice.dart';
 
 /// Section « Pièces fournies par le prestataire » de la FACTURE, côté CLIENT
 /// (phase R6, point F — affichage uniquement, derrière le flag
@@ -23,7 +24,7 @@ class ProPiecesFactureSection extends StatefulWidget {
 }
 
 class _ProPiecesFactureSectionState extends State<ProPiecesFactureSection> {
-  late final ProStockService _service;
+  final MissionInvoiceService _service = MissionInvoiceService();
   List<LigneFactureMission> _lignes = const [];
   bool _active = false;
   bool _charge = false;
@@ -31,9 +32,6 @@ class _ProPiecesFactureSectionState extends State<ProPiecesFactureSection> {
   @override
   void initState() {
     super.initState();
-    _service = ProStockService(
-      uidProvider: () => Supabase.instance.client.auth.currentUser?.id,
-    );
     _charger();
   }
 

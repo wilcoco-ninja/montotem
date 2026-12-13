@@ -12,9 +12,9 @@ class RegistrationRole {
 
   /// Formulaire d'inscription du rôle (sélecteur de rôle si inconnu).
   static String formRoute(String? role) => switch (role) {
-    'provider' => '/register/provider',
+    'provider' => '/register/provider/depannage',
     'client' => '/register/client',
-    _ => '/register/role',
+    _ => '/register/quick',
   };
 
   /// Ajoute ?role=... à un chemin quand le rôle est connu.

@@ -8,7 +8,8 @@ import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/glissiere_confirmation.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
-import 'package:montotem/features/provider/data/provider_catalog_service.dart';
+import 'package:montotem/features/tracking/data/provider_catalog_service.dart';
+import 'package:montotem/features/tracking/domain/provider_catalog_model.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart'
     hide iconePourMetier;
 import 'package:montotem/features/requests/data/mission_service.dart';
@@ -30,7 +31,7 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
   static const int _maxPrestations = 8;
 
   final MissionService _service = MissionService();
-  final ProviderCatalogService _catalogue = ProviderCatalogService();
+  final PublicProviderCatalogService _catalogue = PublicProviderCatalogService();
   final LocationService _location = LocationService();
   final TextEditingController _description = TextEditingController();
 
@@ -213,11 +214,6 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     children: [
                       _entete(p, scheme),
-                      if (!fiche.accepteMobileMoney)
-                        _alerte(
-                          'Ce dépanneur n\'a pas encore configuré son '
-                          'paiement Mobile Money : commande impossible.',
-                        ),
                       if (fiche.services.isEmpty)
                         _alerte(
                           'Ce dépanneur n\'a publié aucune prestation '
@@ -241,9 +237,7 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
                         const SizedBox(height: 8),
                         _recapitulatif(fiche, scheme),
                         const SizedBox(height: 16),
-                        if (_choix.isEmpty ||
-                            !fiche.accepteMobileMoney ||
-                            _horsRayon)
+                        if (_choix.isEmpty || _horsRayon)
                           AppButton(
                             label: 'Commander et payer le déplacement',
                             icon: Icons.lock_outline_rounded,

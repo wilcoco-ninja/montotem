@@ -21,7 +21,7 @@ class AppTheme {
 
   // ── Palette (alias vers AppColors) ───────────────────────────────────────
   static const Color primaryColor = AppColors.navy;
-  static const Color primaryDark = Color(0xFF071A33);
+  static const Color primaryDark = AppColors.navyDeep;
   static const Color primaryLight = AppColors.navyOnDark;
 
   static const Color secondaryColor = AppColors.success;
@@ -31,10 +31,10 @@ class AppTheme {
   static const Color successColor = AppColors.success;
   static const Color errorColor = AppColors.emergency;
 
-  // ── Rayons harmonisés (boutons 16, cartes 20) ────────────────────────────
+  // ── Rayons harmonisés (boutons 16, cartes 18) ───────────────────────────
   static const double radiusSm = 12;
   static const double radiusMd = 16;
-  static const double radiusLg = 20;
+  static const double radiusLg = 18;
 
   // ── Tailles tactiles (confort sur la route / en mouvement) ───────────────
   /// Surface de frappe minimale absolue.

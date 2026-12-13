@@ -12,11 +12,25 @@ import 'dart:developer' as developer;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Coffre partagé pour les secrets persistés avec Keychain/Keystore.
+class StockageSecurise {
+  StockageSecurise._();
+
+  static const FlutterSecureStorage _stockage = FlutterSecureStorage();
+
+  static Future<bool> contient(String cle) => _stockage.containsKey(key: cle);
+
+  static Future<String?> lire(String cle) => _stockage.read(key: cle);
+
+  static Future<void> ecrire(String cle, String valeur) =>
+      _stockage.write(key: cle, value: valeur);
+
+  static Future<void> supprimer(String cle) => _stockage.delete(key: cle);
+}
+
 /// Stockage de session chiffre pour supabase_flutter.
 class SessionSecuriseeLecture extends LocalStorage {
   const SessionSecuriseeLecture();
-
-  static const FlutterSecureStorage _stockage = FlutterSecureStorage();
 
   @override
   Future<void> initialize() async {}
@@ -24,7 +38,7 @@ class SessionSecuriseeLecture extends LocalStorage {
   @override
   Future<bool> hasAccessToken() async {
     try {
-      return await _stockage.containsKey(key: supabasePersistSessionKey);
+      return await StockageSecurise.contient(supabasePersistSessionKey);
     } catch (e) {
       developer.log(
         'Lecture du stockage securise impossible',
@@ -38,7 +52,7 @@ class SessionSecuriseeLecture extends LocalStorage {
   @override
   Future<String?> accessToken() async {
     try {
-      return await _stockage.read(key: supabasePersistSessionKey);
+      return await StockageSecurise.lire(supabasePersistSessionKey);
     } catch (e) {
       developer.log(
         'Lecture du stockage securise impossible',
@@ -52,9 +66,9 @@ class SessionSecuriseeLecture extends LocalStorage {
   @override
   Future<void> persistSession(String persistSessionString) async {
     try {
-      await _stockage.write(
-        key: supabasePersistSessionKey,
-        value: persistSessionString,
+      await StockageSecurise.ecrire(
+        supabasePersistSessionKey,
+        persistSessionString,
       );
     } catch (e) {
       developer.log(
@@ -68,7 +82,7 @@ class SessionSecuriseeLecture extends LocalStorage {
   @override
   Future<void> removePersistedSession() async {
     try {
-      await _stockage.delete(key: supabasePersistSessionKey);
+      await StockageSecurise.supprimer(supabasePersistSessionKey);
     } catch (e) {
       developer.log(
         'Suppression du stockage securise impossible',

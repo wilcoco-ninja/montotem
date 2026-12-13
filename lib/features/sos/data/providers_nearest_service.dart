@@ -13,6 +13,7 @@ class ProvidersNearestService {
     double rayonKm = 15,
     int limite = 3,
   }) async {
+    if (_sb.auth.currentSession == null) return const [];
     try {
       final data = await _sb.rpc(
         'providers_nearest',

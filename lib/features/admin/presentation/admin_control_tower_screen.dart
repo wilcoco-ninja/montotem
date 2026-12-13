@@ -1,3 +1,4 @@
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,11 @@ import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/requests/domain/report_motifs.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
 import 'package:montotem/features/admin/presentation/widgets/admin_style.dart';
+import 'package:montotem/features/admin/presentation/widgets/admin_desktop_layout.dart';
+import 'package:montotem/features/admin/presentation/widgets/operations_view.dart';
+import 'package:montotem/features/admin/presentation/widgets/operations_map_view.dart';
+import 'package:montotem/features/admin/presentation/widgets/finance_registry_view.dart';
+import 'package:montotem/features/admin/presentation/widgets/report_view.dart';
 import 'package:montotem/core/map/carte_config.dart';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -125,24 +131,63 @@ class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
   Widget build(BuildContext context) {
     return Theme(
       data: AdminStyle.theme(),
-      child: DefaultTabController(
-        length: 4,
-        initialIndex: widget.initialTab.clamp(0, 3),
-        child: Scaffold(
-          backgroundColor: _MC.bg,
-          appBar: _McAppBar(
-            isRefreshing: _isRefreshing,
-            missionCount: _missions.length,
-            activeCount: _missions
-                .where(
-                  (m) =>
-                      _statutMission(m).actif ||
-                      _statutMission(m) == MissionStatus.pending,
-                )
-                .length,
-          ),
-          body: _buildBody(),
-        ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 900) {
+            if (_loading) return const Scaffold(body: McLoader());
+            if (_error != null) {
+              return Scaffold(
+                body: McErrorPanel(
+                  title: 'LIAISON PERDUE',
+                  message: _error!,
+                  onRetry: () => _chargerDonnees(),
+                ),
+              );
+            }
+            return AdminDesktopLayout(
+              missions: _missions,
+              operations: AdminOperationsView(
+                child: _LiveTab(
+                  missions: _missions,
+                  onTap: _ouvrirDetailMission,
+                  onRefresh: () => _chargerDonnees(silencieux: true),
+                ),
+              ),
+              map: AdminOperationsMapView(
+                child: _MapTab(
+                  missions: _missions,
+                  onTap: _ouvrirDetailMission,
+                ),
+              ),
+              finance: AdminFinanceRegistryView(
+                child: _FinanceTab(service: _service),
+              ),
+              reports: AdminReportView(
+                child: _ReportsTab(service: _service),
+              ),
+              onMissionTap: _ouvrirDetailMission,
+            );
+          }
+          return DefaultTabController(
+            length: 4,
+            initialIndex: widget.initialTab.clamp(0, 3),
+            child: Scaffold(
+              backgroundColor: _MC.bg,
+              appBar: _McAppBar(
+                isRefreshing: _isRefreshing,
+                missionCount: _missions.length,
+                activeCount: _missions
+                    .where(
+                      (m) =>
+                          _statutMission(m).actif ||
+                          _statutMission(m) == MissionStatus.pending,
+                    )
+                    .length,
+              ),
+              body: _buildBody(),
+            ),
+          );
+        },
       ),
     );
   }
@@ -356,18 +401,58 @@ class _LiveTab extends StatefulWidget {
 
 class _LiveTabState extends State<_LiveTab> {
   bool _seulementActives = true;
+  final TextEditingController _recherche = TextEditingController();
+  String _texteRecherche = '';
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final q = _texteRecherche.trim().toLowerCase();
     final liste = widget.missions.where((m) {
       final s = _statutMission(m);
-      return !_seulementActives || s.actif || s == MissionStatus.pending;
+      if (_seulementActives && !s.actif && s != MissionStatus.pending) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      final haystack = [
+        _nomClient(m['client']),
+        _nomGarage(m['provider']),
+        '${m['problem'] ?? ''}',
+        '${m['status'] ?? ''}',
+        '${m['id'] ?? ''}',
+      ].join(' ').toLowerCase();
+      return haystack.contains(q);
     }).toList();
 
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          child: TextField(
+            controller: _recherche,
+            onChanged: (value) => setState(() => _texteRecherche = value),
+            style: const TextStyle(color: _MC.ink),
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'Rechercher client, garage, problème ou ID',
+              hintStyle: TextStyle(color: _MC.inkFaint),
+              prefixIcon: Icon(Icons.search_rounded, color: _MC.inkDim),
+              enabledBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: _MC.line),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: _MC.info),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: Row(
             children: [
               _McSegmented(
@@ -1067,45 +1152,50 @@ class _ReportsTabState extends State<_ReportsTab>
     final controller = TextEditingController();
     final note = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _MC.surface,
-        title: Text(
-          suspendre ? 'SUSPENDRE LE PRESTATAIRE' : 'NOTE ADMIN',
-          style: _MC.mono.copyWith(
-            color: _MC.ink,
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: _MC.surface,
+          title: Text(
+            suspendre ? 'SUSPENDRE LE PRESTATAIRE' : 'NOTE ADMIN',
+            style: _MC.mono.copyWith(
+              color: _MC.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
           ),
+          content: TextField(
+            controller: controller,
+            maxLines: 3,
+            onChanged: (_) => setDialogState(() {}),
+            style: const TextStyle(color: _MC.ink),
+            decoration: InputDecoration(
+              labelText: suspendre ? 'Motif obligatoire' : 'Note / Raison',
+              labelStyle: const TextStyle(color: _MC.inkDim),
+              enabledBorder: const OutlineInputBorder(
+                borderSide: BorderSide(color: _MC.line),
+              ),
+              focusedBorder: const OutlineInputBorder(
+                borderSide: BorderSide(color: _MC.info),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('ANNULER', style: TextStyle(color: _MC.inkDim)),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: suspendre ? _MC.danger : _MC.info,
+                foregroundColor: _MC.bg,
+              ),
+              onPressed: suspendre && controller.text.trim().length < 5
+                  ? null
+                  : () => Navigator.pop(ctx, controller.text.trim()),
+              child: const Text('CONFIRMER'),
+            ),
+          ],
         ),
-        content: TextField(
-          controller: controller,
-          maxLines: 3,
-          style: const TextStyle(color: _MC.ink),
-          decoration: const InputDecoration(
-            labelText: 'Note / Raison (optionnel)',
-            labelStyle: TextStyle(color: _MC.inkDim),
-            enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: _MC.line),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: _MC.info),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('ANNULER', style: TextStyle(color: _MC.inkDim)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: suspendre ? _MC.danger : _MC.info,
-              foregroundColor: _MC.bg,
-            ),
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('CONFIRMER'),
-          ),
-        ],
       ),
     );
     controller.dispose();
