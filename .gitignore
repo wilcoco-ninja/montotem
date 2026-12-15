@@ -30,3 +30,7 @@ flutter_*.log
 # Outils locaux
 .mcp.json
 backups/
+
+# Audits internes
+docs/audit/05_PROBLEMES_ACTUELS.md
+docs/audit/06_PROBLEMES_FUTURS.md
