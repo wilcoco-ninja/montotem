@@ -19,6 +19,8 @@ class MatchingException implements Exception {
 /// (fonction SQL `providers_nearby` : uniquement les prestataires validés
 /// par l'administrateur et actuellement disponibles).
 class MatchingService {
+  static const double rayonCarteKm = 15;
+
   MatchingService();
 
   SupabaseClient get _sb => Supabase.instance.client;
@@ -28,7 +30,11 @@ class MatchingService {
     double longitude,
     double distanceMaxKm,
   ) async {
-    final List<Prestataire> tous = await _fetchPrestataires();
+    final List<Prestataire> tous = await _fetchPrestataires(
+      latitude,
+      longitude,
+      distanceMaxKm,
+    );
 
     final List<Prestataire> proches = tous.where((p) {
       final double dist = Geolocator.distanceBetween(
@@ -43,20 +49,24 @@ class MatchingService {
     return proches;
   }
 
-  /// Utilisé par l'accueil (carte globale) : tous les prestataires visibles,
-  /// disponibles ou non, sans filtre de distance.
-  Future<List<Prestataire>> obtenirTousLesPrestataires() {
-    return _fetchPrestataires();
-  }
-
   /// Carte d'ouverture de l'application.
   ///
-  /// - Connecté : fiches complètes (`providers_nearby`).
+  /// - Connecté : prestataires visibles autour de la position GPS (`providers_nearby`).
   /// - Visiteur : points anonymes (`providers_map_public`) — position, type et
   ///   disponibilité seulement. Nom, photo, téléphone, adresse et note restent
   ///   cachés tant que le visiteur n'a pas de compte.
-  Future<List<Prestataire>> obtenirPourCarte() async {
-    if (_sb.auth.currentSession != null) return _fetchPrestataires();
+  Future<List<Prestataire>> obtenirPourCarte({
+    double? latitude,
+    double? longitude,
+  }) async {
+    if (_sb.auth.currentSession != null) {
+      if (latitude == null || longitude == null) {
+        throw const MatchingException(
+          'La position GPS est requise pour rechercher les prestataires.',
+        );
+      }
+      return _fetchPrestataires(latitude, longitude, rayonCarteKm);
+    }
 
     try {
       final dynamic data = await _sb.rpc('providers_map_public');
@@ -95,9 +105,21 @@ class MatchingService {
     kind: p.kind,
   );
 
-  Future<List<Prestataire>> _fetchPrestataires() async {
+  Future<List<Prestataire>> _fetchPrestataires(
+    double latitude,
+    double longitude,
+    double radiusKm,
+  ) async {
     try {
-      final dynamic data = await _sb.rpc('providers_nearby');
+      final dynamic data = await _sb.rpc(
+        'providers_nearby',
+        params: {
+          'p_lat': latitude,
+          'p_lng': longitude,
+          'p_radius_km': radiusKm,
+          'p_limit': 150,
+        },
+      );
       if (data is! List) return const <Prestataire>[];
       return data
           .whereType<Map<dynamic, dynamic>>()

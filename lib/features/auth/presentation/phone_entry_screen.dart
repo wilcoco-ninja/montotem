@@ -93,7 +93,7 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen> {
   }
 
   Future<void> _seDeconnecter() async {
-    await _authService.signOut();
+    if (!await _authService.signOut()) return;
     if (!mounted) return;
     context.go(_porte);
   }

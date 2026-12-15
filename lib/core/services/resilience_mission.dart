@@ -80,30 +80,22 @@ class ResilienceMission {
   // Contact de mission (client ↔ prestataire, appel + message hors ligne)
   // ---------------------------------------------------------------------------
 
-  /// Enregistre le contact d'une mission : nom, téléphone et point exact
-  /// (lat/lng) — celui du client côté prestataire, celui du prestataire
-  /// côté client, ou le lieu fixe (atelier / garage / boutique).
+  /// Enregistre le nom et le point exact, jamais un numéro de téléphone.
   static Future<void> sauverContact(
     String missionId, {
     String? nom,
-    String? telephone,
     double? latitude,
     double? longitude,
   }) async {
     try {
       await LocalCache.instance.ecrire(
         cleContact(missionId),
-        jsonEncode({
-          'nom': ?nom,
-          'tel': ?telephone,
-          'lat': ?latitude,
-          'lng': ?longitude,
-        }),
+        jsonEncode({'nom': ?nom, 'lat': ?latitude, 'lng': ?longitude}),
       );
     } catch (_) {}
   }
 
-  /// Relit le contact en cache (appel `tel:` et écriture hors ligne).
+  /// Relit les coordonnées et le nom depuis le cache.
   static ContactMission? lireContact(String missionId) {
     final brut = LocalCache.instance.lire(cleContact(missionId));
     if (brut == null) return null;
@@ -111,7 +103,6 @@ class ResilienceMission {
       final j = jsonDecode(brut) as Map<String, dynamic>;
       return ContactMission(
         nom: j['nom'] as String?,
-        telephone: j['tel'] as String?,
         latitude: (j['lat'] as num?)?.toDouble(),
         longitude: (j['lng'] as num?)?.toDouble(),
       );
@@ -129,13 +120,11 @@ class ResilienceMission {
   static Future<void> sauverAtelier(
     String uid, {
     required String nom,
-    String? telephone,
     double? latitude,
     double? longitude,
   }) => sauverContact(
     cleAtelier(uid),
     nom: nom,
-    telephone: telephone,
     latitude: latitude,
     longitude: longitude,
   );
@@ -145,18 +134,11 @@ class ResilienceMission {
       lireContact(cleAtelier(uid));
 }
 
-/// Contact en cache : assez pour APPELER (téléphone), ÉCRIRE (outbox) et
-/// naviguer vers le point (coordonnées), même sans réseau.
+/// Contact en cache : nom et coordonnées, sans téléphone.
 class ContactMission {
-  const ContactMission({
-    this.nom,
-    this.telephone,
-    this.latitude,
-    this.longitude,
-  });
+  const ContactMission({this.nom, this.latitude, this.longitude});
 
   final String? nom;
-  final String? telephone;
   final double? latitude;
   final double? longitude;
 

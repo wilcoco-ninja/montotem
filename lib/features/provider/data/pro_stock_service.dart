@@ -365,17 +365,21 @@ class ProStockService {
           'Modification impossible pour le moment. Réessayez dans un instant.',
         );
       }
-      await OutboxService.instance.enregistrer(
-        kind: kindOutboxStock,
-        clientRequestId: reference,
-        payload: {
-          'action': 'definir',
-          'piece_code': pieceCode,
-          'etat': etat,
-          'quantite': quantite,
-          'req': reference,
-        },
-      );
+      try {
+        await OutboxService.instance.enregistrer(
+          kind: kindOutboxStock,
+          clientRequestId: reference,
+          payload: {
+            'action': 'definir',
+            'piece_code': pieceCode,
+            'etat': etat,
+            'quantite': quantite,
+            'req': reference,
+          },
+        );
+      } on OutboxException catch (e) {
+        return ResultatEcriture.echec(e.message);
+      }
       return ResultatEcriture.file;
     } on ProStockException catch (e) {
       return ResultatEcriture.echec(e.message);
@@ -434,17 +438,21 @@ class ProStockService {
           'Utilisation impossible pour le moment. Réessayez dans un instant.',
         );
       }
-      await OutboxService.instance.enregistrer(
-        kind: kindOutboxUtilisation,
-        clientRequestId: reference,
-        payload: {
-          'mission_id': missionId,
-          'piece_code': pieceCode,
-          'etat': etat,
-          'quantite': quantite,
-          'req': reference,
-        },
-      );
+      try {
+        await OutboxService.instance.enregistrer(
+          kind: kindOutboxUtilisation,
+          clientRequestId: reference,
+          payload: {
+            'mission_id': missionId,
+            'piece_code': pieceCode,
+            'etat': etat,
+            'quantite': quantite,
+            'req': reference,
+          },
+        );
+      } on OutboxException catch (e) {
+        return ResultatEcriture.echec(e.message);
+      }
       return ResultatEcriture.file;
     } on ProStockException catch (e) {
       // Refus serveur définitif (ex. stock insuffisant) : informé clairement,

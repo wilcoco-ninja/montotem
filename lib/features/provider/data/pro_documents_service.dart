@@ -606,11 +606,15 @@ class ProDocumentsService {
           'Envoi impossible pour le moment. Réessayez dans un instant.',
         );
       }
-      await OutboxService.instance.enregistrer(
-        kind: kindOutbox,
-        clientRequestId: reference,
-        payload: payload,
-      );
+      try {
+        await OutboxService.instance.enregistrer(
+          kind: kindOutbox,
+          clientRequestId: reference,
+          payload: payload,
+        );
+      } on OutboxException catch (e) {
+        return ResultatEnvoi.echec(e.message);
+      }
       return ResultatEnvoi.file;
     } on ProDocumentsException catch (e) {
       // Refus explicite du serveur : visible, jamais mis en file.

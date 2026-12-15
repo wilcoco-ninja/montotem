@@ -372,11 +372,15 @@ class ProCompteService {
           'Envoi impossible pour le moment. Réessayez dans un instant.',
         );
       }
-      await OutboxService.instance.enregistrer(
-        kind: kindOutboxDossier,
-        clientRequestId: reference,
-        payload: {'action': 'soumettre', 'req': reference},
-      );
+      try {
+        await OutboxService.instance.enregistrer(
+          kind: kindOutboxDossier,
+          clientRequestId: reference,
+          payload: {'action': 'soumettre', 'req': reference},
+        );
+      } on OutboxException catch (e) {
+        return ResultatDossier.echec(e.message);
+      }
       return ResultatDossier.file;
     } on ProCompteException catch (e) {
       // Refus serveur définitif (dossier refusé, suspendu…) : informé

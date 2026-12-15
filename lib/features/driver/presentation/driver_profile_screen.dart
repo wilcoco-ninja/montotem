@@ -175,7 +175,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
       ),
     );
     if (ok != true) return;
-    await AuthService().signOut();
+    if (!await AuthService().signOut()) return;
     if (!mounted) return;
     context.go('/login');
   }

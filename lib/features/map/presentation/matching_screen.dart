@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart'
     hide iconePourMetier;
 import 'package:montotem/features/auth/data/matching_service.dart';
@@ -19,6 +19,7 @@ class MatchingScreen extends StatefulWidget {
 
 class _MatchingScreenState extends State<MatchingScreen> {
   final MatchingService _matchingService = MatchingService();
+  final LocationService _locationService = LocationService();
 
   static const List<String> _categories = [
     'Tous',
@@ -46,9 +47,10 @@ class _MatchingScreenState extends State<MatchingScreen> {
       _errorMessage = null;
     });
     try {
+      final position = await _locationService.getCurrentLocation();
       final resultats = await _matchingService.trouverPrestatairesProches(
-        AppConstants.initialLatitude,
-        AppConstants.initialLongitude,
+        position.latitude,
+        position.longitude,
         AppConstants.defaultSearchRadiusKm,
       );
       if (!mounted) return;
@@ -56,7 +58,7 @@ class _MatchingScreenState extends State<MatchingScreen> {
         _prestatairesProches = resultats;
         _isLoading = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _errorMessage = 'Impossible de charger les prestataires.';
@@ -87,34 +89,6 @@ class _MatchingScreenState extends State<MatchingScreen> {
   List<Prestataire> get _resultatsFiltres => _prestatairesProches
       .where((p) => _correspondCategorie(p, _categorieSelectionnee))
       .toList();
-
-  Future<void> _appeler(Prestataire p) async {
-    if (p.telephone == null || p.telephone!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Numéro du prestataire indisponible')),
-      );
-      return;
-    }
-    final uri = Uri(scheme: 'tel', path: p.telephone);
-
-    try {
-      if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Impossible de lancer l\'appel sur cet appareil'),
-          ),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Aucune application téléphonique n\'a été trouvée'),
-        ),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -274,25 +248,10 @@ class _MatchingScreenState extends State<MatchingScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: 'Appeler',
-                  icon: Icons.call_outlined,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () => _appeler(p),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AppButton(
-                  label: 'Demander',
-                  icon: Icons.send_rounded,
-                  onPressed: () => context.push('/nouvelle-demande', extra: p),
-                ),
-              ),
-            ],
+          AppButton(
+            label: 'Demander',
+            icon: Icons.send_rounded,
+            onPressed: () => context.push('/nouvelle-demande', extra: p),
           ),
         ],
       ),

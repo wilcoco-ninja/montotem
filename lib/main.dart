@@ -30,6 +30,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/space_scope.dart';
 import 'core/utils/app_logger.dart';
 import 'core/widgets/sos_button.dart';
+import 'core/widgets/outbox_notification_host.dart';
 import 'core/widgets/survival_shell.dart';
 
 /// Bootstrap partagé : les apps lui injectent leurs routes et services.
@@ -466,7 +467,7 @@ class MonTotemApp extends StatelessWidget {
             disableAnimations: media.disableAnimations || power.ecoActive,
             textScaler: scalerContraint(media.textScaler, a11y.factor),
           ),
-          child: appContent,
+          child: OutboxNotificationHost(child: appContent),
         );
       },
     );

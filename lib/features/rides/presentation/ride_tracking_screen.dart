@@ -8,7 +8,6 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/features/rides/presentation/widgets/moyens_paiement_row.dart';
 
@@ -16,12 +15,14 @@ import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
 import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/core/services/routing_service.dart';
+import 'package:montotem/core/services/request_contact_service.dart';
 import 'package:montotem/core/state/machine_etats.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/request_contact_button.dart';
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/fun/presentation/widgets/carte_verification_conducteur.dart';
@@ -198,14 +199,11 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   }
 
   Future<void> _chargerRoute(Ride r) async {
-    // Résilience côté client : contact du conducteur/prestataire (nom,
-    // téléphone, point exact) et tracé complet en cache disque — appel
-    // `tel:` et suivi du trajet possibles même réseau coupé.
+    // Résilience côté client : nom et point exact, sans téléphone mis en cache.
     unawaited(
       ResilienceMission.sauverContact(
         r.id,
         nom: r.providerName,
-        telephone: r.providerPhone,
         latitude: r.pickup.latitude,
         longitude: r.pickup.longitude,
       ),
@@ -242,19 +240,6 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
         maxZoom: 16,
       ),
     );
-  }
-
-  Future<void> _appeler(String? phone) async {
-    final tel = phone?.replaceAll(RegExp(r'[^\d+]'), '');
-    if (tel == null || tel.isEmpty) {
-      _msg('Numéro pas encore disponible.');
-      return;
-    }
-    try {
-      await launchUrl(Uri(scheme: 'tel', path: tel));
-    } catch (_) {
-      if (mounted) _msg('Impossible de lancer l\'appel.');
-    }
   }
 
   Future<void> _copier(String texte) async {
@@ -327,9 +312,6 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
       photoUrl: (r.providerPhoto ?? '').trim().isEmpty ? null : r.providerPhoto,
       plaque: plaque.isNotEmpty ? plaque : identifiant,
       code: (r.otpCode ?? '').trim().isEmpty ? null : r.otpCode,
-      onAppeler: r.providerPhone == null
-          ? null
-          : () => _appeler(r.providerPhone),
     );
   }
 
@@ -575,6 +557,17 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
               ],
               const SizedBox(height: 12),
               ..._etat(r),
+              if (r.status == RideStatus.requested ||
+                  r.status.actif ||
+                  r.status == RideStatus.verifying ||
+                  r.status == RideStatus.completed) ...[
+                const SizedBox(height: 12),
+                RequestContactButton(
+                  type: RequestContactType.course,
+                  requestId: r.id,
+                  accepted: r.status != RideStatus.requested,
+                ),
+              ],
               // Item 4 — pendant l'approche : espace d'apaisement léger
               // (sondages + blagues/devinettes). Dès que le conducteur passe
               // sous les 100 m (ou est arrivé) : fermeture automatique du
@@ -744,14 +737,6 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                     ],
                   ),
                 ),
-                if (r.providerPhone != null &&
-                    r.status != RideStatus.inProgress)
-                  IconButton.filledTonal(
-                    iconSize: 26,
-                    tooltip: 'Appeler le conducteur',
-                    icon: const Icon(Icons.call_rounded),
-                    onPressed: () => _appeler(r.providerPhone),
-                  ),
               ],
             ),
           ),

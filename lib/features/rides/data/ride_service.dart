@@ -41,6 +41,22 @@ class RideService {
     }
   }
 
+  Future<void> _enregistrerOutbox({
+    required String kind,
+    required String clientRequestId,
+    required Map<String, dynamic> payload,
+  }) async {
+    try {
+      await OutboxService.instance.enregistrer(
+        kind: kind,
+        clientRequestId: clientRequestId,
+        payload: payload,
+      );
+    } on OutboxException catch (e) {
+      throw RideException(e.message);
+    }
+  }
+
   /// Cree une demande de course et retourne son identifiant. Hors ligne :
   /// la demande est rangee dans l'outbox et envoyee au retour du reseau.
   Future<String> creer({
@@ -53,7 +69,7 @@ class RideService {
   }) async {
     if (await OutboxService.reseauIndisponible()) {
       final reference = OutboxService.nouvelleReference('ride');
-      await OutboxService.instance.enregistrer(
+      await _enregistrerOutbox(
         kind: 'create_ride',
         clientRequestId: reference,
         payload: {
@@ -198,7 +214,7 @@ class RideService {
     String? motif,
   }) async {
     if (await OutboxService.reseauIndisponible()) {
-      await OutboxService.instance.enregistrer(
+      await _enregistrerOutbox(
         kind: 'ride_action',
         clientRequestId: OutboxService.cleAction('ride', id, action),
         payload: {
@@ -262,7 +278,7 @@ class RideService {
   /// file (clé unique par course) et envoi au retour du réseau.
   Future<String> confirmerFin(String id, String code) async {
     if (await OutboxService.reseauIndisponible()) {
-      await OutboxService.instance.enregistrer(
+      await _enregistrerOutbox(
         kind: 'ride_confirm_otp',
         clientRequestId: OutboxService.cleAction('ride', id, 'confirm-otp'),
         payload: {'id': id, 'code': code},
@@ -302,7 +318,7 @@ class RideService {
   /// au retour du réseau ; les points ne sont alors pas connus (0).
   Future<int> laisserAvis(String id, int etoiles, String? commentaire) async {
     if (await OutboxService.reseauIndisponible()) {
-      await OutboxService.instance.enregistrer(
+      await _enregistrerOutbox(
         kind: 'ride_avis',
         clientRequestId: OutboxService.cleAction('ride', id, 'avis'),
         payload: {'id': id, 'etoiles': etoiles, 'commentaire': commentaire},

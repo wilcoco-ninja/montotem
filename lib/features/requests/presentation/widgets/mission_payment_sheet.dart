@@ -67,7 +67,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
     super.initState();
     _methodes = [if (_momo != null) _momo!.methode, PayMethod.especes];
     _methode = _methodes.first;
-    _phone = TextEditingController(text: widget.mission.clientPhone ?? '');
+    _phone = TextEditingController();
   }
 
   @override

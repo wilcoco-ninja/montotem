@@ -9,7 +9,6 @@ import '../../../../core/widgets/app_button.dart';
 /// Les actions qui nécessitent un compte.
 enum GatedAction {
   contacter,
-  appeler,
   rendezVous,
 
   /// Voir les infos d'un prestataire ou d'un service prestataire.
@@ -25,7 +24,6 @@ enum GatedAction {
 extension on GatedAction {
   String get titre => switch (this) {
     GatedAction.contacter => 'Pour contacter ce réparateur',
-    GatedAction.appeler => 'Pour appeler ce réparateur',
     GatedAction.rendezVous => 'Pour prendre rendez-vous',
     GatedAction.voirInfos => 'Pour voir les infos du prestataire',
     GatedAction.course => 'Pour commander votre course',

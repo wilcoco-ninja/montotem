@@ -5,17 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../offline/outbox_service.dart';
 import '../theme/app_colors.dart';
 
-/// Bandeau « résilience hors ligne » — preuve visible et rassurante que
-/// RIEN n'est perdu : les actions enregistrées dans la boîte d'envoi
-/// locale (outbox) partiront dès le retour du réseau.
+/// Bandeau « résilience hors ligne » pour les actions associées au compte.
 ///
 /// Principes respectés :
 ///  - divulgation progressive : le bandeau N'APPARAÎT que s'il y a des
 ///    actions en attente (compteur > 0) ; sinon il disparaît entièrement ;
 ///  - non bloquant : il n'intercepte aucun geste et n'occupe qu'une
 ///    fine bande sous les bannières contextuelles ;
-///  - rassurant : le libellé dit explicitement que l'app reste utilisable
-///    et que l'envoi reprendra automatiquement.
+///  - les actions qui atteignent la limite d'essais proposent une relance.
 ///
 /// À poser au-dessus d'une carte ou sous la barre de statut d'un cockpit.
 class BandeauHorsLigne extends StatefulWidget {
@@ -28,14 +25,22 @@ class BandeauHorsLigne extends StatefulWidget {
 class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
   StreamSubscription<int>? _souscription;
   int _attente = 0;
+  int _echecsManuels = 0;
+  bool _reessaiEnCours = false;
 
   @override
   void initState() {
     super.initState();
     final outbox = OutboxService.instance;
     _attente = outbox.nombreEnAttente();
+    _echecsManuels = outbox.nombreEchecsManuels();
     _souscription = outbox.nombreAttenteStream.listen((n) {
-      if (mounted && n != _attente) setState(() => _attente = n);
+      if (mounted) {
+        setState(() {
+          _attente = n;
+          _echecsManuels = outbox.nombreEchecsManuels();
+        });
+      }
     });
   }
 
@@ -43,6 +48,20 @@ class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
   void dispose() {
     unawaited(_souscription?.cancel());
     super.dispose();
+  }
+
+  Future<void> _reessayer() async {
+    setState(() => _reessaiEnCours = true);
+    try {
+      await OutboxService.instance.reessayerTousManuellement();
+    } on OutboxException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _reessaiEnCours = false);
+    }
   }
 
   @override
@@ -89,16 +108,29 @@ class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
                         color: encre,
                       ),
                     ),
-                    const TextSpan(
-                      text:
-                          ' — enregistrée(s) sur votre téléphone. '
-                          'Elles partiront dès le retour du réseau ; '
-                          'continuez à utiliser l’app.',
+                    TextSpan(
+                      text: _echecsManuels > 0
+                          ? ' — $_echecsManuels action(s) nécessitent un '
+                                'nouvel essai manuel.'
+                          : ' — enregistrée(s) sur votre téléphone. '
+                                'Elles partiront dès le retour du réseau ; '
+                                'continuez à utiliser l’app.',
                     ),
                   ],
                 ),
               ),
             ),
+            if (_echecsManuels > 0)
+              TextButton(
+                onPressed: _reessaiEnCours ? null : _reessayer,
+                child: _reessaiEnCours
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Réessayer'),
+              ),
           ],
         ),
       ),

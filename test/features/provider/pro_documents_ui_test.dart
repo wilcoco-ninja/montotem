@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -245,6 +246,9 @@ void main() {
 
     setUpAll(() async {
       repertoire = await Directory.systemTemp.createTemp('montotem_r3_test');
+      OutboxService.instance.definirFournisseurComptePourTests(
+        () => 'provider-test',
+      );
       await OutboxService.instance.initPourTests(repertoire.path);
       OutboxService.instance.enregistrerHandler(
         ProDocumentsService.kindOutbox,

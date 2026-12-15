@@ -123,7 +123,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       ),
     );
     if (confirme != true) return;
-    await _authService.signOut();
+    if (!await _authService.signOut()) return;
     if (!mounted) return;
     context.go('/login');
   }

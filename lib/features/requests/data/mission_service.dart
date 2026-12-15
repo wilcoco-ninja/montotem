@@ -36,6 +36,22 @@ class MissionService {
     }
   }
 
+  Future<void> _enregistrerOutbox({
+    required String kind,
+    required String clientRequestId,
+    required Map<String, dynamic> payload,
+  }) async {
+    try {
+      await OutboxService.instance.enregistrer(
+        kind: kind,
+        clientRequestId: clientRequestId,
+        payload: payload,
+      );
+    } on OutboxException catch (e) {
+      throw MissionException(e.message);
+    }
+  }
+
   Future<List<Mission>> mesMissions() => _run(() async {
     final data = await _sb.rpc('my_missions');
     return (data as List)
@@ -115,7 +131,7 @@ class MissionService {
   }) async {
     if (await OutboxService.reseauIndisponible()) {
       final reference = OutboxService.nouvelleReference('mission');
-      await OutboxService.instance.enregistrer(
+      await _enregistrerOutbox(
         kind: 'create_mission',
         clientRequestId: reference,
         payload: {
@@ -198,7 +214,7 @@ class MissionService {
   /// idempotence au rejeu) et partira au retour du réseau.
   Future<void> agir(String id, String action) async {
     if (await OutboxService.reseauIndisponible()) {
-      await OutboxService.instance.enregistrer(
+      await _enregistrerOutbox(
         kind: 'mission_action',
         clientRequestId: OutboxService.cleAction('mission', id, action),
         payload: {'id': id, 'action': action},
@@ -245,7 +261,7 @@ class MissionService {
   /// du réseau.
   Future<void> annuler(String id, {String? motif}) async {
     if (await OutboxService.reseauIndisponible()) {
-      await OutboxService.instance.enregistrer(
+      await _enregistrerOutbox(
         kind: 'mission_cancel',
         clientRequestId: OutboxService.cleAction('mission', id, 'annuler'),
         payload: {'id': id, 'motif': motif},
@@ -282,7 +298,7 @@ class MissionService {
   /// l'utilisateur peut toujours écrire, même avec un signal minimal.
   Future<void> envoyerMessage(String id, String texte) async {
     if (await OutboxService.reseauIndisponible()) {
-      await OutboxService.instance.enregistrer(
+      await _enregistrerOutbox(
         kind: 'mission_message',
         clientRequestId: OutboxService.cleAction(
           'mission',
@@ -327,7 +343,7 @@ class MissionService {
   /// alors pas connus (0).
   Future<int> laisserAvis(String id, int etoiles, String? commentaire) async {
     if (await OutboxService.reseauIndisponible()) {
-      await OutboxService.instance.enregistrer(
+      await _enregistrerOutbox(
         kind: 'mission_avis',
         clientRequestId: OutboxService.cleAction('mission', id, 'avis'),
         payload: {'id': id, 'etoiles': etoiles, 'commentaire': commentaire},

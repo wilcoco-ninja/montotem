@@ -96,7 +96,7 @@ class ClientProfileService {
     }
   }
 
-  Future<void> deconnecter() => AuthService().signOut();
+  Future<bool> deconnecter() => AuthService().signOut();
 
   /// Suppression du compte depuis l'application (conformité Google Play /
   /// App Store et loi n° 2017-20 — APDP, Bénin).
@@ -104,9 +104,12 @@ class ClientProfileService {
   /// La RPC serveur `supprimer_mon_compte` anonymise le profil, purge les
   /// jetons de notification et révoque les sessions ; la session locale est
   /// ensuite fermée.
-  Future<void> supprimerCompte() async {
+  Future<bool> supprimerCompte() async {
+    final auth = AuthService();
+    if (!await auth.confirmerDeconnexionOutbox()) return false;
     await _sb.rpc('supprimer_mon_compte');
-    await AuthService().signOut();
+    await auth.signOut(outboxDejaConfirmee: true);
+    return true;
   }
 
   /// Photo de profil : photo du compte email en priorite.

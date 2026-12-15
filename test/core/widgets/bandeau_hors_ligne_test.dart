@@ -14,6 +14,7 @@ void main() {
 
   setUpAll(() async {
     repertoire = await Directory.systemTemp.createTemp('montotem_bandeau_test');
+    OutboxService.instance.definirFournisseurComptePourTests(() => 'user-1');
     await OutboxService.instance.initPourTests(repertoire.path);
   });
 

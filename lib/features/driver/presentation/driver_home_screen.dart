@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/map/gps_adaptatif.dart';
@@ -1052,13 +1051,6 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               ),
               const SizedBox(width: 8),
               _actionRapide(
-                icon: Icons.call_rounded,
-                label: 'Appeler',
-                enabled: r.clientPhone != null,
-                onTap: () => unawaited(_appeler(r.clientPhone)),
-              ),
-              const SizedBox(width: 8),
-              _actionRapide(
                 icon: Icons.emergency_rounded,
                 label: 'SOS',
                 onTap: () => unawaited(context.push('/sos')),
@@ -1113,18 +1105,5 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         ),
       ),
     );
-  }
-
-  Future<void> _appeler(String? phone) async {
-    final tel = phone?.replaceAll(RegExp(r'[^\d+]'), '');
-    if (tel == null || tel.isEmpty) {
-      _msg('Numéro du client indisponible.');
-      return;
-    }
-    try {
-      await launchUrl(Uri(scheme: 'tel', path: tel));
-    } catch (_) {
-      _msg('Impossible de lancer l\'appel.');
-    }
   }
 }

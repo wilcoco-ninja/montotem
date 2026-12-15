@@ -2,12 +2,14 @@ import 'dart:developer' as developer;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide MultipartFile;
 
 import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/models/app_user.dart';
 import 'package:montotem/core/notifications/push_service.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/core/router/app_router.dart';
 import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/core/utils/app_logger.dart';
 
@@ -432,24 +434,53 @@ class AuthService {
   String? get currentUserId => _sb.auth.currentUser?.id;
   String? get currentEmail => _sb.auth.currentUser?.email;
 
-  Future<void> signOut() async {
-    if (AppFlavor.current.isAdmin) {
-      await _sb.auth.signOut();
-      return;
-    }
+  Future<bool> confirmerDeconnexionOutbox() async {
+    final attente = OutboxService.instance.nombreEnAttente();
+    if (attente == 0) return true;
 
-    var nettoyageEchoue = false;
-    try {
-      await OutboxService.instance.clear();
-    } catch (e, stackTrace) {
-      nettoyageEchoue = true;
-      developer.log(
-        'Vidage de l\'outbox échoué',
-        error: e,
-        stackTrace: stackTrace,
-        name: 'AuthService',
+    final context = AppRouter.navigatorKey.currentContext;
+    if (context == null) {
+      throw const ApiException(
+        'Impossible de confirmer la déconnexion avec des actions en attente.',
       );
     }
+
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Actions hors ligne en attente'),
+            content: Text(
+              '$attente action(s) sont encore enregistrées sur ce téléphone. '
+              'Elles resteront associées à ce compte et ne seront envoyées '
+              'qu’après une reconnexion à celui-ci. Voulez-vous vous déconnecter ?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Rester connecté'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Se déconnecter'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<bool> signOut({bool outboxDejaConfirmee = false}) async {
+    if (AppFlavor.current.isAdmin) {
+      await _sb.auth.signOut();
+      return true;
+    }
+
+    if (!outboxDejaConfirmee && !await confirmerDeconnexionOutbox()) {
+      return false;
+    }
+    await OutboxService.instance.attendreTraitementEnCours();
+
+    var nettoyageEchoue = false;
     try {
       await LocalCache.instance.clearUserData();
     } catch (e, stackTrace) {
@@ -480,6 +511,7 @@ class AuthService {
         'de compte.',
       );
     }
+    return true;
   }
 
   // ===========================================================================
@@ -739,7 +771,9 @@ class AuthService {
     }
   }
 
-  Future<void> signOutAdmin() => signOut();
+  Future<void> signOutAdmin() async {
+    await signOut();
+  }
 
   /// Change l'e-mail (ancien « pseudo ») et/ou le mot de passe de l'admin.
   /// Le mot de passe actuel est revérifié avant toute modification.

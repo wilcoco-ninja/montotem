@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_button.dart';
@@ -18,8 +17,8 @@ const _libellesVehicules = {
 };
 
 /// Fiche détail d'un prestataire (visiteurs inclus) : services, grille
-/// tarifaire, frais de déplacement estimés, itinéraire. Contacter / Appeler /
-/// Prendre RDV passent par [requireAuth].
+/// tarifaire, frais de déplacement estimés, itinéraire. Contacter et Prendre
+/// RDV passent par [requireAuth].
 class ProviderDetailSheet extends StatefulWidget {
   const ProviderDetailSheet({
     super.key,
@@ -54,18 +53,6 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
   }
 
   void _recharger() => setState(() => _fiche = _service.obtenirFiche(_p.id));
-
-  Future<void> _appeler() async {
-    final tel = _p.telephone?.replaceAll(RegExp(r'\s+'), '');
-    if (tel == null || tel.isEmpty) return;
-    try {
-      if (await launchUrl(Uri(scheme: 'tel', path: tel))) return;
-    } catch (_) {}
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Impossible de lancer l\'appel.')),
-    );
-  }
 
   void _demander() {
     final router = GoRouter.of(context);
@@ -198,30 +185,11 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                 onPressed: () => _protege(GatedAction.contacter, _demander),
               ),
               const SizedBox(height: 10),
-              Row(
-                children: [
-                  if (_p.telephone != null && _p.telephone!.isNotEmpty) ...[
-                    Expanded(
-                      child: AppButton(
-                        label: 'Appeler',
-                        icon: Icons.call_outlined,
-                        variant: AppButtonVariant.secondary,
-                        onPressed: () =>
-                            _protege(GatedAction.appeler, _appeler),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: AppButton(
-                      label: 'Prendre RDV',
-                      icon: Icons.event_available_outlined,
-                      variant: AppButtonVariant.secondary,
-                      onPressed: () =>
-                          _protege(GatedAction.rendezVous, _demander),
-                    ),
-                  ),
-                ],
+              AppButton(
+                label: 'Prendre RDV',
+                icon: Icons.event_available_outlined,
+                variant: AppButtonVariant.secondary,
+                onPressed: () => _protege(GatedAction.rendezVous, _demander),
               ),
             ],
           ),

@@ -65,7 +65,6 @@ class SosPrestataire {
     required this.competences,
     required this.habilitations,
     this.businessName,
-    this.telephone,
     this.noteMoyenne = 0,
     this.rayonMaxKm = 15,
     // R4 — badges de compatibilité (null = flag désactivé / mode v1 :
@@ -80,7 +79,6 @@ class SosPrestataire {
   final String nom;
   final String? businessName;
   final String metier;
-  final String? telephone;
   final double noteMoyenne;
   final double distanceKm;
   final int rayonMaxKm;
@@ -117,7 +115,6 @@ class SosPrestataire {
     nom: nom,
     businessName: businessName,
     metier: metier,
-    telephone: telephone,
     noteMoyenne: noteMoyenne,
     distanceKm: distanceKm,
     rayonMaxKm: rayonMaxKm,
@@ -191,7 +188,6 @@ class SosIntervention {
     this.events = const [],
     this.avis,
     this.contactName,
-    this.contactPhone,
   });
 
   factory SosIntervention.fromJson(Map<String, dynamic> j) {
@@ -222,7 +218,6 @@ class SosIntervention {
           ? SosAvis.fromJson(Map<String, dynamic>.from(avisJson))
           : null,
       contactName: j['contact_name'] as String?,
-      contactPhone: j['contact_phone'] as String?,
     );
   }
 
@@ -241,7 +236,6 @@ class SosIntervention {
   final List<SosEventJournal> events;
   final SosAvis? avis;
   final String? contactName;
-  final String? contactPhone;
 }
 
 /// Ligne du journal (mission_events) d'une intervention.
@@ -476,7 +470,6 @@ class SosService {
         nom: '${j['nom'] ?? 'Prestataire'}',
         businessName: j['business_name'] as String?,
         metier: '${j['metier'] ?? ''}',
-        telephone: j['telephone'] as String?,
         noteMoyenne: (j['note_moyenne'] as num?)?.toDouble() ?? 0,
         distanceKm: (j['distance_km'] as num?)?.toDouble() ?? 0,
         rayonMaxKm: (j['rayon_max_km'] as num?)?.toInt() ?? 15,
@@ -614,20 +607,20 @@ class SosService {
     try {
       final id = await _sb
           .rpc(
-          'sos_demander_intervention',
-          params: {
-            'p_vehicule': vehicule.code,
-            'p_panne': panne.code,
-            'p_lat': latitude,
-            'p_lng': longitude,
-            'p_prestataire': prestataireId,
-            'p_niveau_securite': niveau?.code,
-            'p_repere_local': repereLocal,
-            'p_description': (description ?? '').trim().isEmpty
-                ? null
-                : (description ?? '').trim(),
-          },
-        )
+            'sos_demander_intervention',
+            params: {
+              'p_vehicule': vehicule.code,
+              'p_panne': panne.code,
+              'p_lat': latitude,
+              'p_lng': longitude,
+              'p_prestataire': prestataireId,
+              'p_niveau_securite': niveau?.code,
+              'p_repere_local': repereLocal,
+              'p_description': (description ?? '').trim().isEmpty
+                  ? null
+                  : (description ?? '').trim(),
+            },
+          )
           .timeout(_delaiAppel);
       return '$id';
     } catch (e) {

@@ -85,7 +85,9 @@ class DoorService {
     }
 
     if (p.role == 'provider') {
-      await AuthService().signOut();
+      if (!await AuthService().signOut()) {
+        throw const DoorException('Déconnexion annulée.');
+      }
       throw const DoorMismatch(
         message:
             'Ce compte est un compte prestataire. '
@@ -95,7 +97,9 @@ class DoorService {
       );
     }
     if (p.role == 'admin') {
-      await AuthService().signOut();
+      if (!await AuthService().signOut()) {
+        throw const DoorException('Déconnexion annulée.');
+      }
       throw const DoorMismatch(
         message:
             'Ce compte est un compte d\'administration. '
@@ -159,7 +163,9 @@ class DoorService {
                   ? '/register/driver'
                   : '/register/provider/depannage');
       case 'admin':
-        await AuthService().signOut();
+        if (!await AuthService().signOut()) {
+          throw const DoorException('Déconnexion annulée.');
+        }
         throw const DoorMismatch(
           message:
               'Ce compte est un compte d\'administration. '
@@ -175,7 +181,9 @@ class DoorService {
               ? '/register/driver'
               : '/register/provider/depannage';
         }
-        await AuthService().signOut();
+        if (!await AuthService().signOut()) {
+          throw const DoorException('Déconnexion annulée.');
+        }
         throw const DoorMismatch(
           message:
               'Ce compte est un compte client. '

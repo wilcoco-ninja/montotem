@@ -151,7 +151,7 @@ class _MesDemandesScreenState extends State<MesDemandesScreen> {
                         icon: Icons.build_circle_outlined,
                         title: 'Trouver un dépanneur',
                         subtitle: 'Mécaniciens, vulcanisateurs, essence…',
-                        onTap: () => context.push('/matching'),
+                        onTap: () => context.go('/'),
                       ),
                     ],
                   ),

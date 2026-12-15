@@ -8,7 +8,6 @@ import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/widgets/sos_button.dart';
 
@@ -16,6 +15,7 @@ import '../../../core/map/gps_adaptatif.dart';
 import '../../../core/offline/outbox_service.dart';
 import '../../../core/power/ecran_suivi_actif.dart';
 import '../../../core/services/routing_service.dart';
+import '../../../core/services/request_contact_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/totem_palette.dart';
 import '../../../core/tracking/suivi_premier_plan.dart';
@@ -23,6 +23,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/travel_fee.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_ui.dart';
+import '../../../core/widgets/request_contact_button.dart';
 
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
@@ -129,7 +130,6 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         ResilienceMission.sauverContact(
           widget.missionId,
           nom: m.clientName,
-          telephone: m.clientPhone,
           latitude: m.clientPoint.latitude,
           longitude: m.clientPoint.longitude,
         ),
@@ -336,16 +336,6 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
       } finally {
         if (mounted) setState(() => _busy = false);
       }
-    }
-  }
-
-  Future<void> _appeler(String? phone) async {
-    final tel = phone?.replaceAll(RegExp(r'[^\d+]'), '');
-    if (tel == null || tel.isEmpty) return;
-    try {
-      await launchUrl(Uri(scheme: 'tel', path: tel));
-    } catch (_) {
-      if (mounted) _msg('Impossible de lancer l\'appel.');
     }
   }
 
@@ -822,46 +812,55 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
 
   Widget _carteClient(Mission m) {
     final scheme = Theme.of(context).colorScheme;
-    final peutAppeler = m.clientPhone != null && !m.status.termine;
     final peutDiscuter = !m.status.termine && m.status != MissionStatus.pending;
+    final acceptee = m.status.actif || m.status == MissionStatus.completed;
 
     return SoftCard(
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.person_rounded, color: scheme.primary, size: 30),
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.person_rounded,
+                  color: scheme.primary,
+                  size: 30,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  m.clientName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (peutDiscuter)
+                IconButton.filledTonal(
+                  iconSize: 26,
+                  tooltip: 'Discuter avec le client',
+                  icon: const Icon(Icons.chat_bubble_outline_rounded),
+                  onPressed: () => showMissionChatSheet(context, m.id),
+                ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              m.clientName,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-          ),
-          if (peutDiscuter) ...[
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              iconSize: 26,
-              tooltip: 'Discuter avec le client',
-              icon: const Icon(Icons.chat_bubble_outline_rounded),
-              onPressed: () => showMissionChatSheet(context, m.id),
-            ),
-          ],
-          if (peutAppeler) ...[
-            const SizedBox(width: 8),
-            IconButton.filled(
-              iconSize: 26,
-              tooltip: 'Appeler le client',
-              icon: const Icon(Icons.call_rounded),
-              onPressed: () => _appeler(m.clientPhone),
+          if (m.status == MissionStatus.pending || acceptee) ...[
+            const SizedBox(height: 12),
+            RequestContactButton(
+              type: RequestContactType.mission,
+              requestId: m.id,
+              accepted: acceptee,
             ),
           ],
         ],

@@ -7,12 +7,12 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/map/gps_adaptatif.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
 import 'package:montotem/core/services/resilience_mission.dart';
+import 'package:montotem/core/services/request_contact_service.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
@@ -20,6 +20,7 @@ import 'package:montotem/core/tracking/suivi_premier_plan.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/request_contact_button.dart';
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/emergency/data/emergency_actions.dart'
@@ -131,7 +132,6 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
         ResilienceMission.sauverContact(
           widget.rideId,
           nom: r.clientName,
-          telephone: r.clientPhone,
           latitude: r.pickup.latitude,
           longitude: r.pickup.longitude,
         ),
@@ -341,16 +341,6 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       if (mounted) _msg(e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _appeler(String? phone) async {
-    final tel = phone?.replaceAll(RegExp(r'[^\d+]'), '');
-    if (tel == null || tel.isEmpty) return;
-    try {
-      await launchUrl(Uri(scheme: 'tel', path: tel));
-    } catch (_) {
-      if (mounted) _msg('Impossible de lancer l\'appel.');
     }
   }
 
@@ -594,14 +584,15 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
                 icon: Icons.person_outline_rounded,
                 label: 'Client',
                 value: r.clientName,
-                trailing: (r.clientPhone != null && !r.status.termine)
-                    ? IconButton.filledTonal(
-                        icon: const Icon(Icons.call_rounded),
-                        tooltip: 'Appeler le client',
-                        onPressed: () => _appeler(r.clientPhone),
-                      )
-                    : null,
               ),
+              if (r.status == RideStatus.requested ||
+                  r.status.actif ||
+                  r.status == RideStatus.completed)
+                RequestContactButton(
+                  type: RequestContactType.course,
+                  requestId: r.id,
+                  accepted: r.status.actif || r.status == RideStatus.completed,
+                ),
               InfoRow(
                 icon: Icons.trip_origin_rounded,
                 label: 'Départ',

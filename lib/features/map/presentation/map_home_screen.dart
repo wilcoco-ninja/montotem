@@ -212,7 +212,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
       if (!mounted) return;
       setState(() => _selectedId = null);
-      unawaited(_chargerDonnees(silencieux: true));
+      if (_connecte && !_positionReelle) {
+        unawaited(_localiser());
+      } else {
+        unawaited(_chargerDonnees(silencieux: true));
+      }
       unawaited(_chargerCourse());
     });
     // Course active : bannière d'accueil.
@@ -244,9 +248,23 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     if (!silencieux) {
       setState(() => _isLoading = true);
     }
+    if (_connecte && !_positionReelle) {
+      if (mounted) {
+        setState(() {
+          _tous = [];
+          _vehicules = const {};
+          _recalculer();
+          _isLoading = false;
+        });
+      }
+      return;
+    }
     try {
       final resultats = await Future.wait([
-        _matchingService.obtenirPourCarte(),
+        _matchingService.obtenirPourCarte(
+          latitude: _userPosition.latitude,
+          longitude: _userPosition.longitude,
+        ),
         _chargerVehicules(),
       ]).timeout(const Duration(seconds: 8));
       if (!mounted) return;
@@ -311,6 +329,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         _positionReelle = true;
         _recalculer();
       });
+      if (_connecte) unawaited(_chargerDonnees(silencieux: true));
       unawaited(_chargerNomPosition(_userPosition));
       if (_isMapReady) {
         _mapController.move(_userPosition, AppConstants.defaultZoom);
@@ -824,7 +843,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
     );
     if (ok != true) return;
     try {
-      await AuthService().signOut();
+      if (!await AuthService().signOut()) return;
       if (mounted) _msg('Vous êtes déconnecté.');
     } catch (_) {
       if (mounted) _msg('Déconnexion impossible. Réessayez.');

@@ -1,64 +1,32 @@
-# Environnement et MCP
+# Fichiers d'environnement et secrets locaux
 .env
 .env.*
-!.env.example
-assets/.env
-*.env
-.mcp.json
-.vscode/
-!.vscode/mcp.json
-.vscode/mcp.json
-
-# Dépendances
-node_modules/
-
-# Flutter/Dart
+!.env.staging.example
+!.env.prod.example
+env/*.local.json
+*.sql.dump
+schema_*.sql
+diff_*.txt
+*_migration_log.txt
+# Flutter / Dart
 .dart_tool/
-build/
-.flutter-plugins
 .flutter-plugins-dependencies
 .packages
+.pub-cache/
+.pub/
+.widget_preview/
+build/
+android/build/
+android/.gradle/
+android/local.properties
+flutter_*.log
 
 # IDE
-.vs/
 .idea/
+.vs/
+.vscode/
 *.iml
 
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-*.log
-
-# Backups locaux
-*.bak
+# Outils locaux
+.mcp.json
 backups/
-
-# Scripts de diagnostic jetables
-fix_*.ps1
-apply_*.ps1
-create_*.ps1
-
-# NB : le dossier web/ EST versionné (configuration de l'hôte web,
-# indispensable à `flutter run -d chrome`). Les artefacts de build web
-# vont dans build/ (ignoré ci-dessus).
-
-# Environnement et clés de signature Android
-env/*.json
-!env/*.example.json
-android/app/src/*/google-services.json
-*.jks
-*.keystore
-key.properties
-
-# Base locale et rapports d'audit
-db.sqlite3
-SECURITY-REVIEW*.md
-gitleaks-report.json
-
-# Widget Preview related
-.widget_preview/
-docs/audit/
-
-docs/audit/

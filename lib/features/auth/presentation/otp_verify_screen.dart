@@ -138,7 +138,7 @@ class _OtpVerifyScreenState extends State<OtpVerifyScreen> {
   }
 
   Future<void> _annuler() async {
-    await _authService.signOut();
+    if (!await _authService.signOut()) return;
     if (!mounted) return;
     context.go(
       widget.role == RegistrationRole.provider ? '/pro/login' : '/login',

@@ -95,10 +95,7 @@ class _EmailOtpVerifyScreenState extends State<EmailOtpVerifyScreen> {
       await _service.verifyEmailOtp(widget.email, code);
       if (!mounted) return;
       context.go(
-        RouteContinuation.append(
-          '/register/client',
-          widget.pendingDestination,
-        ),
+        RouteContinuation.append('/register/client', widget.pendingDestination),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -148,7 +145,7 @@ class _EmailOtpVerifyScreenState extends State<EmailOtpVerifyScreen> {
   Future<void> _retour() async {
     PendingSosRequestStore.instance.clear();
     RouteContinuation.clearPending();
-    await _service.signOut();
+    if (!await _service.signOut()) return;
     if (!mounted) return;
     context.go('/login');
   }

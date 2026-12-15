@@ -62,8 +62,8 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
 
     if (ok != true) return;
 
-    // Déconnexion centralisée: Supabase, push, cache et outbox.
-    await AuthService().signOut();
+    // La file outbox est conservée et reste liée à ce compte.
+    if (!await AuthService().signOut()) return;
 
     if (!mounted) return;
 
@@ -108,7 +108,10 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
 
     setState(() => _loading = true);
     try {
-      await _service.supprimerCompte();
+      if (!await _service.supprimerCompte()) {
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
       if (!mounted) return;
       context.go('/');
     } on PostgrestException catch (e) {

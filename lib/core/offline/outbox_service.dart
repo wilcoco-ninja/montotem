@@ -6,6 +6,32 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:montotem/core/storage/hive_securisee.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class OutboxException implements Exception {
+  const OutboxException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class OutboxNotification {
+  const OutboxNotification({
+    required this.id,
+    required this.accountId,
+    required this.requestId,
+    required this.message,
+    required this.retryable,
+  });
+
+  final String id;
+  final String accountId;
+  final String requestId;
+  final String message;
+  final bool retryable;
+}
 
 /// File d'attente hors ligne (outbox) pour le reseau mobile instable (3G).
 ///
@@ -35,25 +61,32 @@ class OutboxService {
 
   static const String _nomBoite = 'montotem_outbox';
 
-  /// Au-dela de 6 tentatives reseau echouees, la tache devient consultable
-  /// mais n'est plus rejouee seule : elle evitera de peser sans fin sur la
-  /// batterie et les donnees mobiles.
+  /// Après six échecs réseau, une action attend un nouvel essai manuel.
   static const int _essaisMax = 6;
 
   static int _aleatoire = 0;
 
   Box<String>? _boite;
   StreamSubscription<dynamic>? _reseauSouscription;
+  StreamSubscription<AuthState>? _authSouscription;
   final Map<String, Future<bool> Function(Map<String, dynamic>)> _handlers =
       <String, Future<bool> Function(Map<String, dynamic>)>{};
   final StreamController<int> _compteur = StreamController<int>.broadcast();
+  final StreamController<OutboxNotification> _notifications =
+      StreamController<OutboxNotification>.broadcast();
+  final List<OutboxNotification> _notificationsEnAttente =
+      <OutboxNotification>[];
   Future<int>? _traitementEnCours;
   Future<void>? _vidageEnCours;
   bool _effacementEnCours = false;
+  String? Function() _fournisseurCompte = _compteSupabase;
+  int _prochainIdNotification = 0;
+  String? _cheminTests;
 
   bool get pret => _boite != null && _boite!.isOpen;
 
-  bool get ecouteActive => _reseauSouscription != null;
+  bool get ecouteActive =>
+      _reseauSouscription != null || _authSouscription != null;
 
   Future<void> init() async {
     if (pret) return;
@@ -63,38 +96,67 @@ class OutboxService {
       if (chiffrement == null) {
         throw StateError('Chiffrement Hive outbox indisponible');
       }
-      try {
-        _boite = await Hive.openBox<String>(
-          _nomBoite,
-          encryptionCipher: chiffrement,
-        );
-      } catch (e, stackTrace) {
-        developer.log(
-          'Ouverture de l\'outbox chiffrée impossible; réinitialisation de la boîte',
-          error: e,
-          stackTrace: stackTrace,
-          name: 'OutboxService',
-        );
-        await Hive.deleteBoxFromDisk(_nomBoite);
-        _boite = await Hive.openBox<String>(
-          _nomBoite,
-          encryptionCipher: chiffrement,
-        );
-      }
-    } catch (e) {
-      developer.log('Ouverture boite outbox', error: e, name: 'OutboxService');
+      await _ouvrirBoite(chiffrement);
+    } catch (e, stackTrace) {
+      _boite = null;
+      developer.log(
+        'Ouverture boite outbox',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'OutboxService',
+      );
+      rethrow;
     }
     _publier();
+  }
+
+  static String? _compteSupabase() {
+    try {
+      return Supabase.instance.client.auth.currentUser?.id;
+    } on AssertionError {
+      return null;
+    }
+  }
+
+  String? get _compteCourant => _fournisseurCompte();
+
+  @visibleForTesting
+  void definirFournisseurComptePourTests(String? Function() fournisseur) {
+    _fournisseurCompte = fournisseur;
+  }
+
+  Future<void> _ouvrirBoite(
+    HiveAesCipher chiffrement, {
+    Future<Box<String>> Function()? ouvrir,
+  }) async {
+    final ouverture =
+        ouvrir?.call() ??
+        Hive.openBox<String>(
+          _nomBoite,
+          encryptionCipher: chiffrement,
+          crashRecovery: false,
+        );
+    _boite = await ouverture;
   }
 
   /// Ouvre la boite dans [chemin] au lieu de path_provider : utilisé par les
   /// tests unitaires uniquement (dans l'app, passer par [init]).
   @visibleForTesting
-  Future<void> initPourTests(String chemin) async {
-    Hive.init(chemin);
-    _boite = await Hive.openBox<String>(
-      _nomBoite,
-      encryptionCipher: HiveSecurisee.chiffrementPourTests(),
+  Future<void> initPourTests(
+    String chemin, {
+    HiveAesCipher? chiffrement,
+    Future<Box<String>> Function()? ouvrir,
+  }) async {
+    final cheminInitialise = _cheminTests;
+    if (cheminInitialise == null) {
+      Hive.init(chemin);
+      _cheminTests = chemin;
+    } else if (cheminInitialise != chemin) {
+      throw StateError('Hive est déjà initialisé dans un autre répertoire');
+    }
+    await _ouvrirBoite(
+      chiffrement ?? HiveSecurisee.chiffrementPourTests(),
+      ouvrir: ouvrir,
     );
     _publier();
   }
@@ -129,17 +191,26 @@ class OutboxService {
     required Map<String, dynamic> payload,
     DateTime? expiresAt,
   }) async {
+    final compte = _compteCourant;
+    if (compte == null || compte.trim().isEmpty) {
+      throw const OutboxException(
+        'Impossible d’enregistrer cette action : reconnectez-vous à votre compte.',
+      );
+    }
+    if (!pret) {
+      throw const OutboxException(
+        'La file hors ligne est indisponible. Votre action n’a pas été enregistrée.',
+      );
+    }
+
     try {
-      if (!pret) return;
       final payloadSecurise = Map<String, dynamic>.from(payload);
       if (_estOperationFinanciere(kind)) {
         final expiration = expiresAt?.toUtc();
         if (clientRequestId.trim().isEmpty || expiration == null) {
-          developer.log(
-            'Opération financière hors ligne refusée : clé ou échéance manquante',
-            name: 'OutboxService',
+          throw const OutboxException(
+            'Cette opération financière ne peut pas être mise en attente.',
           );
-          return;
         }
         payloadSecurise['client_request_id'] = clientRequestId;
         payloadSecurise['_outbox_financial_key'] = clientRequestId;
@@ -148,14 +219,19 @@ class OutboxService {
       final entree = <String, dynamic>{
         'kind': kind,
         'req': clientRequestId,
+        'compte': compte,
         'p': payloadSecurise,
         'cree': DateTime.now().millisecondsSinceEpoch,
         'essais': 0,
         'dernier': 0,
       };
-      await _boite!.put(clientRequestId, jsonEncode(entree));
+      await _boite!.put('$compte::$clientRequestId', jsonEncode(entree));
     } catch (e) {
       developer.log('Ajout outbox $kind', error: e, name: 'OutboxService');
+      if (e is OutboxException) rethrow;
+      throw const OutboxException(
+        'L’action n’a pas pu être enregistrée sur ce téléphone. Réessayez.',
+      );
     }
     _publier();
   }
@@ -170,8 +246,29 @@ class OutboxService {
 
   /// Nombre de demandes en attente d'envoi.
   int nombreEnAttente() {
+    final compte = _compteCourant;
+    if (compte == null || !pret) return 0;
     try {
-      return pret ? _boite!.length : 0;
+      return _boite!.values
+          .map((raw) => Map<String, dynamic>.from(jsonDecode(raw) as Map))
+          .where((entry) => entry['compte'] == compte)
+          .length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  int nombreEchecsManuels() {
+    final compte = _compteCourant;
+    if (compte == null || !pret) return 0;
+    try {
+      return _boite!.values
+          .map((raw) => Map<String, dynamic>.from(jsonDecode(raw) as Map))
+          .where(
+            (entry) =>
+                entry['compte'] == compte && entry['etat'] == 'echec_reseau',
+          )
+          .length;
     } catch (_) {
       return 0;
     }
@@ -179,6 +276,37 @@ class OutboxService {
 
   /// Flux du nombre de demandes en attente (pour les rubans UI).
   Stream<int> get nombreAttenteStream => _compteur.stream;
+
+  Stream<OutboxNotification> get notificationStream => _notifications.stream;
+
+  List<OutboxNotification> notificationsNonLues() {
+    final compte = _compteCourant;
+    if (compte == null) return const <OutboxNotification>[];
+    return List<OutboxNotification>.unmodifiable(
+      _notificationsEnAttente.where((n) => n.accountId == compte),
+    );
+  }
+
+  void acquitterNotification(String id) {
+    _notificationsEnAttente.removeWhere((n) => n.id == id);
+  }
+
+  void _notifier({
+    required String compte,
+    required String requestId,
+    required String message,
+    required bool retryable,
+  }) {
+    final notification = OutboxNotification(
+      id: 'outbox-${++_prochainIdNotification}',
+      accountId: compte,
+      requestId: requestId,
+      message: message,
+      retryable: retryable,
+    );
+    _notificationsEnAttente.add(notification);
+    _notifications.add(notification);
+  }
 
   /// Rejoue les taches dues. Retourne le nombre de taches consommees.
   /// Deux protections :
@@ -200,6 +328,8 @@ class OutboxService {
 
   Future<int> _traiter() async {
     if (!pret || _handlers.isEmpty) return 0;
+    final compte = _compteCourant;
+    if (compte == null || compte.trim().isEmpty) return 0;
     if (await reseauIndisponible()) return 0;
     final maintenant = DateTime.now().millisecondsSinceEpoch;
     final dues = <String, Map<String, dynamic>>{};
@@ -208,6 +338,7 @@ class OutboxService {
         final brut = _boite!.get(cle);
         if (brut == null) continue;
         final e = Map<String, dynamic>.from(jsonDecode(brut) as Map);
+        if (e['compte'] != compte || e['etat'] == 'echec_reseau') continue;
         final essais = (e['essais'] as num?)?.toInt() ?? 0;
         if (essais >= _essaisMax) continue;
         final dernier = (e['dernier'] as num?)?.toInt() ?? 0;
@@ -224,6 +355,7 @@ class OutboxService {
     var consommees = 0;
     for (final f in dues.entries) {
       if (_effacementEnCours) break;
+      if (_compteCourant != compte) break;
       final cle = f.key;
       final e = f.value;
       final kind = '${e['kind']}';
@@ -247,16 +379,36 @@ class OutboxService {
             name: 'OutboxService',
           );
           await _boite!.delete(cle);
+          _notifier(
+            compte: compte,
+            requestId: '${e['req'] ?? cle}',
+            message: 'Une opération financière en attente a expiré.',
+            retryable: false,
+          );
           continue;
         }
       }
       bool ok;
       try {
         ok = await handler(payload);
-      } catch (e) {
+      } catch (erreur) {
         // Echec transitoire (reseau) : conserve, reessaie plus tard.
-        developer.log('Rejeu differe $kind', error: e, name: 'OutboxService');
-        await _incrementer(cle, e);
+        developer.log(
+          'Rejeu differe $kind',
+          error: erreur,
+          name: 'OutboxService',
+        );
+        final essais = await _incrementer(cle, erreur);
+        if (essais != null && essais >= _essaisMax) {
+          _notifier(
+            compte: compte,
+            requestId: '${e['req'] ?? cle}',
+            message:
+                'Une action n’a pas pu être envoyée après plusieurs essais. '
+                'Vous pouvez réessayer manuellement.',
+            retryable: true,
+          );
+        }
         continue;
       }
       if (ok) {
@@ -265,13 +417,19 @@ class OutboxService {
         } catch (_) {}
         consommees++;
       } else {
-        // Echec metier definitif : on retire la tache.
+        // Refus métier définitif : retirer la tâche et informer l’utilisateur.
         try {
           await _boite!.delete(cle);
         } catch (_) {}
         developer.log(
           'Tache $kind rejettee par le serveur (retiree)',
           name: 'OutboxService',
+        );
+        _notifier(
+          compte: compte,
+          requestId: '${e['req'] ?? cle}',
+          message: 'Le serveur a refusé une action mise en attente.',
+          retryable: false,
         );
       }
     }
@@ -287,6 +445,14 @@ class OutboxService {
   void demarrer() {
     if (ecouteActive) return;
     try {
+      _authSouscription = Supabase.instance.client.auth.onAuthStateChange
+          .listen((state) {
+            if (state.session != null) {
+              Future<void>.delayed(const Duration(seconds: 2), () async {
+                await traiter();
+              });
+            }
+          });
       _reseauSouscription = Connectivity().onConnectivityChanged
           .map<bool>(_sansReseau)
           .distinct()
@@ -312,6 +478,12 @@ class OutboxService {
   void arreter() {
     _reseauSouscription?.cancel();
     _reseauSouscription = null;
+    _authSouscription?.cancel();
+    _authSouscription = null;
+  }
+
+  Future<void> attendreTraitementEnCours() async {
+    await _traitementEnCours;
   }
 
   static bool _sansReseau(dynamic r) {
@@ -329,21 +501,25 @@ class OutboxService {
     }
   }
 
-  Future<void> _incrementer(String cle, Object erreur) async {
+  Future<int?> _incrementer(String cle, Object erreur) async {
     try {
       final brut = _boite!.get(cle);
-      if (brut == null) return;
+      if (brut == null) return null;
       final e = Map<String, dynamic>.from(jsonDecode(brut) as Map);
-      e['essais'] = ((e['essais'] as num?)?.toInt() ?? 0) + 1;
+      final essais = ((e['essais'] as num?)?.toInt() ?? 0) + 1;
+      e['essais'] = essais;
       e['dernier'] = DateTime.now().millisecondsSinceEpoch;
+      if (essais >= _essaisMax) e['etat'] = 'echec_reseau';
       e['err'] = '$erreur'.length > 200
           ? '$erreur'.substring(0, 200)
           : '$erreur';
       await _boite!.put(cle, jsonEncode(e));
+      _publier();
+      return essais;
     } catch (e) {
       developer.log('Mise a jour outbox', error: e, name: 'OutboxService');
+      return null;
     }
-    _publier();
   }
 
   void _publier() {
@@ -351,8 +527,64 @@ class OutboxService {
     _compteur.add(nombreEnAttente());
   }
 
-  /// A appeler a la deconnexion : aucune demande d'un compte ne doit etre
-  /// rejouee depuis le compte suivant sur le meme telephone.
+  Future<void> reessayerManuellement(String requestId) async {
+    final compte = _compteCourant;
+    if (compte == null || compte.trim().isEmpty || !pret) {
+      throw const OutboxException(
+        'Reconnectez-vous au compte concerné pour réessayer cette action.',
+      );
+    }
+    for (final cle in _boite!.keys.cast<String>()) {
+      final brut = _boite!.get(cle);
+      if (brut == null) continue;
+      final entree = Map<String, dynamic>.from(jsonDecode(brut) as Map);
+      if (entree['req'] != requestId ||
+          entree['compte'] != compte ||
+          entree['etat'] != 'echec_reseau') {
+        continue;
+      }
+      entree
+        ..['etat'] = 'en_attente'
+        ..['essais'] = 0
+        ..['dernier'] = 0
+        ..remove('err');
+      await _boite!.put(cle, jsonEncode(entree));
+      _publier();
+      await traiter();
+      return;
+    }
+    throw const OutboxException(
+      'Cette action ne peut plus être réessayée depuis ce compte.',
+    );
+  }
+
+  Future<void> reessayerTousManuellement() async {
+    final compte = _compteCourant;
+    if (compte == null || compte.trim().isEmpty || !pret) {
+      throw const OutboxException(
+        'Reconnectez-vous au compte concerné pour réessayer les actions.',
+      );
+    }
+    for (final cle in _boite!.keys.cast<String>()) {
+      final brut = _boite!.get(cle);
+      if (brut == null) continue;
+      final entree = Map<String, dynamic>.from(jsonDecode(brut) as Map);
+      if (entree['compte'] != compte || entree['etat'] != 'echec_reseau') {
+        continue;
+      }
+      entree
+        ..['etat'] = 'en_attente'
+        ..['essais'] = 0
+        ..['dernier'] = 0
+        ..remove('err');
+      await _boite!.put(cle, jsonEncode(entree));
+    }
+    _publier();
+    await traiter();
+  }
+
+  /// Effacement total explicite de la file, principalement pour les tests.
+  @visibleForTesting
   Future<void> clear() {
     final enCours = _vidageEnCours;
     if (enCours != null) return enCours;
@@ -375,6 +607,7 @@ class OutboxService {
         throw StateError('La boîte outbox n’est pas ouverte');
       }
       await boite.clear();
+      _notificationsEnAttente.clear();
     } catch (e, stackTrace) {
       developer.log(
         'Vidage outbox échoué',
@@ -389,6 +622,7 @@ class OutboxService {
     _publier();
   }
 
+  @visibleForTesting
   Future<void> effacerDonneesUtilisateur() => clear();
 
   @visibleForTesting

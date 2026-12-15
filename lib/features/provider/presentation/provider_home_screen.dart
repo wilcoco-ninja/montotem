@@ -7,7 +7,6 @@ import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
-import 'package:url_launcher/url_launcher.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 import 'package:montotem/core/services/resilience_mission.dart';
 
@@ -246,13 +245,11 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
         destination: mission.clientPoint,
       );
       if (!mounted) return;
-      // Résilience : contact client (point exact + téléphone) et tracé en
-      // cache disque dès qu'il y a du réseau — suivi local si ça coupe.
+      // Résilience : point exact du client et tracé en cache disque.
       unawaited(
         ResilienceMission.sauverContact(
           mission.id,
           nom: mission.clientName,
-          telephone: mission.clientPhone,
           latitude: mission.clientPoint.latitude,
           longitude: mission.clientPoint.longitude,
         ),
@@ -356,24 +353,6 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   Future<void> _aller(String route) async {
     unawaited(context.push(route));
     if (mounted) unawaited(_charger(silencieux: true));
-  }
-
-  /// Contact rapide client : ouvre le composeur téléphonique.
-  Future<void> _appeler(String? phone) async {
-    final tel = phone?.replaceAll(RegExp(r'[^\d+]'), '') ?? '';
-    if (tel.isEmpty) {
-      _msg('Numéro du client indisponible.');
-      return;
-    }
-    try {
-      final ok = await launchUrl(
-        Uri(scheme: 'tel', path: tel),
-        mode: LaunchMode.externalApplication,
-      );
-      if (!ok) _msg('Impossible d\'ouvrir le composeur téléphonique.');
-    } catch (_) {
-      _msg('Impossible d\'ouvrir le composeur téléphonique.');
-    }
   }
 
   void _changerDemande(int delta, List<Mission> nouvelles) {
@@ -1424,16 +1403,6 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                               },
                               icon: const Icon(Icons.route_rounded, size: 20),
                               label: const Text('Itinéraire'),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: m.clientPhone == null
-                                  ? null
-                                  : () => unawaited(_appeler(m.clientPhone)),
-                              icon: const Icon(Icons.phone_rounded, size: 20),
-                              label: const Text('Appeler'),
                             ),
                           ),
                         ],

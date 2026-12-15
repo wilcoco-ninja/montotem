@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/power/ecran_suivi_actif.dart';
@@ -12,8 +11,10 @@ import 'package:montotem/core/state/machine_etats.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
+import 'package:montotem/core/services/request_contact_service.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/request_contact_button.dart';
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/fun/presentation/widgets/panneau_attente.dart';
@@ -108,19 +109,6 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
       if (mounted && _m == null) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _appeler(String? phone) async {
-    final tel = phone?.replaceAll(RegExp(r'[^\d+]'), '');
-    if (tel == null || tel.isEmpty) {
-      _msg('Numéro pas encore disponible.');
-      return;
-    }
-    try {
-      await launchUrl(Uri(scheme: 'tel', path: tel));
-    } catch (_) {
-      if (mounted) _msg('Impossible de lancer l\'appel.');
     }
   }
 
@@ -425,13 +413,17 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
       // affichage uniquement, flag-gated — AUCUN stock visible.
       ProPiecesFactureSection(missionId: m.id),
       const SizedBox(height: 14),
-      if (m.status.actif) ...[
-        AppButton(
-          label: 'Appeler le dépanneur',
-          icon: Icons.call_rounded,
-          onPressed: () => _appeler(m.providerPhone),
+      if (m.status == MissionStatus.pending ||
+          m.status.actif ||
+          m.status == MissionStatus.completed) ...[
+        RequestContactButton(
+          type: RequestContactType.mission,
+          requestId: m.id,
+          accepted: m.status.actif || m.status == MissionStatus.completed,
         ),
         const SizedBox(height: 8),
+      ],
+      if (m.status.actif) ...[
         AppButton(
           label: 'Écrire un message',
           icon: Icons.chat_bubble_outline_rounded,

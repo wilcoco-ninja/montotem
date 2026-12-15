@@ -318,6 +318,9 @@ void main() {
 
       setUpAll(() async {
         repertoire = await Directory.systemTemp.createTemp('montotem_r6_test');
+        OutboxService.instance.definirFournisseurComptePourTests(
+          () => 'provider-test',
+        );
         await OutboxService.instance.initPourTests(repertoire.path);
         OutboxService.instance
           ..enregistrerHandler(

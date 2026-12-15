@@ -1,4 +1,4 @@
--- Regression checks for 20261209000004_public_provider_data_hardening.sql.
+-- Regression checks for provider-data and phone privacy migrations.
 -- Run only against a disposable test database after applying migrations.
 begin;
 
@@ -126,6 +126,13 @@ begin
     raise exception 'ECHEC : authenticated peut contourner le masquage de providers_nearest';
   end if;
   if has_function_privilege(
+    'authenticated',
+    'public.providers_nearest_before_position_redaction(double precision,double precision,text,text,numeric,integer)',
+    'execute'
+  ) then
+    raise exception 'ECHEC : authenticated peut contourner l''arrondi de providers_nearest';
+  end if;
+  if has_function_privilege(
     'anon',
     'public.sos_match_providers_v2(text,text,double precision,double precision,numeric,integer,boolean,text)',
     'execute'
@@ -217,8 +224,17 @@ begin
     'public.providers_nearest(double precision,double precision,text,text,numeric,integer)'::regprocedure
   ));
   if position('''prestataire''::text' in v_body) = 0
-     or position('null::text' in v_body) = 0 then
-    raise exception 'ECHEC : le fallback SOS expose une identité ou un téléphone';
+     or position('round(r.latitude::numeric, 3)' in v_body) = 0
+     or position('round(r.longitude::numeric, 3)' in v_body) = 0 then
+    raise exception 'ECHEC : le fallback SOS expose une identité ou des coordonnées exactes';
+  end if;
+  v_result := lower(pg_get_function_result(
+    'public.providers_nearest(double precision,double precision,text,text,numeric,integer)'::regprocedure
+  ));
+  if v_result like '%telephone%'
+     or v_result like '%phone%'
+     or v_result like '%contact_phone%' then
+    raise exception 'ECHEC : le type de retour providers_nearest contient un téléphone';
   end if;
 
   v_body := lower(pg_get_functiondef('public.sos_details(uuid)'::regprocedure));

@@ -3,7 +3,6 @@ import 'package:geolocator/geolocator.dart' show Position;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/core/state/machine_etats.dart';
@@ -123,10 +122,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
     final vehicle = sosVehiculeParCode(pending?.vehicleCode);
     if (pending != null &&
         vehicle != null &&
-        sosPanneCompatible(
-          vehicule: vehicle.code,
-          panne: pending.panneCode,
-        )) {
+        sosPanneCompatible(vehicule: vehicle.code, panne: pending.panneCode)) {
       _restaurerDemande(pending, vehicle);
     } else {
       PendingSosRequestStore.instance.clear();
@@ -281,7 +277,6 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
                   id: x.id,
                   nom: x.nom,
                   metier: x.metier,
-                  telephone: x.telephone,
                   distanceKm: 0,
                   devis: const SosDevis(
                     mainOeuvreFcfa: 0,
@@ -345,10 +340,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
         description: _description.text,
       );
       context.go(
-        RouteContinuation.append(
-          '/login',
-          RouteContinuation.sosAssistant,
-        ),
+        RouteContinuation.append('/login', RouteContinuation.sosAssistant),
       );
       return;
     }
@@ -505,17 +497,6 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
     setState(() {
       _etape = _panne == null ? _Etape.panne : _Etape.resultat;
     });
-  }
-
-  Future<void> _appeler(String? telephone) async {
-    if (telephone == null || telephone.trim().isEmpty) return;
-    final uri = Uri(scheme: 'tel', path: telephone.trim());
-    try {
-      final lance = await canLaunchUrl(uri);
-      if (lance) await launchUrl(uri);
-    } catch (_) {
-      // Un échec d'appel reste silencieux : l'utilisateur peut recomposer.
-    }
   }
 
   void _retour() {
@@ -976,12 +957,7 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
               ),
               const SizedBox(height: 8),
               for (final c in _contactsSecteur)
-                _LigneContact(
-                  nom: c.nomAffiche,
-                  metier: c.metier,
-                  telephone: c.telephone,
-                  onAppeler: () => _appeler(c.telephone),
-                ),
+                _LigneContact(nom: c.nomAffiche, metier: c.metier),
             ],
           ] else ...[
             if (_badgesActives) ...[
@@ -1099,10 +1075,8 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
                 ),
               _CartePrestataire(
                 prestataire: _resultats[i],
-                enCommande:
-                    _commandeEnvoyee || _commandeEnCours != null,
+                enCommande: _commandeEnvoyee || _commandeEnCours != null,
                 onCommander: () => _commander(_resultats[i]),
-                onAppeler: () => _appeler(_resultats[i].telephone),
               ),
             ],
           ],
@@ -1431,13 +1405,11 @@ class _CartePrestataire extends StatelessWidget {
     required this.prestataire,
     required this.enCommande,
     required this.onCommander,
-    required this.onAppeler,
   });
 
   final SosPrestataire prestataire;
   final bool enCommande;
   final VoidCallback onCommander;
-  final VoidCallback onAppeler;
 
   @override
   Widget build(BuildContext context) {
@@ -1554,13 +1526,6 @@ class _CartePrestataire extends StatelessWidget {
             const SizedBox(height: 12),
             Row(
               children: [
-                if (prestataire.telephone != null &&
-                    prestataire.telephone!.trim().isNotEmpty)
-                  IconButton.outlined(
-                    onPressed: onAppeler,
-                    icon: const Icon(Icons.call_rounded),
-                  ),
-                const SizedBox(width: 8),
                 Expanded(
                   child: AppButton(
                     label: 'Commander cette intervention',
@@ -1578,17 +1543,10 @@ class _CartePrestataire extends StatelessWidget {
 }
 
 class _LigneContact extends StatelessWidget {
-  const _LigneContact({
-    required this.nom,
-    required this.metier,
-    required this.telephone,
-    required this.onAppeler,
-  });
+  const _LigneContact({required this.nom, required this.metier});
 
   final String nom;
   final String metier;
-  final String? telephone;
-  final VoidCallback onAppeler;
 
   @override
   Widget build(BuildContext context) {
@@ -1602,10 +1560,6 @@ class _LigneContact extends StatelessWidget {
           metier,
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: scheme.outline),
-        ),
-        trailing: IconButton.filledTonal(
-          onPressed: onAppeler,
-          icon: const Icon(Icons.call_rounded),
         ),
       ),
     );

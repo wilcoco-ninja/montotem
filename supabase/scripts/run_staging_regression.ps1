@@ -8,14 +8,28 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$ProductionProjectRef = 'zyjivkpmgzucfiubhbsg'
+$ExpectedStagingProjectRef = 'qpnnnwxdafilvxbgtoro'
+$ProductionProjectRef = 'pdreserswymykyekzrfe'
+$LegacyProjectRef = 'zyjivkpmgzucfiubhbsg'
 
-if ($StagingProjectRef -eq $ProductionProjectRef) {
-    throw 'Refus : cette référence est celle de production.'
+if ($StagingProjectRef -in @($ProductionProjectRef, $LegacyProjectRef)) {
+    throw 'Refus : les références production et legacy sont interdites en écriture.'
+}
+
+if ($StagingProjectRef -ne $ExpectedStagingProjectRef) {
+    throw 'Refus : la référence fournie ne correspond pas au staging confirmé.'
 }
 
 if ([string]::IsNullOrWhiteSpace($env:MONTOTEM_STAGING_PROJECT_REF)) {
-    throw 'Définis MONTOTEM_STAGING_PROJECT_REF avec la référence staging attendue.'
+    throw 'Définis MONTOTEM_STAGING_PROJECT_REF avec la référence staging confirmée.'
+}
+
+if ($env:MONTOTEM_STAGING_PROJECT_REF -in @($ProductionProjectRef, $LegacyProjectRef)) {
+    throw 'Refus : la variable staging contient une référence interdite en écriture.'
+}
+
+if ($env:MONTOTEM_STAGING_PROJECT_REF -ne $ExpectedStagingProjectRef) {
+    throw 'Refus : MONTOTEM_STAGING_PROJECT_REF ne correspond pas au staging confirmé.'
 }
 
 if ($StagingProjectRef -ne $env:MONTOTEM_STAGING_PROJECT_REF) {
@@ -34,8 +48,8 @@ if (-not (Test-Path -LiteralPath $linkedRefPath -PathType Leaf)) {
 }
 
 $linkedProjectRef = (Get-Content -LiteralPath $linkedRefPath -Raw).Trim()
-if ($linkedProjectRef -eq $ProductionProjectRef) {
-    throw 'Refus : la CLI est liée à la production.'
+if ($linkedProjectRef -in @($ProductionProjectRef, $LegacyProjectRef)) {
+    throw 'Refus : la CLI est liée à une référence interdite en écriture.'
 }
 if ($linkedProjectRef -ne $StagingProjectRef) {
     throw 'Refus : le projet lié ne correspond pas à la référence staging attendue.'
@@ -48,6 +62,7 @@ if (-not (Get-Command supabase -ErrorAction SilentlyContinue)) {
 $testPaths = @(
     'supabase\tests\admin_roles_security_test.sql',
     'supabase\tests\ledger_wallet_kyc_test.sql',
+    'supabase\tests\lot1_staging_guards_test.sql',
     'supabase\tests\public_provider_data_hardening_test.sql',
     'supabase\tests\rls_isolation_test.sql',
     'supabase\tests\sos_match_v2_test.sql',
@@ -82,7 +97,7 @@ Write-Host 'Aucune migration ne sera appliquée. Les suites SQL sont transaction
 
 foreach ($test in $resolvedTests) {
     Write-Host "Exécution : $($test.RelativePath)"
-    & supabase db query --remote --file $test.FullPath
+    & supabase db query --remote=$StagingProjectRef --file $test.FullPath
     if ($LASTEXITCODE -ne 0) {
         throw "Échec de la suite : $($test.RelativePath) (code $LASTEXITCODE)"
     }

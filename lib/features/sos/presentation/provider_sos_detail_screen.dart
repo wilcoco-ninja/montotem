@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_theme.dart';
+import 'package:montotem/core/services/request_contact_service.dart';
 import 'package:montotem/core/widgets/app_button.dart';
+import 'package:montotem/core/widgets/request_contact_button.dart';
 import 'package:montotem/features/sos/data/sos_service.dart';
 import 'package:montotem/features/sos/domain/sos_cycle.dart';
 
@@ -136,7 +138,7 @@ class _ProviderSosDetailScreenState extends State<ProviderSosDetailScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text('Statut : ${i.statut.libelle}'),
-                        if (i.contactName != null || i.contactPhone != null) ...[
+                        if (i.contactName != null) ...[
                           const SizedBox(height: 12),
                           Text(
                             'Contact client',
@@ -148,12 +150,14 @@ class _ProviderSosDetailScreenState extends State<ProviderSosDetailScreen> {
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(i.contactName!),
                             ),
-                          if (i.contactPhone != null &&
-                              i.contactPhone!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: SelectableText(i.contactPhone!),
-                            ),
+                        ],
+                        if (i.statut != SosStatut.annulee) ...[
+                          const SizedBox(height: 12),
+                          RequestContactButton(
+                            type: RequestContactType.sos,
+                            requestId: i.id,
+                            accepted: i.statut != SosStatut.envoyee,
+                          ),
                         ],
                         if (i.repereLocal != null && i.repereLocal!.isNotEmpty)
                           Padding(
