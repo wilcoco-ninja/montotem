@@ -69,6 +69,10 @@ Future<void> bootstrap(
 
 typedef AdminAccessVerifier = Future<bool> Function();
 
+@visibleForTesting
+String supabaseDebugHostMessage(String url) =>
+    '[Supabase] hôte = ${Uri.parse(url).host}';
+
 /// Règles du protocole nuit définies dans le backoffice (app_config :
 /// `nuit_debut_heure` / `nuit_fin_heure`). Jamais bloquante : hors ligne ou
 /// en cas d'erreur, la fenêtre par défaut 21 h – 5 h reste active.
@@ -221,8 +225,10 @@ Future<void> _runMonTotemApp({
               authFlowType: AuthFlowType.pkce,
             ),
           ).timeout(const Duration(seconds: 8));
+          if (kDebugMode) {
+            AppLog.info('Main', supabaseDebugHostMessage(url));
+          }
           actualiserDemarrage(0.44, 'Chargement de la carte locale...');
-          AppLog.info('Main', 'Supabase initialisé : $url');
         } catch (e, stackTrace) {
           developer.log(
             'Erreur initialisation Supabase',
