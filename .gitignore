@@ -4,6 +4,7 @@
 !.env.staging.example
 !.env.prod.example
 env/*.local.json
+env/staging.json
 *.sql.dump
 schema_*.sql
 diff_*.txt
