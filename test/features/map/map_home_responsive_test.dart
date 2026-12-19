@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:montotem/core/flavor/app_flavor.dart';
+import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/widgets/sos_button.dart';
 import 'package:montotem/features/map/presentation/map_home_screen.dart';
 import 'package:montotem/features/map/presentation/widgets/service_tile.dart';
@@ -100,6 +101,64 @@ void main() {
             const Offset(0, -220),
           );
           await tester.pump(const Duration(milliseconds: 350));
+          expect(find.byKey(const Key('intent_move')), findsOneWidget);
+          expect(find.byKey(const Key('intent_repair')), findsOneWidget);
+          expect(find.text('ME DÉPLACER'), findsOneWidget);
+          expect(find.text('DÉPANNER'), findsOneWidget);
+          expect(
+            tester
+                .widget<TotemIcon>(
+                  find.descendant(
+                    of: find.byKey(const Key('intent_move')),
+                    matching: find.byType(TotemIcon),
+                  ),
+                )
+                .glyph,
+            TotemGlyph.zemidjan,
+          );
+          expect(
+            tester
+                .widget<TotemIcon>(
+                  find.descendant(
+                    of: find.byKey(const Key('intent_repair')),
+                    matching: find.byType(TotemIcon),
+                  ),
+                )
+                .glyph,
+            TotemGlyph.depannage,
+          );
+          final servicesSheet = find.byKey(
+            const Key('map_home_services_sheet'),
+          );
+          final sheetList = find.descendant(
+            of: servicesSheet,
+            matching: find.byType(ListView),
+          );
+          await tester.drag(sheetList.first, const Offset(0, -300));
+          await tester.pump(const Duration(milliseconds: 350));
+          expect(find.byKey(const Key('service_zemidjan')), findsOneWidget);
+          expect(find.byKey(const Key('service_cloboto')), findsOneWidget);
+          expect(find.byKey(const Key('service_kloboto_fret')), findsOneWidget);
+          expect(
+            tester
+                .widget<ServiceTile>(find.byKey(const Key('service_zemidjan')))
+                .glyph,
+            TotemGlyph.zemidjan,
+          );
+          expect(
+            tester
+                .widget<ServiceTile>(find.byKey(const Key('service_cloboto')))
+                .glyph,
+            TotemGlyph.clobotoPassager,
+          );
+          expect(
+            tester
+                .widget<ServiceTile>(
+                  find.byKey(const Key('service_kloboto_fret')),
+                )
+                .glyph,
+            TotemGlyph.klobotoColis,
+          );
           final tiles = find.byType(ServiceTile);
           expect(tiles, findsNWidgets(3));
           for (var i = 0; i < 3; i++) {

@@ -18,7 +18,6 @@ import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/tracking/suivi_premier_plan.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/request_contact_button.dart';
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
@@ -32,7 +31,7 @@ import 'package:montotem/features/wallet/data/wallet_service.dart';
 import 'package:montotem/features/wallet/domain/wallet_model.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 
-/// Course en cours côté conducteur : itinéraire, GPS, arrivée, démarrage,
+/// Course en cours cÃ´tÃ© conducteur : itinÃ©raire, GPS, arrivÃ©e, dÃ©marrage,
 /// fin de course avec prix final et commission.
 class ProviderRideScreen extends StatefulWidget {
   const ProviderRideScreen({super.key, required this.rideId});
@@ -54,8 +53,8 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
   final MapController _map = MapController();
   final GpsAdaptatif _adaptatif = GpsAdaptatif();
 
-  /// true : véhicule à l'arrêt (vitesse GPS < seuil économie). Alimente le
-  /// voile tamisé de [EcranSuiviActif] : en roulant, l'écran reste net.
+  /// true : vÃ©hicule Ã  l'arrÃªt (vitesse GPS < seuil Ã©conomie). Alimente le
+  /// voile tamisÃ© de [EcranSuiviActif] : en roulant, l'Ã©cran reste net.
   final ValueNotifier<bool> _arrete = ValueNotifier<bool>(true);
 
   RealtimeChannel? _canal;
@@ -78,8 +77,8 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
   @override
   void initState() {
     super.initState();
-    // Démarrage instantané : hydratation synchrone depuis le cache Hive
-    // (< 500 ms), puis rafraîchissement réseau en arrière-plan.
+    // DÃ©marrage instantanÃ© : hydratation synchrone depuis le cache Hive
+    // (< 500 ms), puis rafraÃ®chissement rÃ©seau en arriÃ¨re-plan.
     final cache = _service.detailsDepuisCache(widget.rideId);
     if (cache != null) {
       _r = cache;
@@ -119,15 +118,15 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
-    // Coupure réseau connue avant l'appel : la course rendue viendra du cache
-    // (details replie sur le dernier état connu) et on l'affiche comme tel.
+    // Coupure rÃ©seau connue avant l'appel : la course rendue viendra du cache
+    // (details replie sur le dernier Ã©tat connu) et on l'affiche comme tel.
     final horsLigne = await OutboxService.reseauIndisponible();
     try {
       final r = await _service.details(widget.rideId);
       if (!mounted) return;
       final precedent = _r?.status;
-      // Résilience : point exact du client + téléphone en cache disque dès
-      // qu'il y a du réseau (appel `tel:` et navigation possibles hors ligne).
+      // RÃ©silience : point exact du client + tÃ©lÃ©phone en cache disque dÃ¨s
+      // qu'il y a du rÃ©seau (appel `tel:` et navigation possibles hors ligne).
       unawaited(
         ResilienceMission.sauverContact(
           widget.rideId,
@@ -168,11 +167,11 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
     try {
       final p = await _location.getCurrentLocation();
       _surPosition(p);
-      // GPS adaptatif : ~1 s en mouvement, battement de coeur à l'arrêt.
+      // GPS adaptatif : ~1 s en mouvement, battement de coeur Ã  l'arrÃªt.
       _gps = _adaptatif.demarrer().listen(_surPosition, onError: (_) {});
     } catch (_) {
       _gpsDemarre = false;
-      if (mounted) _msg('Activez la localisation pour être guidé et suivi.');
+      if (mounted) _msg('Activez la localisation pour Ãªtre guidÃ© et suivi.');
     }
   }
 
@@ -190,8 +189,8 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       _lastSent = now;
       _envoyerPosition(p);
     }
-    // 3G : on ne redemande l'itinéraire à OSRM QUE si on s'est réellement
-    // écarté du tracé (> 150 m) — jamais à chaque position GPS. Le délai de
+    // 3G : on ne redemande l'itinÃ©raire Ã  OSRM QUE si on s'est rÃ©ellement
+    // Ã©cartÃ© du tracÃ© (> 150 m) â€” jamais Ã  chaque position GPS. Le dÃ©lai de
     // 45 s reste un garde-fou maximum entre deux recalculs.
     if (r.status.actif &&
         now.difference(_lastRoute) > const Duration(seconds: 45) &&
@@ -210,7 +209,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       );
       if (statut != _r?.status.value) await _charger(silencieux: true);
     } on RideException {
-      // Erreur passagère : la prochaine position réessaiera.
+      // Erreur passagÃ¨re : la prochaine position rÃ©essaiera.
     }
   }
 
@@ -218,15 +217,15 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
     final res = await _routing.getRoute(origin: from, destination: to);
     if (!mounted) return;
     if (res.isFallback) {
-      // OSRM injoignable (coupure, 3G minimale) : on reprend le tracé
-      // complet mis en cache au dernier calcul réussi.
+      // OSRM injoignable (coupure, 3G minimale) : on reprend le tracÃ©
+      // complet mis en cache au dernier calcul rÃ©ussi.
       final cache = ResilienceMission.lireItineraire(widget.rideId);
       if (cache != null) {
         setState(() => _route = cache);
         return;
       }
     } else {
-      // Réseau OK : le tracé est rangé pour les prochaines coupures.
+      // RÃ©seau OK : le tracÃ© est rangÃ© pour les prochaines coupures.
       unawaited(
         ResilienceMission.sauverItineraire(widget.rideId, res.geometry),
       );
@@ -254,7 +253,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
     try {
       final me = _me;
       if (action == 'arrived' && me != null) {
-        // Position fraîche avant la vérification de proximité côté serveur.
+        // Position fraÃ®che avant la vÃ©rification de proximitÃ© cÃ´tÃ© serveur.
         await _service.envoyerPosition(
           widget.rideId,
           me.latitude,
@@ -310,7 +309,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Annuler la course ?'),
         content: const Text(
-          'Le client sera prévenu.',
+          'Le client sera prÃ©venu.',
           style: TextStyle(fontSize: 16),
         ),
         actions: [
@@ -334,7 +333,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       await _service.action(
         widget.rideId,
         'cancel',
-        motif: 'Annulée par le conducteur',
+        motif: 'AnnulÃ©e par le conducteur',
       );
       await _charger(silencieux: true);
     } on RideException catch (e) {
@@ -351,14 +350,14 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       lng: c.longitude,
       libelle: r.status == RideStatus.inProgress ? 'Destination' : 'Client',
     );
-    if (!ok && mounted) _msg('Aucune application de navigation trouvée.');
+    if (!ok && mounted) _msg('Aucune application de navigation trouvÃ©e.');
   }
 
   @override
   Widget build(BuildContext context) {
     final r = _r;
-    // Conducteur en course : écran maintenu allumé (wakelock + voile tamisé
-    // après 10 s d'inactivité à l'arrêt seulement), thème inchangé.
+    // Conducteur en course : Ã©cran maintenu allumÃ© (wakelock + voile tamisÃ©
+    // aprÃ¨s 10 s d'inactivitÃ© Ã  l'arrÃªt seulement), thÃ¨me inchangÃ©.
     return EcranSuiviActif(
       arrete: _arrete,
       child: Scaffold(
@@ -400,9 +399,9 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
     );
   }
 
-  /// Bandeau fin affiché quand la course rendue vient du cache local
-  /// (réseau coupé) : le conducteur sait que les données datent du dernier
-  /// échange réussi. Thème inchangé (couleurs sémantiques du thème).
+  /// Bandeau fin affichÃ© quand la course rendue vient du cache local
+  /// (rÃ©seau coupÃ©) : le conducteur sait que les donnÃ©es datent du dernier
+  /// Ã©change rÃ©ussi. ThÃ¨me inchangÃ© (couleurs sÃ©mantiques du thÃ¨me).
   Widget _bandeauHorsLigne() {
     final scheme = Theme.of(context).colorScheme;
     return Material(
@@ -421,7 +420,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Hors ligne — dernières données connues',
+                  'Hors ligne â€” derniÃ¨res donnÃ©es connues',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -501,7 +500,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
           ],
         ),
         const RichAttributionWidget(
-          attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+          attributions: [TextSourceAttribution('Â© OpenStreetMap contributors')],
         ),
       ],
     );
@@ -533,7 +532,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Protocole nuit : alerte de sécurité + urgence à un geste.
+              // Protocole nuit : alerte de sÃ©curitÃ© + urgence Ã  un geste.
               if (BandeauSecuriteNuit.dansLeProtocoleNuit()) ...[
                 const BandeauSecuriteNuit(),
                 const SizedBox(height: 10),
@@ -558,7 +557,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
                           ),
                         ),
                         Text(
-                          'Montant à encaisser',
+                          'Montant Ã  encaisser',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -595,16 +594,16 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
                 ),
               InfoRow(
                 icon: Icons.trip_origin_rounded,
-                label: 'Départ',
+                label: 'DÃ©part',
                 value: (r.pickupAddress ?? '').isEmpty
-                    ? 'Point affiché sur la carte'
+                    ? 'Point affichÃ© sur la carte'
                     : r.pickupAddress!,
               ),
               InfoRow(
                 icon: Icons.flag_rounded,
-                label: 'Arrivée',
+                label: 'ArrivÃ©e',
                 value: (r.dropoffAddress ?? '').isEmpty
-                    ? 'Point affiché sur la carte'
+                    ? 'Point affichÃ© sur la carte'
                     : r.dropoffAddress!,
               ),
               InfoRow(
@@ -633,11 +632,11 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       mobileMoney: r.payment.mobileMoney,
     );
     final texte = cash
-        ? 'Le client vous remet ${TravelFee.fcfa(r.prixFcfa)} en espèces. '
-              '$pct % sont déduits de votre wallet à la fin de la course.'
-        : 'Le client vous paie par ${r.payment.libelle} sur votre numéro '
-              'enregistré. Vérifiez la réception avant de terminer. '
-              '$pct % de commission sont déduits de votre wallet à la fin de '
+        ? 'Le client vous remet ${TravelFee.fcfa(r.prixFcfa)} en espÃ¨ces. '
+              '$pct % sont dÃ©duits de votre wallet Ã  la fin de la course.'
+        : 'Le client vous paie par ${r.payment.libelle} sur votre numÃ©ro '
+              'enregistrÃ©. VÃ©rifiez la rÃ©ception avant de terminer. '
+              '$pct % de commission sont dÃ©duits de votre wallet Ã  la fin de '
               'la course.';
 
     return SoftCard(
@@ -697,7 +696,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       case RideStatus.requested:
         return [
           Text(
-            'Cette course n\'est pas encore à vous.',
+            'Cette course n\'est pas encore Ã  vous.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 16, color: muted),
           ),
@@ -714,7 +713,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
           ),
           const SizedBox(height: 8),
           AppButton(
-            label: 'Je suis arrivé',
+            label: 'Je suis arrivÃ©',
             icon: Icons.place_rounded,
             loading: _busy,
             onPressed: proche ? () => _agir('arrived') : null,
@@ -722,11 +721,11 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
           const SizedBox(height: 8),
           Text(
             dist == null
-                ? 'Recherche de votre position…'
+                ? 'Recherche de votre positionâ€¦'
                 : proche
-                ? 'Vous êtes au point de départ.'
-                : 'Vous êtes à ${formaterDistance(dist)}. Le bouton '
-                      's\'active à moins de ${_rayonArriveeM.round()} m.',
+                ? 'Vous Ãªtes au point de dÃ©part.'
+                : 'Vous Ãªtes Ã  ${formaterDistance(dist)}. Le bouton '
+                      's\'active Ã  moins de ${_rayonArriveeM.round()} m.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, color: muted),
           ),
@@ -740,7 +739,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       case RideStatus.arrived:
         return [
           AppButton(
-            label: 'Démarrer la course',
+            label: 'DÃ©marrer la course',
             icon: Icons.play_arrow_rounded,
             loading: _busy,
             onPressed: () => _agir('start'),
@@ -770,7 +769,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
           if (dist != null) ...[
             const SizedBox(height: 8),
             Text(
-              'Destination à ${formaterDistance(dist)}.',
+              'Destination Ã  ${formaterDistance(dist)}.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, color: muted),
             ),
@@ -786,14 +785,14 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
             onPressed: () => _confirmerFin(r),
           ),
           AppButton(
-            label: 'Générer un nouveau code',
+            label: 'GÃ©nÃ©rer un nouveau code',
             variant: AppButtonVariant.text,
             loading: _busy,
             onPressed: () => _agir('complete', tarif: r.prixFcfa),
           ),
           const SizedBox(height: 8),
           Text(
-            'Demandez au client le code à 6 chiffres affiché sur son écran, '
+            'Demandez au client le code Ã  6 chiffres affichÃ© sur son Ã©cran, '
             'puis saisissez-le pour valider la fin de la course.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, color: muted),
@@ -803,7 +802,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
       case RideStatus.completed:
         return [
           Text(
-            'Course terminée. Merci !',
+            'Course terminÃ©e. Merci !',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 16, color: muted),
           ),
@@ -813,7 +812,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
         return [
           Text(
             (r.cancelReason ?? '').isEmpty
-                ? 'Cette course a été annulée.'
+                ? 'Cette course a Ã©tÃ© annulÃ©e.'
                 : r.cancelReason!,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 16, color: muted),
@@ -823,7 +822,7 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
   }
 }
 
-/// Saisie du prix final : baisse libre, hausse limitée à +50 % du prix convenu.
+/// Saisie du prix final : baisse libre, hausse limitÃ©e Ã  +50 % du prix convenu.
 class _PrixFinalDialog extends StatefulWidget {
   const _PrixFinalDialog({
     required this.convenu,
@@ -868,7 +867,7 @@ class _PrixFinalDialogState extends State<_PrixFinalDialog> {
         children: [
           Text(
             'Prix convenu avec le client : ${TravelFee.fcfa(widget.convenu)}.\n'
-            'Vous pouvez le baisser, ou l\'augmenter jusqu\'à '
+            'Vous pouvez le baisser, ou l\'augmenter jusqu\'Ã  '
             '${TravelFee.fcfa(widget.plafond)}.',
             style: const TextStyle(fontSize: 16, height: 1.4),
           ),
@@ -905,7 +904,7 @@ class _PrixFinalDialogState extends State<_PrixFinalDialog> {
               child: Text(
                 'Commission ${widget.commissionPct} % '
                 '(${widget.mobileMoney ? 'Mobile Money' : 'cash'}) : '
-                '-${TravelFee.fcfa(_commission)} · Gain net '
+                '-${TravelFee.fcfa(_commission)} Â· Gain net '
                 '${TravelFee.fcfa(_saisi - _commission)}',
                 style: TextStyle(fontSize: 15, height: 1.35, color: muted),
               ),
@@ -926,7 +925,7 @@ class _PrixFinalDialogState extends State<_PrixFinalDialog> {
   }
 }
 
-/// Saisie du code à 6 chiffres transmis par le client en fin de course.
+/// Saisie du code Ã  6 chiffres transmis par le client en fin de course.
 class _CodeVerificationDialog extends StatefulWidget {
   const _CodeVerificationDialog();
 
@@ -956,7 +955,7 @@ class _CodeVerificationDialogState extends State<_CodeVerificationDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Demandez au client le code à 6 chiffres affiché sur son écran.',
+            'Demandez au client le code Ã  6 chiffres affichÃ© sur son Ã©cran.',
             style: TextStyle(fontSize: 16, height: 1.4),
           ),
           const SizedBox(height: 14),
@@ -993,13 +992,13 @@ class _CodeVerificationDialogState extends State<_CodeVerificationDialog> {
   }
 }
 
-/// En route → Arrivé → En course → Terminée.
+/// En route â†’ ArrivÃ© â†’ En course â†’ TerminÃ©e.
 class _EtapesConducteur extends StatelessWidget {
   const _EtapesConducteur({required this.status});
 
   final RideStatus status;
 
-  static const _labels = ['En route', 'Arrivé', 'En course', 'Terminée'];
+  static const _labels = ['En route', 'ArrivÃ©', 'En course', 'TerminÃ©e'];
 
   int get _index => switch (status) {
     RideStatus.accepted => 0,

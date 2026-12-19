@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/features/auth/data/auth_service.dart' show AuthService;
 import 'package:montotem/features/auth/data/door_service.dart';
@@ -29,9 +30,16 @@ enum _Canal { sms, whatsapp }
 ///
 /// Routes : /login et /register/quick
 class ClientAuthScreen extends StatefulWidget {
-  const ClientAuthScreen({super.key, this.destination});
+  const ClientAuthScreen({
+    super.key,
+    this.destination,
+    this.quickAuthService,
+    this.doorService,
+  });
 
   final String? destination;
+  final QuickAuthService? quickAuthService;
+  final DoorService? doorService;
 
   @override
   State<ClientAuthScreen> createState() => _ClientAuthScreenState();
@@ -41,8 +49,8 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
   static const int _cooldownSeconds = 60;
   static const Duration _delaiRequete = Duration(seconds: 15);
 
-  final _quick = QuickAuthService();
-  final _door = DoorService();
+  late final QuickAuthService _quick;
+  late final DoorService _door;
   final _formPhone = GlobalKey<FormState>();
   final _formEmail = GlobalKey<FormState>();
   final _phone = TextEditingController();
@@ -74,6 +82,8 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
   @override
   void initState() {
     super.initState();
+    _quick = widget.quickAuthService ?? QuickAuthService();
+    _door = widget.doorService ?? DoorService();
     // Retour d'un Google / Facebook : la session apparaît ici.
     _sub = Supabase.instance.client.auth.onAuthStateChange.listen((s) {
       if (s.event == AuthChangeEvent.signedIn &&
@@ -120,8 +130,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
     } on TimeoutException {
       if (mounted) {
         setState(
-          () => _error =
-              'La connexion est trop lente. Réessayez quand le réseau sera meilleur.',
+          () => _error = 'La connexion est trop lente. Réessayez quand le réseau sera meilleur.',
         );
       }
     } finally {
@@ -188,9 +197,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
     final phone = AuthService.normalizePhone(_phone.text);
     setState(() => _loading = true);
     try {
-      await _quick
-          .sendOtp(phone, channel: _otpChannel)
-          .timeout(_delaiRequete);
+      await _quick.sendOtp(phone, channel: _otpChannel).timeout(_delaiRequete);
       if (!mounted) return;
       setState(() {
         _e164 = phone;
@@ -206,8 +213,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
     } on TimeoutException {
       if (mounted) {
         setState(
-          () => _error =
-              'Le code n’a pas pu être envoyé à temps. Vérifiez le réseau et réessayez.',
+          () => _error = 'Le code n’a pas pu être envoyé à temps. Vérifiez le réseau et réessayez.',
         );
       }
     } finally {
@@ -249,8 +255,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
     } on TimeoutException {
       if (mounted) {
         setState(
-          () => _error =
-              'La vérification prend trop de temps. Vérifiez le réseau et réessayez.',
+          () => _error = 'La vérification prend trop de temps. Vérifiez le réseau et réessayez.',
         );
       }
     } finally {
@@ -266,9 +271,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
       _error = null;
     });
     try {
-      await _quick
-          .sendOtp(_e164, channel: _otpChannel)
-          .timeout(_delaiRequete);
+      await _quick.sendOtp(_e164, channel: _otpChannel).timeout(_delaiRequete);
       if (!mounted) return;
       _demarrerCooldown();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -279,8 +282,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
     } on TimeoutException {
       if (mounted) {
         setState(
-          () => _error =
-              'Le code n’a pas pu être renvoyé à temps. Vérifiez le réseau et réessayez.',
+          () => _error = 'Le code n’a pas pu être renvoyé à temps. Vérifiez le réseau et réessayez.',
         );
       }
     } finally {
@@ -338,8 +340,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
     } on TimeoutException {
       if (mounted) {
         setState(
-          () => _error =
-              'La connexion prend trop de temps. Vérifiez le réseau et réessayez.',
+          () => _error = 'La connexion prend trop de temps. Vérifiez le réseau et réessayez.',
         );
       }
     } finally {
@@ -354,9 +355,15 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
       _loading = true;
     });
     try {
-      await _quick.signInWithProvider(p);
+      await _quick.signInWithProvider(p).timeout(_delaiRequete);
     } on QuickAuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _error = 'La connexion sociale prend trop de temps. Vérifiez votre réseau puis réessayez.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -394,8 +401,9 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!saisieCode)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text('Pas encore de compte ?', style: TextStyle(color: muted)),
                 TextButton(
@@ -431,6 +439,29 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
 
   Widget _buildChoix() {
     final parEmail = _methode == _Methode.email;
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
+    final segmentStyle = ButtonStyle(
+      foregroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return Totem.onLagune;
+        }
+        return scheme.onSurface;
+      }),
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return isDark ? Totem.lagunePale : Totem.lagune;
+        }
+        return scheme.surface;
+      }),
+      side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
+      shape: const WidgetStatePropertyAll(
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
+      ),
+      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(52)),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -443,6 +474,7 @@ class _ClientAuthScreenState extends State<ClientAuthScreen> {
         ],
         SegmentedButton<_Methode>(
           showSelectedIcon: false,
+          style: segmentStyle,
           segments: const [
             ButtonSegment(
               value: _Methode.telephone,

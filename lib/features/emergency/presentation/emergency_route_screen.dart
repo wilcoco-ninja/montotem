@@ -12,7 +12,6 @@ import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/theme/app_theme.dart';
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/emergency/data/emergency_actions.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
@@ -21,9 +20,9 @@ import 'package:montotem/features/emergency/data/emergency_places_repository.dar
 import 'package:montotem/features/emergency/domain/emergency_models.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 
-/// Aller vers un établissement de secours.
-/// Avec internet : itinéraire routier. Hors ligne : itinéraire enregistré s'il
-/// existe, sinon direction, cap et distance en temps réel (le GPS suffit).
+/// Aller vers un Ã©tablissement de secours.
+/// Avec internet : itinÃ©raire routier. Hors ligne : itinÃ©raire enregistrÃ© s'il
+/// existe, sinon direction, cap et distance en temps rÃ©el (le GPS suffit).
 class EmergencyRouteScreen extends StatefulWidget {
   const EmergencyRouteScreen({super.key, required this.lieu});
 
@@ -94,8 +93,8 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
     final a = await SosLocator.actuelle();
     if (mounted && a != null) _surPosition(a);
     try {
-      // GPS adaptatif : haute précision (≈ 1 s) en mouvement, économie
-      // (battement 8 s) à l'arrêt — utile quand on guette le départ.
+      // GPS adaptatif : haute prÃ©cision (â‰ˆ 1 s) en mouvement, Ã©conomie
+      // (battement 8 s) Ã  l'arrÃªt â€” utile quand on guette le dÃ©part.
       final gps = GpsAdaptatif();
       _adaptatif = gps;
       _gps = gps.demarrer().listen(_surPosition, onError: (_) {});
@@ -130,7 +129,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
         origin: origine,
         destination: _lieu.position,
       );
-      // Le service renvoie une ligne droite en cas d'échec : on ne l'affiche pas comme route.
+      // Le service renvoie une ligne droite en cas d'Ã©chec : on ne l'affiche pas comme route.
       if (!mounted || r.summary.contains('oiseau')) return;
       setState(() {
         _route = r.geometry;
@@ -178,9 +177,9 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
       ],
     ];
 
-    // Écran toujours allumé : on suit l'itinéraire de secours, souvent
-    // le téléphone posé sur le guidon. Wakelock + voile tamisé après
-    // 10 s d'inactivité, thème inchangé.
+    // Ã‰cran toujours allumÃ© : on suit l'itinÃ©raire de secours, souvent
+    // le tÃ©lÃ©phone posÃ© sur le guidon. Wakelock + voile tamisÃ© aprÃ¨s
+    // 10 s d'inactivitÃ©, thÃ¨me inchangÃ©.
     return EcranSuiviActif(
       child: Scaffold(
         appBar: AppBar(title: const Text('Aller vers les secours')),
@@ -277,7 +276,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
           ],
         ),
         const RichAttributionWidget(
-          attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+          attributions: [TextSourceAttribution('Â© OpenStreetMap contributors')],
         ),
       ],
     );
@@ -338,7 +337,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
               const SizedBox(height: 12),
               if (distM == null)
                 Text(
-                  'Recherche de votre position GPS…',
+                  'Recherche de votre position GPSâ€¦',
                   style: TextStyle(
                     fontSize: 16.5,
                     color: context.textSecondary,
@@ -368,7 +367,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
                             ),
                           ),
                           Text(
-                            'Direction : ${_points[(((cap! + 22.5) % 360) ~/ 45)]} (${cap.round()}°)',
+                            'Direction : ${_points[(((cap! + 22.5) % 360) ~/ 45)]} (${cap.round()}Â°)',
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
@@ -376,8 +375,8 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
                           ),
                           Text(
                             enMouvement
-                                ? 'La flèche indique où tourner par rapport à votre déplacement.'
-                                : 'La flèche pointe vers le lieu, le nord étant en haut.',
+                                ? 'La flÃ¨che indique oÃ¹ tourner par rapport Ã  votre dÃ©placement.'
+                                : 'La flÃ¨che pointe vers le lieu, le nord Ã©tant en haut.',
                             style: TextStyle(
                               fontSize: 14,
                               height: 1.3,
@@ -392,11 +391,11 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
               const SizedBox(height: 10),
               Text(
                 _routeReelle
-                    ? 'Itinéraire routier affiché (${_horsLigne ? 'enregistré sur ce téléphone' : 'en ligne'}).'
+                    ? 'ItinÃ©raire routier affichÃ© (${_horsLigne ? 'enregistrÃ© sur ce tÃ©lÃ©phone' : 'en ligne'}).'
                     : (_horsLigne
-                          ? 'Hors ligne : distance et direction à vol d\'oiseau. '
+                          ? 'Hors ligne : distance et direction Ã  vol d\'oiseau. '
                                 'La route exacte n\'est pas disponible ici.'
-                          : 'Recherche de l\'itinéraire routier…'),
+                          : 'Recherche de l\'itinÃ©raire routierâ€¦'),
                 style: TextStyle(
                   fontSize: 15,
                   height: 1.35,
@@ -417,7 +416,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text(
-                          'Aucune application de navigation trouvée.',
+                          'Aucune application de navigation trouvÃ©e.',
                         ),
                       ),
                     );
@@ -427,7 +426,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
               if (_lieu.telephone != null) ...[
                 const SizedBox(height: 10),
                 AppButton(
-                  label: 'Appeler cet établissement',
+                  label: 'Appeler cet Ã©tablissement',
                   icon: Icons.call_rounded,
                   variant: AppButtonVariant.secondary,
                   onPressed: () => appelerNumero(_lieu.telephone!),

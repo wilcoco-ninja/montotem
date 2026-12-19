@@ -28,6 +28,7 @@ import 'core/tracking/suivi_premier_plan.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/space_scope.dart';
+import 'core/localization/app_localizations.dart';
 import 'core/utils/app_logger.dart';
 import 'core/widgets/sos_button.dart';
 import 'core/widgets/outbox_notification_host.dart';
@@ -392,6 +393,8 @@ class MonTotemApp extends StatelessWidget {
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
+      localeResolutionCallback: appLocaleResolution,
+      supportedLocales: const [Locale('fr'), Locale('en')],
       theme: theme ?? AppTheme.lightTheme,
       darkTheme: darkTheme ?? AppTheme.darkTheme,
       themeMode: themeMode ?? (isAdmin ? ThemeMode.dark : ThemeMode.system),
@@ -405,9 +408,31 @@ class MonTotemApp extends StatelessWidget {
 
         // Le thème suit l'espace de la route affichée : client (lagune),
         // driver (cockpit jaune), pro (atelier orange), admin (console).
-        final Widget routed = SpaceThemed(
-          router: router,
-          child: child ?? const SizedBox.shrink(),
+        final resolvedLocale =
+            media.platformBrightness == Brightness.dark &&
+                WidgetsBinding
+                        .instance
+                        .platformDispatcher
+                        .locale
+                        .languageCode ==
+                    'en'
+            ? const Locale('en')
+            : Locale(
+                WidgetsBinding
+                            .instance
+                            .platformDispatcher
+                            .locale
+                            .languageCode ==
+                        'en'
+                    ? 'en'
+                    : 'fr',
+              );
+        final Widget routed = AppLocalizationsScope(
+          locale: resolvedLocale,
+          child: SpaceThemed(
+            router: router,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
 
         // Le bouton SOS flottant concerne ceux qui circulent : client et

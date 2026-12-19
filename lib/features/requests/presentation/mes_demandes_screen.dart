@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
@@ -6,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../../../core/widgets/client_ui.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../data/mission_service.dart';
 import '../domain/mission_model.dart';
 
@@ -66,13 +69,17 @@ class _MesDemandesScreenState extends State<MesDemandesScreen> {
     try {
       final uid = _service.currentUserId;
       final data = await _service.mesMissions().timeout(
-        const Duration(seconds: 8),
+        const Duration(seconds: 15),
       );
       if (!mounted) return;
       setState(() {
         _missions = data.where((m) => m.clientId == uid).toList();
         _errorMessage = null;
       });
+    } on TimeoutException {
+      if (mounted) {
+        setState(() => _errorMessage = context.tr('requestTimeout'));
+      }
     } on MissionException catch (e) {
       if (mounted) setState(() => _errorMessage = e.message);
     } catch (_) {

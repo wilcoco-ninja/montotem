@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/theme/app_theme.dart';
-import 'package:montotem/core/widgets/app_button.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart'
@@ -11,15 +13,20 @@ import 'package:montotem/features/tracking/domain/prestataire_model.dart'
 import 'package:montotem/features/auth/data/matching_service.dart';
 
 class MatchingScreen extends StatefulWidget {
-  const MatchingScreen({super.key});
+  const MatchingScreen({super.key, this.locationService, this.matchingService});
+
+  final LocationService? locationService;
+  final MatchingService? matchingService;
 
   @override
   State<MatchingScreen> createState() => _MatchingScreenState();
 }
 
 class _MatchingScreenState extends State<MatchingScreen> {
-  final MatchingService _matchingService = MatchingService();
-  final LocationService _locationService = LocationService();
+  late final MatchingService _matchingService =
+      widget.matchingService ?? MatchingService();
+  late final LocationService _locationService =
+      widget.locationService ?? LocationService();
 
   static const List<String> _categories = [
     'Tous',
@@ -42,26 +49,37 @@ class _MatchingScreenState extends State<MatchingScreen> {
   }
 
   Future<void> _rechercher() async {
+    if (_isLoading) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
     try {
-      final position = await _locationService.getCurrentLocation();
-      final resultats = await _matchingService.trouverPrestatairesProches(
-        position.latitude,
-        position.longitude,
-        AppConstants.defaultSearchRadiusKm,
+      final position = await _locationService.getCurrentLocation().timeout(
+        const Duration(seconds: 15),
       );
+      final resultats = await _matchingService
+          .trouverPrestatairesProches(
+            position.latitude,
+            position.longitude,
+            AppConstants.defaultSearchRadiusKm,
+          )
+          .timeout(const Duration(seconds: 15));
       if (!mounted) return;
       setState(() {
         _prestatairesProches = resultats;
         _isLoading = false;
       });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = context.tr('requestTimeout');
+        _isLoading = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Impossible de charger les prestataires.';
+        _errorMessage = context.tr('providersError');
         _isLoading = false;
       });
     }

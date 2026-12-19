@@ -6,7 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_space.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/utils/travel_fee.dart';
 import '../../../core/widgets/app_ui.dart';
@@ -408,10 +407,11 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
 
   Widget _entete(int brut, int commission, int net) {
     final gutter = context.gutter;
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        color: AppColors.navy,
+        color: SpaceColors.proBg,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: SafeArea(
@@ -448,8 +448,8 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                     children: [
                       IconButton(
                         iconSize: 30,
-                        color: SpaceColors.proInk,
-                        disabledColor: SpaceColors.proInkSoft,
+                        color: scheme.onSurface,
+                        disabledColor: scheme.onSurfaceVariant,
                         tooltip: 'Période précédente',
                         icon: const Icon(Icons.chevron_left_rounded),
                         onPressed: _offset >= _maxOffset
@@ -460,8 +460,8 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                         child: Center(
                           child: Text(
                             _libelleFenetre,
-                            style: const TextStyle(
-                              color: AppColors.navyOnDark,
+                            style: TextStyle(
+                              color: scheme.onSurfaceVariant,
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
                             ),
@@ -470,8 +470,8 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                       ),
                       IconButton(
                         iconSize: 30,
-                        color: SpaceColors.proInk,
-                        disabledColor: SpaceColors.proInkSoft,
+                        color: scheme.onSurface,
+                        disabledColor: scheme.onSurfaceVariant,
                         tooltip: 'Période suivante',
                         icon: const Icon(Icons.chevron_right_rounded),
                         onPressed: _offset == 0 ? null : () => _decaler(-1),
@@ -493,8 +493,8 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                   Text(
                     'Commission ${TravelFee.fcfa(commission)} · '
                     'Net ${formaterFcfaSigne(net)}',
-                    style: const TextStyle(
-                      color: AppColors.navyOnDark,
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
                       fontSize: 16,
                     ),
                   ),
@@ -509,18 +509,17 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
 
   Widget _pastille(_Fenetre f) {
     final choisi = f == _fenetre;
+    final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       selected: choisi,
       label: 'Période : ${f.libelle}',
       excludeSemantics: true,
       child: Material(
-        color: choisi
-            ? SpaceColors.proInk
-            : SpaceColors.proInk.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(24),
+        color: choisi ? scheme.primary : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(16),
           onTap: () => _changerFenetre(f),
           child: Container(
             height: 48,
@@ -530,7 +529,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: choisi ? AppColors.navy : SpaceColors.proInk,
+                color: choisi ? scheme.onPrimary : scheme.onSurface,
               ),
             ),
           ),
@@ -540,6 +539,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
   }
 
   Widget _ligneMission(Mission m) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: SoftCard(
@@ -584,7 +584,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w900,
-                color: context.readable(AppTheme.successColor),
+                color: context.readable(scheme.secondary),
               ),
             ),
             const Icon(Icons.chevron_right_rounded),
@@ -596,7 +596,8 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
 
   Widget _ligneTx(WalletTransaction t) {
     final credit = t.estCredit;
-    final couleur = credit ? AppTheme.successColor : AppTheme.errorColor;
+    final scheme = Theme.of(context).colorScheme;
+    final couleur = credit ? scheme.secondary : scheme.error;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: SoftCard(
@@ -743,7 +744,7 @@ class _Graphique extends StatelessWidget {
                         color: b.valeur == 0
                             ? scheme.onSurface.withValues(alpha: 0.10)
                             : (b.accent
-                                  ? AppTheme.successColor
+                                  ? scheme.secondary
                                   : scheme.primary.withValues(alpha: 0.4)),
                         borderRadius: BorderRadius.circular(peu ? 6 : 1),
                       ),

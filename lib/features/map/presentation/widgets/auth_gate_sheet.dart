@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/router/route_continuation.dart';
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/totem_palette.dart';
 import '../../../../core/widgets/app_button.dart';
 
 /// Les actions qui nécessitent un compte.
@@ -80,34 +80,43 @@ class AuthGateSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
               child: Container(
-                width: 64,
-                height: 64,
+                width: 68,
+                height: 68,
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryColor.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
+                  color: isDark
+                      ? Totem.lagune.withValues(alpha: 0.36)
+                      : Totem.safran.withValues(alpha: 0.30),
+                  borderRadius: BorderRadius.circular(22),
                 ),
                 child: const Icon(
                   Icons.bolt_rounded,
-                  size: 32,
-                  color: AppTheme.primaryColor,
+                  size: 34,
+                  color: Totem.lagune,
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Text(
               action.titre,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontSize: 21,
+                height: 1.15,
+                letterSpacing: -0.3,
+                fontWeight: FontWeight.w900,
+                color: scheme.onSurface,
+              ),
             ),
             if (prestataireNom != null) ...[
               const SizedBox(height: 4),
@@ -115,29 +124,30 @@ class AuthGateSheet extends StatelessWidget {
                 prestataireNom!,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 14,
-                  color: onSurface.withValues(alpha: 0.6),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ],
             const SizedBox(height: 10),
             Text(
-              'Connectez-vous ou créez votre compte en 30 secondes : un numéro '
-              'de téléphone et un code SMS, rien de plus.',
+              'Connectez-vous ou créez votre compte pour poursuivre '
+              'sans perdre votre prochaine étape.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
                 height: 1.45,
-                color: onSurface.withValues(alpha: 0.7),
+                color: scheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
             AppButton(
               label: 'Continuer avec mon numéro',
               icon: Icons.phone_iphone_rounded,
               onPressed: () => _aller(context, '/register/client/email'),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             AppButton(
               label: 'Connexion avec mot de passe',
               variant: AppButtonVariant.text,

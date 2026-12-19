@@ -82,7 +82,8 @@ class MatchingService {
       }
     } on PostgrestException catch (e, stackTrace) {
       _journaliser(
-        'providers_map_public -> code=${e.code} message=${e.message}',
+        'providers_map_public -> code=${e.code} '
+        'message=${e.message} details=${e.details} hint=${e.hint}',
         e,
         stackTrace,
       );

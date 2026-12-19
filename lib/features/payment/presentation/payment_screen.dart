@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +9,7 @@ import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key});
@@ -69,7 +72,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final registry = context.read<PaymentGatewayRegistry>();
       final resultat = await registry
           .forCountry(request.countryCode)
-          .collect(request);
+          .collect(request)
+          .timeout(const Duration(seconds: 15));
       if (!mounted) return;
       switch (resultat) {
         case PaymentSuccess(:final transactionId):
@@ -89,6 +93,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
               backgroundColor: AppTheme.errorColor,
             ),
           );
+      }
+    } on TimeoutException {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.tr('requestTimeout'))));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(context.tr('networkLost'))));
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);

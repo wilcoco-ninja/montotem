@@ -157,8 +157,9 @@ class _ClientRegistrationScreenState extends State<ClientRegistrationScreen> {
       subtitle: 'Dernière étape avant de trouver un dépanneur',
       icon: Icons.person_outline_rounded,
       onBack: _isLoading ? null : _annulerInscription,
-      footer: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      footer: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text('Déjà un compte ?', style: TextStyle(color: muted)),
           TextButton(

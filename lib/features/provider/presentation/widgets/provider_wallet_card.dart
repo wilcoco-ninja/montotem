@@ -2,16 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_ui.dart';
 import '../../../wallet/data/wallet_service.dart';
 import '../../../wallet/domain/wallet_model.dart';
 
-/// Message affiché quand un prestataire bloqué tente de passer en ligne.
+/// Message affichÃ© quand un prestataire bloquÃ© tente de passer en ligne.
 const String kMessageCompteBloque =
-    'Compte bloqué : rechargez votre portefeuille pour recevoir des demandes.';
+    'Compte bloquÃ© : rechargez votre portefeuille pour recevoir des demandes.';
 
-/// Carte portefeuille de l'accueil : solde, état, commission, recharge.
+/// Carte portefeuille de l'accueil : solde, Ã©tat, commission, recharge.
 class ProviderWalletCard extends StatelessWidget {
   const ProviderWalletCard({
     super.key,
@@ -26,11 +25,11 @@ class ProviderWalletCard extends StatelessWidget {
     if (c.commissionCashPct == c.commissionMomoPct &&
         c.commissionMomoPct == c.commissionTravelPct) {
       return 'Commission MonTotem : ${c.commissionCashPct} % sur chaque '
-          'intervention payée via l\'application.';
+          'intervention payÃ©e via l\'application.';
     }
-    return 'Commission MonTotem : ${c.commissionCashPct} % (espèces), '
+    return 'Commission MonTotem : ${c.commissionCashPct} % (espÃ¨ces), '
         '${c.commissionMomoPct} % (Mobile Money), '
-        '${c.commissionTravelPct} % (déplacement).';
+        '${c.commissionTravelPct} % (dÃ©placement).';
   }
 
   @override
@@ -49,7 +48,7 @@ class ProviderWalletCard extends StatelessWidget {
             SizedBox(width: 14),
             Expanded(
               child: Text(
-                'Chargement du portefeuille…',
+                'Chargement du portefeuilleâ€¦',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
@@ -69,8 +68,8 @@ class ProviderWalletCard extends StatelessWidget {
     final marge = w.balanceFcfa - cfg.seuilBlocageFcfa;
 
     final String detail = bloque
-        ? 'Les nouvelles demandes sont suspendues. Rechargez pour être '
-              'débloqué.'
+        ? 'Les nouvelles demandes sont suspendues. Rechargez pour Ãªtre '
+              'dÃ©bloquÃ©.'
         : (negatif
               ? 'Marge avant blocage : ${formaterFcfaSigne(marge)}.'
               : _commission(cfg));
@@ -133,7 +132,7 @@ class ProviderWalletCard extends StatelessWidget {
                   ),
                 ),
                 StatusPill(
-                  label: bloque ? 'Bloqué' : 'Actif',
+                  label: bloque ? 'BloquÃ©' : 'Actif',
                   color: couleur,
                   icon: bloque
                       ? Icons.lock_outline_rounded
@@ -187,7 +186,7 @@ class ProviderWalletCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Voir le détail',
+                        'Voir le dÃ©tail',
                         style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w800,

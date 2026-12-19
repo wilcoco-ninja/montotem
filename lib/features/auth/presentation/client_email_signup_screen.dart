@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'dart:async';
+
 import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
@@ -22,9 +24,14 @@ import 'package:montotem/features/sos/data/pending_sos_request.dart';
 ///      60 s. La session n'est ouverte qu'après verification du code.
 /// Route : /register/client/email
 class ClientEmailSignupScreen extends StatefulWidget {
-  const ClientEmailSignupScreen({super.key, this.destination});
+  const ClientEmailSignupScreen({
+    super.key,
+    this.destination,
+    this.authService,
+  });
 
   final String? destination;
+  final AuthService? authService;
 
   @override
   State<ClientEmailSignupScreen> createState() =>
@@ -32,7 +39,7 @@ class ClientEmailSignupScreen extends StatefulWidget {
 }
 
 class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
-  final AuthService _service = AuthService();
+  late final AuthService _service;
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _motDePasse = TextEditingController();
@@ -41,6 +48,12 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
   bool _chargement = false;
   bool _consentement = false;
   String? _erreur;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = widget.authService ?? AuthService();
+  }
 
   void _annulerInscription() {
     PendingSosRequestStore.instance.clear();
@@ -91,10 +104,9 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
     }
     setState(() => _chargement = true);
     try {
-      final etat = await _service.inscrireSansTelephone(
-        email: _email.text,
-        password: _motDePasse.text,
-      );
+      final etat = await _service
+          .inscrireSansTelephone(email: _email.text, password: _motDePasse.text)
+          .timeout(const Duration(seconds: 15));
       if (!mounted) return;
       if (etat == SignUpSansTelephone.emailAConfirmer) {
         context.go(
@@ -112,6 +124,13 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
       if (mounted) {
         setState(() {
           _erreur = e.message;
+          _chargement = false;
+        });
+      }
+    } on TimeoutException {
+      if (mounted) {
+        setState(() {
+          _erreur = 'La création du compte prend trop de temps. Vérifiez votre réseau puis réessayez.';
           _chargement = false;
         });
       }
@@ -133,12 +152,13 @@ class _ClientEmailSignupScreenState extends State<ClientEmailSignupScreen> {
     return AuthShell(
       title: 'Créez votre compte',
       subtitle:
-          'E-mail + mot de passe. Sans numéro : le service SMS '
-          'sera activé plus tard.',
+          'E-mail + mot de passe. Vous pourrez utiliser les moyens '
+          'de vérification disponibles ensuite.',
       icon: Icons.mail_outline_rounded,
       onBack: _chargement ? null : _annulerInscription,
-      footer: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      footer: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text('Déjà un compte ?', style: TextStyle(color: muted)),
           TextButton(

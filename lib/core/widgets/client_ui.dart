@@ -42,7 +42,7 @@ class ClientCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       side: BorderSide(color: borderColor ?? scheme.outlineVariant),
     );
-    return Material(
+    final card = Material(
       color: color ?? scheme.surface,
       shape: shape,
       clipBehavior: Clip.antiAlias,
@@ -53,6 +53,11 @@ class ClientCard extends StatelessWidget {
               customBorder: shape,
               child: Padding(padding: padding, child: child),
             ),
+    );
+    return Semantics(
+      button: onTap != null,
+      enabled: onTap != null,
+      child: card,
     );
   }
 }
@@ -120,6 +125,7 @@ class ClientPageTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final trailingWidget = trailing;
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
       child: Row(
@@ -138,7 +144,7 @@ class ClientPageTitle extends StatelessWidget {
               ),
             ),
           ),
-          ?trailing,
+          ?trailingWidget,
         ],
       ),
     );
@@ -540,45 +546,52 @@ class ClientListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final tint = destructive ? scheme.error : scheme.onSurface;
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppTheme.buttonHeight),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              Icon(icon, size: 26, color: tint),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: tint,
-                      ),
-                    ),
-                    if (subtitle != null)
+    final semanticsLabel = subtitle == null ? title : '$title. $subtitle';
+    return Semantics(
+      button: true,
+      enabled: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppTheme.buttonHeight),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Icon(icon, size: 26, color: tint),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        subtitle!,
+                        title,
                         style: TextStyle(
-                          fontSize: 13.5,
-                          color: context.textSecondary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: tint,
                         ),
                       ),
-                  ],
-                ),
-              ),
-              trailing ??
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: context.textTertiary,
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: context.textSecondary,
+                          ),
+                        ),
+                    ],
                   ),
-            ],
+                ),
+                trailing ??
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: context.textTertiary,
+                    ),
+              ],
+            ),
           ),
         ),
       ),
@@ -724,80 +737,27 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(top: BorderSide(color: scheme.outlineVariant)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: _BottomItem(
-                    item: items[i],
-                    selected: i == index,
-                    onTap: () => onSelect(i),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BottomItem extends StatelessWidget {
-  const _BottomItem({
-    required this.item,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final ClientNavItem item;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.primary : scheme.onSurfaceVariant;
-    final icon = ClientShell._icon(
-      selected ? item.selectedIcon : item.icon,
-      item.showBadge,
-    );
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: item.label,
-      excludeSemantics: true,
-      child: InkResponse(
-        onTap: onTap,
-        highlightShape: BoxShape.rectangle,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconTheme(
-              data: IconThemeData(color: color, size: 26),
-              child: icon,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: color,
+    return SafeArea(
+      top: false,
+      child: NavigationBar(
+        key: const Key('client_bottom_navigation'),
+        height: 68,
+        selectedIndex: index,
+        onDestinationSelected: onSelect,
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: scheme.primary.withValues(alpha: 0.14),
+        destinations: [
+          for (final item in items)
+            NavigationDestination(
+              icon: ClientShell._icon(item.icon, item.showBadge),
+              selectedIcon: ClientShell._icon(
+                item.selectedIcon,
+                item.showBadge,
               ),
+              label: item.label,
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

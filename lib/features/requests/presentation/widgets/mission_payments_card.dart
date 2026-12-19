@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
@@ -10,8 +9,8 @@ import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/requests/domain/mission_payment_model.dart';
 import 'package:montotem/features/requests/presentation/widgets/mission_payment_sheet.dart';
 
-/// Paiements d'une mission. Le client déclare, le prestataire confirme ou refuse.
-/// Se met à jour en direct.
+/// Paiements d'une mission. Le client dÃ©clare, le prestataire confirme ou refuse.
+/// Se met Ã  jour en direct.
 class MissionPaymentsCard extends StatefulWidget {
   const MissionPaymentsCard({
     super.key,
@@ -54,7 +53,7 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
       final data = await _service.paiements(widget.mission.id);
       if (mounted) setState(() => _paiements = data);
     } on MissionException {
-      // Affichage conservé : la prochaine mise à jour réessaiera.
+      // Affichage conservÃ© : la prochaine mise Ã  jour rÃ©essaiera.
     } finally {
       if (mounted && !silencieux) setState(() => _loading = false);
       if (mounted && silencieux) setState(() => _loading = false);
@@ -105,13 +104,13 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Argent bien reçu ?'),
+        title: const Text('Argent bien reÃ§u ?'),
         content: Text(
           p.methode.mobileMoney
-              ? 'Vérifiez dans votre application ${p.methode.libelle} que '
-                    '${TravelFee.fcfa(p.amountFcfa)} sont bien arrivés '
-                    '(référence ${p.reference ?? '-'}).'
-              : 'Confirmez que vous avez reçu ${TravelFee.fcfa(p.amountFcfa)} en espèces.',
+              ? 'VÃ©rifiez dans votre application ${p.methode.libelle} que '
+                    '${TravelFee.fcfa(p.amountFcfa)} sont bien arrivÃ©s '
+                    '(rÃ©fÃ©rence ${p.reference ?? '-'}).'
+              : 'Confirmez que vous avez reÃ§u ${TravelFee.fcfa(p.amountFcfa)} en espÃ¨ces.',
           style: const TextStyle(fontSize: 16, height: 1.4),
         ),
         actions: [
@@ -135,15 +134,15 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
     final motif = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Paiement non reçu'),
+        title: const Text('Paiement non reÃ§u'),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLines: 2,
           style: const TextStyle(fontSize: 16),
           decoration: const InputDecoration(
-            labelText: 'Motif (envoyé au client)',
-            hintText: 'Ex. : montant non arrivé',
+            labelText: 'Motif (envoyÃ© au client)',
+            hintText: 'Ex. : montant non arrivÃ©',
           ),
         ),
         actions: [
@@ -187,23 +186,23 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _ligneTotal('Total', m.totalFcfa),
-          _ligneTotal('Déjà payé', m.paidFcfa, couleur: scheme.secondary),
+          _ligneTotal('DÃ©jÃ  payÃ©', m.paidFcfa, couleur: scheme.secondary),
           _ligneTotal(
-            'Reste à payer',
+            'Reste Ã  payer',
             m.resteFcfa,
             couleur: m.resteFcfa > 0 ? scheme.tertiary : null,
           ),
           Divider(height: 24, color: scheme.onSurface.withValues(alpha: 0.12)),
           _bloc(
             'trajet',
-            'Frais de déplacement',
+            'Frais de dÃ©placement',
             m.travelFeeFcfa,
             eligible: true,
           ),
           if (m.repairFeeFcfa > 0 || m.status == MissionStatus.completed)
             _bloc(
               'reparation',
-              'Réparation',
+              'RÃ©paration',
               m.repairFeeFcfa,
               eligible: m.status == MissionStatus.completed,
             ),
@@ -241,7 +240,7 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(
-          '$titre : prix non indiqué par le prestataire.',
+          '$titre : prix non indiquÃ© par le prestataire.',
           style: const TextStyle(fontSize: 15),
         ),
       );
@@ -274,7 +273,7 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
       if (refus != null) {
         enfants.add(
           Text(
-            'Paiement refusé : ${refus.rejectReason ?? 'non reçu'}',
+            'Paiement refusÃ© : ${refus.rejectReason ?? 'non reÃ§u'}',
             style: TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
@@ -286,7 +285,7 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
       if (!eligible) {
         enfants.add(
           Text(
-            'Disponible à la fin du travail.',
+            'Disponible Ã  la fin du travail.',
             style: TextStyle(fontSize: 15, color: muted),
           ),
         );
@@ -308,14 +307,14 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
       }
     } else {
       final detail = actif.methode.mobileMoney
-          ? '${actif.methode.libelle} · ${actif.payerPhone} · réf. ${actif.reference ?? '-'}'
+          ? '${actif.methode.libelle} Â· ${actif.payerPhone} Â· rÃ©f. ${actif.reference ?? '-'}'
           : actif.methode.libelle;
       enfants.add(
         Align(
           alignment: Alignment.centerLeft,
           child: actif.status == PaymentStatus.confirme
               ? StatusPill(
-                  label: 'Confirmé',
+                  label: 'ConfirmÃ©',
                   color: scheme.secondary,
                   icon: Icons.check_circle_rounded,
                 )
@@ -336,7 +335,7 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
                   children: [
                     Expanded(
                       child: AppButton(
-                        label: 'Non reçu',
+                        label: 'Non reÃ§u',
                         variant: AppButtonVariant.secondary,
                         onPressed: () => _refuser(actif),
                       ),
@@ -344,7 +343,7 @@ class _MissionPaymentsCardState extends State<MissionPaymentsCard> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: AppButton(
-                        label: 'J\'ai reçu',
+                        label: 'J\'ai reÃ§u',
                         icon: Icons.check_rounded,
                         onPressed: () => _confirmer(actif),
                       ),

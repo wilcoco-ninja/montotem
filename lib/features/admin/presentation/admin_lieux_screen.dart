@@ -1,22 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/admin/data/admin_partenaires_service.dart';
 
-/// Poste « Responsable Partenaires » — file des LIEUX DE TRAVAIL à vérifier
-/// (phase R6, point G). Mêmes filtres et même audit que la file des pièces :
-/// chaque ouverture de la file est auditée côté serveur
-/// (admin_file_lieux, migration 20261108000017), chaque décision passe par
-/// admin_valider_lieu (auditée, seuls 'verifie' et 'refuse' — motif
+/// Poste Â« Responsable Partenaires Â» â€” file des LIEUX DE TRAVAIL Ã  vÃ©rifier
+/// (phase R6, point G). MÃªmes filtres et mÃªme audit que la file des piÃ¨ces :
+/// chaque ouverture de la file est auditÃ©e cÃ´tÃ© serveur
+/// (admin_file_lieux, migration 20261108000017), chaque dÃ©cision passe par
+/// admin_valider_lieu (auditÃ©e, seuls 'verifie' et 'refuse' â€” motif
 /// obligatoire au refus).
 ///
-/// Un lieu « vérifié » signifie visité ou confirmé par le personnel ; sinon
-/// il reste « déclaré » et n'est JAMAIS présenté comme vérifié au client.
+/// Un lieu Â« vÃ©rifiÃ© Â» signifie visitÃ© ou confirmÃ© par le personnel ; sinon
+/// il reste Â« dÃ©clarÃ© Â» et n'est JAMAIS prÃ©sentÃ© comme vÃ©rifiÃ© au client.
 class AdminLieuxScreen extends StatefulWidget {
   const AdminLieuxScreen({super.key, this.service});
 
-  /// Injection pour les tests — production : [AdminPartenairesService()].
+  /// Injection pour les tests â€” production : [AdminPartenairesService()].
   final AdminPartenairesService? service;
 
   @override
@@ -27,7 +26,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
   late final AdminPartenairesService _service =
       widget.service ?? AdminPartenairesService();
 
-  // Filtres (mêmes conventions que la file des pièces).
+  // Filtres (mÃªmes conventions que la file des piÃ¨ces).
   String _statut = 'a_verifier';
   String? _type;
   int? _ancienneteMinJours;
@@ -38,10 +37,10 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
   String? _erreur;
 
   static const List<(String, String)> _statuts = [
-    ('a_verifier', 'À vérifier'),
-    ('declare', 'Déclarés'),
-    ('verifie', 'Vérifiés'),
-    ('refuse', 'Refusés'),
+    ('a_verifier', 'Ã€ vÃ©rifier'),
+    ('declare', 'DÃ©clarÃ©s'),
+    ('verifie', 'VÃ©rifiÃ©s'),
+    ('refuse', 'RefusÃ©s'),
     ('tous', 'Tous'),
   ];
   static const List<(String?, String)> _types = [
@@ -50,7 +49,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
     ('mobile', 'Mobiles'),
   ];
   static const List<(int?, String)> _anciennetes = [
-    (null, 'Toute ancienneté'),
+    (null, 'Toute anciennetÃ©'),
     (7, '+ de 7 jours'),
     (30, '+ de 30 jours'),
   ];
@@ -87,7 +86,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _erreur = 'Chargement impossible. Vérifiez votre réseau.';
+        _erreur = 'Chargement impossible. VÃ©rifiez votre rÃ©seau.';
         _chargement = false;
       });
     }
@@ -101,12 +100,12 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
     setState(() => _actionEnCours = true);
     try {
       await _service.validerLieu(lieu.providerId, lieu.id);
-      _msg('Lieu vérifié : il est maintenant confirmé par le personnel.');
+      _msg('Lieu vÃ©rifiÃ© : il est maintenant confirmÃ© par le personnel.');
       await _charger(silencieux: true);
     } on AdminPartenairesException catch (e) {
       _msg(e.message);
     } catch (_) {
-      _msg('Action impossible pour le moment. Réessayez.');
+      _msg('Action impossible pour le moment. RÃ©essayez.');
     }
     if (mounted) setState(() => _actionEnCours = false);
   }
@@ -118,12 +117,12 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
     setState(() => _actionEnCours = true);
     try {
       await _service.refuserLieu(lieu.providerId, lieu.id, motif.trim());
-      _msg('Lieu refusé (motif enregistré).');
+      _msg('Lieu refusÃ© (motif enregistrÃ©).');
       await _charger(silencieux: true);
     } on AdminPartenairesException catch (e) {
       _msg(e.message);
     } catch (_) {
-      _msg('Action impossible pour le moment. Réessayez.');
+      _msg('Action impossible pour le moment. RÃ©essayez.');
     }
     if (mounted) setState(() => _actionEnCours = false);
   }
@@ -139,7 +138,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
           maxLines: 3,
           autofocus: true,
           decoration: const InputDecoration(
-            hintText: 'Expliquez pourquoi ce lieu ne peut pas être confirmé…',
+            hintText: 'Expliquez pourquoi ce lieu ne peut pas Ãªtre confirmÃ©â€¦',
           ),
         ),
         actions: [
@@ -160,7 +159,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Lieux de travail à vérifier')),
+      appBar: AppBar(title: const Text('Lieux de travail Ã  vÃ©rifier')),
       body: Column(
         children: [
           // Filtres.
@@ -265,8 +264,8 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              '${lieu.libelleType} · ${lieu.libelle}'
-              '${lieu.joursAttente != null ? ' · en attente depuis '
+              '${lieu.libelleType} Â· ${lieu.libelle}'
+              '${lieu.joursAttente != null ? ' Â· en attente depuis '
                         '${lieu.joursAttente} j' : ''}',
               style: TextStyle(fontSize: 13, color: scheme.onSurface),
             ),
@@ -274,7 +273,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  'Rayon de déplacement : ${lieu.rayonKm} km',
+                  'Rayon de dÃ©placement : ${lieu.rayonKm} km',
                   style: TextStyle(fontSize: 12, color: scheme.onSurface),
                 ),
               ),
@@ -283,7 +282,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
-                    'Repère : ${lieu.repereLocal}',
+                    'RepÃ¨re : ${lieu.repereLocal}',
                     style: TextStyle(fontSize: 12, color: scheme.onSurface),
                   ),
                 ),
@@ -291,7 +290,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
-                    'Adresse déclarée : ${lieu.adresseTexte}',
+                    'Adresse dÃ©clarÃ©e : ${lieu.adresseTexte}',
                     style: TextStyle(fontSize: 12, color: scheme.onSurface),
                   ),
                 ),
@@ -302,7 +301,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
                 children: [
                   Expanded(
                     child: AppButton(
-                      label: 'Vérifier',
+                      label: 'VÃ©rifier',
                       icon: Icons.verified_rounded,
                       onPressed: _actionEnCours ? null : () => _valider(lieu),
                     ),
@@ -323,7 +322,7 @@ class _AdminLieuxScreenState extends State<AdminLieuxScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'Vérifié le ${_date(lieu.verifieLe!)}',
+                  'VÃ©rifiÃ© le ${_date(lieu.verifieLe!)}',
                   style: TextStyle(fontSize: 12, color: scheme.outline),
                 ),
               ),

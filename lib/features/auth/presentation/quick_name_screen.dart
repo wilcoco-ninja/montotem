@@ -11,11 +11,7 @@ import 'package:montotem/features/auth/data/quick_auth_service.dart';
 /// Pré-rempli quand l'inscription vient de Google ou Facebook.
 /// Route : /register/quick/name
 class QuickNameScreen extends StatefulWidget {
-  const QuickNameScreen({
-    super.key,
-    this.destination,
-    this.onProfileUpdated,
-  });
+  const QuickNameScreen({super.key, this.destination, this.onProfileUpdated});
 
   final String? destination;
   final void Function()? onProfileUpdated;

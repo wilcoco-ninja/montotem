@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/map/presentation/widgets/atelier_etagere_publique_section.dart';
 import 'package:montotem/features/tracking/data/provider_catalog_service.dart';
@@ -16,8 +15,8 @@ const _libellesVehicules = {
   'camion': 'Camion',
 };
 
-/// Fiche détail d'un prestataire (visiteurs inclus) : services, grille
-/// tarifaire, frais de déplacement estimés, itinéraire. Contacter et Prendre
+/// Fiche dÃ©tail d'un prestataire (visiteurs inclus) : services, grille
+/// tarifaire, frais de dÃ©placement estimÃ©s, itinÃ©raire. Contacter et Prendre
 /// RDV passent par [requireAuth].
 class ProviderDetailSheet extends StatefulWidget {
   const ProviderDetailSheet({
@@ -29,7 +28,7 @@ class ProviderDetailSheet extends StatefulWidget {
 
   final Prestataire prestataire;
 
-  /// Distance à vol d'oiseau entre le client et le prestataire.
+  /// Distance Ã  vol d'oiseau entre le client et le prestataire.
   final double distanceKm;
   final VoidCallback onItineraire;
 
@@ -126,7 +125,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                         : context.textTertiary,
                   ),
                   StatusPill(
-                    label: '≈ ${widget.distanceKm.toStringAsFixed(1)} km',
+                    label: 'â‰ˆ ${widget.distanceKm.toStringAsFixed(1)} km',
                     color: scheme.primary,
                     icon: Icons.near_me_rounded,
                   ),
@@ -158,7 +157,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                             ),
                             TextButton(
                               onPressed: _recharger,
-                              child: const Text('Réessayer'),
+                              child: const Text('RÃ©essayer'),
                             ),
                           ],
                         ),
@@ -170,7 +169,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
               ),
               const SizedBox(height: 18),
               AppButton(
-                label: 'Voir l\'itinéraire',
+                label: 'Voir l\'itinÃ©raire',
                 icon: Icons.directions_outlined,
                 onPressed: () {
                   Navigator.pop(context);
@@ -214,7 +213,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (f.vehicleTypes.isNotEmpty) ...[
-          const SectionTitle('Véhicules pris en charge'),
+          const SectionTitle('VÃ©hicules pris en charge'),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -229,7 +228,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
           ),
         ],
         if (aFrais) ...[
-          const SectionTitle('Déplacement'),
+          const SectionTitle('DÃ©placement'),
           SoftCard(
             child: Row(
               children: [
@@ -248,8 +247,8 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${TravelFee.fcfa(f.tarifKmEffectif)}/km · minimum '
-                        '${TravelFee.fcfa(f.fraisMinFcfa)} · estimation pour '
+                        '${TravelFee.fcfa(f.tarifKmEffectif)}/km Â· minimum '
+                        '${TravelFee.fcfa(f.fraisMinFcfa)} Â· estimation pour '
                         '${kmRoute.toStringAsFixed(1)} km',
                         style: TextStyle(
                           fontSize: 12.5,
@@ -260,7 +259,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            'Au-delà de son rayon habituel (${f.rayonMaxKm} km).',
+                            'Au-delÃ  de son rayon habituel (${f.rayonMaxKm} km).',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: scheme.tertiary,
@@ -278,7 +277,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
         const SectionTitle('Prestations et tarifs'),
         if (f.services.isEmpty)
           Text(
-            'Ce prestataire n\'a pas encore publié ses tarifs.',
+            'Ce prestataire n\'a pas encore publiÃ© ses tarifs.',
             style: TextStyle(color: onSurface.withValues(alpha: 0.65)),
           )
         else

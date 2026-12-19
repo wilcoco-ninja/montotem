@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/security/protection_ecran.dart';
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/quick_auth_service.dart';
 import 'package:montotem/features/provider/data/pro_compte_service.dart';
@@ -118,7 +117,7 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
     }
   }
 
-  // ── Confirmation du contact (OTP natif Supabase) ──────────────────────────
+  // ── Confirmation du contact (OTP natif Supabase) ─────────────────────────
 
   Future<void> _confirmerParSms({required bool whatsapp}) async {
     final phone = _contactsSession.$1;

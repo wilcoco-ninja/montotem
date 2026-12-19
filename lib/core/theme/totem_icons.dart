@@ -76,6 +76,16 @@ class _TotemIconState extends State<TotemIcon>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncPulse();
+  }
+
+  @override
+  void didUpdateWidget(TotemIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncPulse();
+  }
+
+  void _syncPulse() {
     // Le phare SOS ne pulse que si les animations sont autorisées
     // (désactivées en mode éco-batterie et dans les réglages d'accessibilité).
     final animer =

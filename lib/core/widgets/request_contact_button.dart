@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../services/request_contact_service.dart';
 import 'app_button.dart';
+import '../services/request_contact_service.dart';
 
 class RequestContactButton extends StatefulWidget {
   const RequestContactButton({

@@ -247,11 +247,16 @@ class _CachedTileImage extends ImageProvider<_CachedTileImage> {
 ///    éblouir, et AUCUN second jeu de tuiles n'est téléchargé. Les marqueurs
 ///    et itinéraires (couches suivantes) restent au contraste complet.
 class TuilesMonTotem extends StatefulWidget {
-  const TuilesMonTotem({super.key, this.urlTemplate = _urlTuiles});
+  const TuilesMonTotem({
+    super.key,
+    this.urlTemplate = _urlTuiles,
+    this.showAttribution = false,
+  });
 
   /// Source des tuiles (OpenStreetMap par défaut ; le serveur de tuiles
   /// sombres de la Tour de Contrôle peut être passé explicitement).
   final String urlTemplate;
+  final bool showAttribution;
 
   @override
   State<TuilesMonTotem> createState() => _TuilesMonTotemState();
@@ -287,9 +292,26 @@ class _TuilesMonTotemState extends State<TuilesMonTotem> {
           urlTemplate: widget.urlTemplate,
           userAgentPackageName: _userAgent,
           tileProvider: CachedTileProvider(),
+          errorTileCallback: (tile, error, stackTrace) {
+            debugPrint(
+              'Tuiles MonTotem indisponibles: ${tile.coordinates.z}/${tile.coordinates.x}/${tile.coordinates.y}',
+            );
+          },
         ),
         if (_nuit)
           const IgnorePointer(child: ColoredBox(color: Color(0x5A0E1A2B))),
+        if (widget.showAttribution)
+          const Positioned(
+            right: 6,
+            bottom: 6,
+            child: RichAttributionWidget(
+              attributions: [
+                TextSourceAttribution('© OpenStreetMap contributors'),
+              ],
+              alignment: AttributionAlignment.bottomRight,
+              popupInitialDisplayDuration: Duration.zero,
+            ),
+          ),
       ],
     );
   }

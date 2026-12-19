@@ -21,7 +21,6 @@ import '../../../core/theme/totem_palette.dart';
 import '../../../core/tracking/suivi_premier_plan.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/travel_fee.dart';
-import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../../../core/widgets/request_contact_button.dart';
 
@@ -38,8 +37,8 @@ import '../../atelier/presentation/atelier_mission_pieces_panel.dart';
 import 'widgets/stock_mission_panel.dart';
 import 'widgets/swipe_to_confirm.dart';
 
-/// Intervention côté prestataire : carte plein écran, bandeau de navigation,
-/// panneau coulissant et glissière de confirmation (arrivée, début, fin).
+/// Intervention cÃ´tÃ© prestataire : carte plein Ã©cran, bandeau de navigation,
+/// panneau coulissant et glissiÃ¨re de confirmation (arrivÃ©e, dÃ©but, fin).
 class ProviderMissionScreen extends StatefulWidget {
   const ProviderMissionScreen({super.key, required this.missionId});
 
@@ -58,8 +57,8 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   final MapController _map = MapController();
   final GpsAdaptatif _adaptatif = GpsAdaptatif();
 
-  /// true : véhicule à l'arrêt (vitesse GPS < seuil économie). Alimente le
-  /// voile tamisé de [EcranSuiviActif] : en roulant, l'écran reste net.
+  /// true : vÃ©hicule Ã  l'arrÃªt (vitesse GPS < seuil Ã©conomie). Alimente le
+  /// voile tamisÃ© de [EcranSuiviActif] : en roulant, l'Ã©cran reste net.
   final ValueNotifier<bool> _arrete = ValueNotifier<bool>(true);
 
   Mission? _m;
@@ -83,8 +82,8 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   @override
   void initState() {
     super.initState();
-    // Démarrage instantané : hydratation synchrone depuis le cache Hive
-    // (< 500 ms), puis rafraîchissement réseau en arrière-plan.
+    // DÃ©marrage instantanÃ© : hydratation synchrone depuis le cache Hive
+    // (< 500 ms), puis rafraÃ®chissement rÃ©seau en arriÃ¨re-plan.
     final cache = _service.missionDepuisCache(widget.missionId);
     if (cache != null) {
       _m = cache;
@@ -114,18 +113,18 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   void _msg(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  // ── Données et GPS ───────────────────────────────────────────────────────
+  // â”€â”€ DonnÃ©es et GPS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
-    // Coupure réseau connue avant l'appel : la mission rendue viendra du
-    // cache (obtenir replie sur le dernier état connu) et on l'affiche.
+    // Coupure rÃ©seau connue avant l'appel : la mission rendue viendra du
+    // cache (obtenir replie sur le dernier Ã©tat connu) et on l'affiche.
     final horsLigne = await OutboxService.reseauIndisponible();
     try {
       final m = await _service.obtenir(widget.missionId);
       if (!mounted) return;
-      // Résilience : point exact du client (ajustable) + téléphone en cache
-      // disque dès qu'il y a du réseau (appel `tel:` possible hors ligne).
+      // RÃ©silience : point exact du client (ajustable) + tÃ©lÃ©phone en cache
+      // disque dÃ¨s qu'il y a du rÃ©seau (appel `tel:` possible hors ligne).
       unawaited(
         ResilienceMission.sauverContact(
           widget.missionId,
@@ -159,10 +158,10 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     try {
       final p = await _location.getCurrentLocation();
       _surPosition(p);
-      // GPS adaptatif : ~1 s en mouvement, battement de coeur à l'arrêt.
+      // GPS adaptatif : ~1 s en mouvement, battement de coeur Ã  l'arrÃªt.
       _gps = _adaptatif.demarrer().listen(_surPosition, onError: (_) {});
     } catch (e) {
-      if (mounted) _msg('Activez la localisation pour être guidé et suivi.');
+      if (mounted) _msg('Activez la localisation pour Ãªtre guidÃ© et suivi.');
     }
   }
 
@@ -204,7 +203,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
       );
       if (statut != _m?.status.value) await _charger(silencieux: true);
     } on MissionException {
-      // Erreur réseau passagère
+      // Erreur rÃ©seau passagÃ¨re
     }
   }
 
@@ -212,7 +211,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     final r = await _routing.getRoute(origin: from, destination: to);
     if (!mounted) return;
     if (r.isFallback) {
-      // OSRM injoignable : on suit localement le dernier tracé complet.
+      // OSRM injoignable : on suit localement le dernier tracÃ© complet.
       final cache = ResilienceMission.lireItineraire(widget.missionId);
       if (cache != null) {
         setState(() => _route = cache);
@@ -250,7 +249,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     _ajusterCarte();
   }
 
-  // ── Actions ──────────────────────────────────────────────────────────────
+  // â”€â”€ Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Future<void> _agir(String action) async {
     setState(() => _busy = true);
@@ -264,7 +263,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     }
   }
 
-  /// Saisie du coût de réparation et validation via la RPC Supabase[cite: 3].
+  /// Saisie du coÃ»t de rÃ©paration et validation via la RPC Supabase[cite: 3].
   Future<void> _finTravail(Mission m) async {
     final controller = TextEditingController(
       text: m.repairFeeFcfa > 0 ? '${m.repairFeeFcfa}' : '',
@@ -278,7 +277,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Indiquez le prix de la réparation (sans le déplacement).',
+              'Indiquez le prix de la rÃ©paration (sans le dÃ©placement).',
               style: TextStyle(fontSize: 16),
             ),
             const SizedBox(height: 14),
@@ -290,7 +289,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
               maxLength: 8,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               decoration: const InputDecoration(
-                labelText: 'Prix de la réparation',
+                labelText: 'Prix de la rÃ©paration',
                 suffixText: 'FCFA',
                 counterText: '',
               ),
@@ -315,7 +314,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     if (montant != null) {
       try {
         setState(() => _busy = true);
-        // Appel de la RPC Supabase pour finaliser avec le montant validé[cite: 3]
+        // Appel de la RPC Supabase pour finaliser avec le montant validÃ©[cite: 3]
         await Supabase.instance.client.rpc(
           'mission_provider_action',
           params: {
@@ -347,7 +346,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     }
   }
 
-  // ── Formats ──────────────────────────────────────────────────────────────
+  // â”€â”€ Formats â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   String _dist(double m) =>
       m < 1000 ? '${m.round()} m' : '${(m / 1000).toStringAsFixed(1)} km';
@@ -357,7 +356,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     return '${t(d.inHours)}:${t(d.inMinutes.remainder(60))}:${t(d.inSeconds.remainder(60))}';
   }
 
-  // ── UI ───────────────────────────────────────────────────────────────────
+  // â”€â”€ UI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   @override
   Widget build(BuildContext context) {
@@ -417,7 +416,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     );
   }
 
-  // ── Carte ────────────────────────────────────────────────────────────────
+  // â”€â”€ Carte â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _carte(Mission m) {
     final me = _me ?? m.providerPoint;
@@ -553,7 +552,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Hors ligne — dernières données connues',
+                          'Hors ligne â€” derniÃ¨res donnÃ©es connues',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -592,7 +591,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '© OpenStreetMap contributors',
+                    'Â© OpenStreetMap contributors',
                     style: TextStyle(
                       fontSize: 11,
                       color: context.textSecondary,
@@ -616,11 +615,11 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           fond: AppColors.navy,
           icone: Icons.navigation_rounded,
           iconeCouleur: AppColors.surfaceLight,
-          titre: d == null ? 'Recherche de votre position…' : _dist(d),
+          titre: d == null ? 'Recherche de votre positionâ€¦' : _dist(d),
           titreCouleur: AppColors.surfaceLight,
           sousTitre: d == null
-              ? 'Activez le GPS pour être guidé'
-              : 'jusqu\'au client · ≈ ${eta == null || eta < 1 ? 1 : eta} min',
+              ? 'Activez le GPS pour Ãªtre guidÃ©'
+              : 'jusqu\'au client Â· â‰ˆ ${eta == null || eta < 1 ? 1 : eta} min',
           sousTitreCouleur: AppColors.navyOnDark,
         );
       case MissionStatus.arrived:
@@ -628,9 +627,9 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           fond: AppColors.emergencyStrong,
           icone: Icons.place_rounded,
           iconeCouleur: AppColors.surfaceLight,
-          titre: 'Vous êtes arrivé',
+          titre: 'Vous Ãªtes arrivÃ©',
           titreCouleur: AppColors.surfaceLight,
-          sousTitre: 'Glissez pour démarrer le travail',
+          sousTitre: 'Glissez pour dÃ©marrer le travail',
           sousTitreCouleur: AppColors.surfaceLight,
           grand: false,
         );
@@ -650,7 +649,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     }
   }
 
-  // ── Panneau ──────────────────────────────────────────────────────────────
+  // â”€â”€ Panneau â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _feuille(Mission m, bool proche, double h) {
     final mini = (250 / h).clamp(0.2, 0.5).toDouble();
@@ -724,7 +723,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           ),
         ),
       if (avecPoignee) const SizedBox(height: 14),
-      // Protocole nuit : alerte de sécurité + urgence à un geste.
+      // Protocole nuit : alerte de sÃ©curitÃ© + urgence Ã  un geste.
       if (BandeauSecuriteNuit.dansLeProtocoleNuit()) ...[
         const BandeauSecuriteNuit(),
         const SizedBox(height: 10),
@@ -756,7 +755,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
       ],
       const SectionTitle('Client'),
       _carteClient(m),
-      const SectionTitle('Détails'),
+      const SectionTitle('DÃ©tails'),
       SoftCard(
         child: Column(
           children: [
@@ -774,24 +773,24 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
               ),
             InfoRow(
               icon: Icons.payments_outlined,
-              label: 'Frais de déplacement',
+              label: 'Frais de dÃ©placement',
               value: TravelFee.fcfa(m.travelFeeFcfa),
             ),
             if (m.status == MissionStatus.completed) ...[
               InfoRow(
                 icon: Icons.build_circle_outlined,
-                label: 'Réparation',
+                label: 'RÃ©paration',
                 value: TravelFee.fcfa(m.repairFeeFcfa),
               ),
               InfoRow(
                 icon: Icons.receipt_long_outlined,
-                label: 'Total à percevoir',
+                label: 'Total Ã  percevoir',
                 value: TravelFee.fcfa(m.totalFcfa),
               ),
               if (m.dureeTravail != null)
                 InfoRow(
                   icon: Icons.timer_outlined,
-                  label: 'Durée du travail',
+                  label: 'DurÃ©e du travail',
                   value: '${m.dureeTravail!.inMinutes} min',
                 ),
             ],
@@ -802,9 +801,9 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         const SectionTitle('Paiements'),
         MissionPaymentsCard(mission: m, asClient: false),
       ],
-      // R6 (E) : panneau « Utiliser une pièce de mon stock » — stock PRIVÉ,
-      // flag-gated (le panneau s'efface si le flag est désactivé), à côté de
-      // l'ancienne étagère visible-client (inchangée).
+      // R6 (E) : panneau Â« Utiliser une piÃ¨ce de mon stock Â» â€” stock PRIVÃ‰,
+      // flag-gated (le panneau s'efface si le flag est dÃ©sactivÃ©), Ã  cÃ´tÃ© de
+      // l'ancienne Ã©tagÃ¨re visible-client (inchangÃ©e).
       StockMissionPanel(missionId: m.id),
       AtelierMissionPiecesPanel(missionId: m.id, modifiable: true),
     ];
@@ -917,18 +916,18 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SwipeToConfirm(
-              label: 'Glisser : je suis arrivé',
+              label: 'Glisser : je suis arrivÃ©',
               icon: Icons.place_rounded,
               enabled: proche,
               loading: _busy,
               disabledLabel: _distM == null
-                  ? 'Recherche de votre position…'
-                  : 'À ${_dist(_distM!)} : approchez-vous (moins de 300 m)',
+                  ? 'Recherche de votre positionâ€¦'
+                  : 'Ã€ ${_dist(_distM!)} : approchez-vous (moins de 300 m)',
               onConfirmed: () => _agir('arrived'),
             ),
             const SizedBox(height: 6),
             Text(
-              'L\'arrivée est aussi détectée automatiquement par GPS.',
+              'L\'arrivÃ©e est aussi dÃ©tectÃ©e automatiquement par GPS.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13.5, color: context.textSecondary),
             ),
@@ -936,7 +935,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         );
       case MissionStatus.arrived:
         return SwipeToConfirm(
-          label: 'Glisser : début du travail',
+          label: 'Glisser : dÃ©but du travail',
           icon: Icons.play_arrow_rounded,
           color: AppTheme.successColor,
           loading: _busy,
@@ -952,7 +951,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         );
       case MissionStatus.completed:
         return AppButton(
-          label: 'Retour à l\'accueil',
+          label: 'Retour Ã  l\'accueil',
           icon: Icons.home_rounded,
           onPressed: () => context.go('/provider/home'),
         );
@@ -969,7 +968,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
             ),
             const SizedBox(height: 10),
             AppButton(
-              label: 'Retour à l\'accueil',
+              label: 'Retour Ã  l\'accueil',
               icon: Icons.home_rounded,
               onPressed: () => context.go('/provider/home'),
             ),
@@ -1092,7 +1091,7 @@ class _EtapesMission extends StatelessWidget {
 
   final MissionStatus status;
 
-  static const _labels = ['En route', 'Arrivé', 'Travail', 'Terminé'];
+  static const _labels = ['En route', 'ArrivÃ©', 'Travail', 'TerminÃ©'];
 
   int get _index => switch (status) {
     MissionStatus.accepted => 0,

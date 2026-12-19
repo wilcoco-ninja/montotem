@@ -78,6 +78,99 @@ void main() {
     });
   }
 
+  testWidgets('visiteur, connexion, puis reprise de la course avec next', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final router = _createRouter();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_testApp(router));
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await _selectRideDestination(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.ensureVisible(find.byKey(const Key('ride_search_button')));
+    await tester.tap(find.byKey(const Key('ride_search_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Pour commander votre course'), findsOneWidget);
+    await tester.tap(find.text('Connexion avec mot de passe'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    final loginRoute = Uri.parse(
+      tester.widget<Text>(find.byKey(const Key('login_route'))).data!,
+    );
+    expect(loginRoute.path, '/login');
+    final next = loginRoute.queryParameters['next'];
+    expect(next, isNotNull);
+    expect(RouteContinuation.validate(next), next);
+
+    await tester.tap(find.byKey(const Key('fake_login_success')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    final rideRoute = Uri.parse(
+      tester.widget<Text>(find.byKey(const Key('ride_route'))).data!,
+    );
+    expect(rideRoute.path, '/ride/new');
+    expect(rideRoute.queryParameters['kind'], 'zemidjan');
+    expect(
+      RouteContinuation.validate(rideRoute.toString()),
+      rideRoute.toString(),
+    );
+  });
+
+  testWidgets('double-tap sur rechercher ouvre une seule gate visiteur', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final router = _createRouter();
+    addTearDown(router.dispose);
+    await tester.pumpWidget(_testApp(router));
+    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.ensureVisible(find.byKey(const Key('ride_destination_field')));
+    await tester.tap(find.byKey(const Key('ride_destination_field')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Confirmer cette position'), findsOneWidget);
+    await tester.tap(find.text('Confirmer cette position'));
+    await tester.pump(const Duration(milliseconds: 350));
+
+    await tester.ensureVisible(find.byKey(const Key('ride_search_button')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const Key('ride_search_button')));
+    await tester.tap(
+      find.byKey(const Key('ride_search_button')),
+      warnIfMissed: false,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Pour commander votre course'), findsOneWidget);
+    await tester.tap(find.text('Continuer à explorer'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+  });
+
   for (final width in [360.0, 1440.0]) {
     testWidgets('recherche connectée à ${width.toInt()} dp', (tester) async {
       tester.view
@@ -133,10 +226,28 @@ void main() {
 
 GoRouter _createRouter() {
   AppFlavor.current = AppFlavor.client;
-  return GoRouter(
+  late final GoRouter router;
+  router = GoRouter(
     initialLocation: '/home',
     routes: [
       GoRoute(path: '/home', builder: (_, _) => const MapHomeScreen()),
+      GoRoute(
+        path: '/login',
+        builder: (context, state) => Scaffold(
+          body: Column(
+            children: [
+              Text(state.uri.toString(), key: const Key('login_route')),
+              TextButton(
+                key: const Key('fake_login_success'),
+                onPressed: () => context.go(
+                  RouteContinuation.resume(state.uri.queryParameters['next']),
+                ),
+                child: const Text('Complete sign in'),
+              ),
+            ],
+          ),
+        ),
+      ),
       GoRoute(
         path: '/ride/new',
         builder: (_, state) => Scaffold(
@@ -153,6 +264,19 @@ GoRouter _createRouter() {
       GoRoute(path: '/mes-demandes', builder: (_, _) => const SizedBox()),
     ],
   );
+  return router;
+}
+
+Future<void> _selectRideDestination(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const Key('ride_destination_field')));
+  await tester.tap(find.byKey(const Key('ride_destination_field')));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  expect(find.text('Confirmer cette position'), findsOneWidget);
+  await tester.tap(find.text('Confirmer cette position'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 Widget _testApp(GoRouter router) {

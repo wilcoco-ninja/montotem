@@ -11,9 +11,7 @@ import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/map/gps_adaptatif.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
-import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
@@ -413,6 +411,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   /// 20261203000001 ; les offres sans coordonnées restent hors carte).
   List<Marker> _marqueursOffres() {
     final out = <Marker>[];
+    final scheme = Theme.of(context).colorScheme;
     for (final n in _proches) {
       final lat = n.pickupLat;
       final lng = n.pickupLng;
@@ -423,11 +422,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           width: 48,
           height: 48,
           alignment: Alignment.topCenter,
-          child: const Icon(
-            Icons.location_on,
-            size: 44,
-            color: AppTheme.errorColor,
-          ),
+          child: Icon(Icons.location_on, size: 44, color: scheme.error),
         ),
       );
     }
@@ -444,13 +439,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                _pastilleStatut(),
-                const SizedBox(width: 8),
-                _etatsCapteurs(),
-                const Spacer(),
-                _rond(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final recentrer = _rond(
                   icon: Icons.my_location_rounded,
                   tooltip: 'Recentrer sur ma position',
                   couleur: Theme.of(context).colorScheme.surface,
@@ -460,16 +451,53 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     final me = _me;
                     if (me != null && _mapReady) _map.move(me, 14);
                   },
-                ),
-                const SizedBox(width: 8),
-                _rond(
+                );
+                final profil = _rond(
                   icon: Icons.account_circle_rounded,
                   tooltip: 'Mon profil',
                   couleur: Theme.of(context).colorScheme.surface,
                   iconeCouleur: null,
                   onTap: () => context.push('/driver/profile'),
-                ),
-              ],
+                );
+                final portefeuille = _rond(
+                  icon: Icons.account_balance_wallet_rounded,
+                  tooltip: 'Mon portefeuille',
+                  couleur: Theme.of(context).colorScheme.surface,
+                  iconeCouleur: null,
+                  onTap: () => context.push('/provider/wallet'),
+                );
+                final statut = _pastilleStatut();
+                final capteurs = _etatsCapteurs();
+
+                if (constraints.maxWidth < 520) {
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      statut,
+                      capteurs,
+                      recentrer,
+                      portefeuille,
+                      profil,
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    statut,
+                    const SizedBox(width: 8),
+                    capteurs,
+                    const Spacer(),
+                    recentrer,
+                    const SizedBox(width: 8),
+                    portefeuille,
+                    const SizedBox(width: 8),
+                    profil,
+                  ],
+                );
+              },
             ),
             if (bandeau != null) ...[const SizedBox(height: 6), bandeau],
             const SizedBox(height: 6),
@@ -484,11 +512,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   /// Statut opérationnel : En mission > En ligne > Hors ligne.
   Widget _pastilleStatut() {
+    final scheme = Theme.of(context).colorScheme;
     final (String label, Color couleur, IconData icone) = _enMission
-        ? ('En mission', AppTheme.warningColor, Icons.navigation_rounded)
+        ? ('En mission', scheme.tertiary, Icons.navigation_rounded)
         : (_info?.disponible ?? false)
-        ? ('En ligne', AppTheme.successColor, Icons.power_rounded)
-        : ('Hors ligne', Colors.blueGrey, Icons.power_off_rounded);
+        ? ('En ligne', scheme.secondary, Icons.power_rounded)
+        : ('Hors ligne', scheme.onSurfaceVariant, Icons.power_off_rounded);
     return Material(
       color: Theme.of(context).colorScheme.surface,
       elevation: 4,
@@ -517,7 +546,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               child: Icon(
                 _gpsOk ? Icons.gps_fixed_rounded : Icons.gps_off_rounded,
                 size: 18,
-                color: _gpsOk ? AppTheme.successColor : AppTheme.errorColor,
+                color: _gpsOk ? scheme.secondary : scheme.error,
               ),
             ),
             const SizedBox(width: 10),
@@ -526,7 +555,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               child: Icon(
                 _horsLigne ? Icons.wifi_off_rounded : Icons.wifi_rounded,
                 size: 18,
-                color: _horsLigne ? AppTheme.errorColor : AppTheme.successColor,
+                color: _horsLigne ? scheme.error : scheme.secondary,
               ),
             ),
           ],
@@ -541,24 +570,25 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   Widget? get _bandeauOps {
     final maintenant = DateTime.now();
     final nuit = maintenant.hour >= 21 || maintenant.hour < 5;
+    final scheme = Theme.of(context).colorScheme;
 
     final (IconData, String, Color)? etat = _horsLigne
         ? (
             Icons.wifi_off_rounded,
             'Réseau coupé — les données partiront au retour du réseau',
-            AppTheme.errorColor,
+            scheme.error,
           )
         : !_gpsOk
         ? (
             Icons.gps_off_rounded,
             'GPS indisponible — position figée',
-            AppTheme.warningColor,
+            scheme.tertiary,
           )
         : nuit
         ? (
             Icons.dark_mode_rounded,
             'Mode nuit (21 h – 5 h) — restez vigilant',
-            AppColors.navy,
+            scheme.surface,
           )
         : null;
     if (etat == null) return null;
@@ -667,8 +697,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     StatusPill(
                       label: enLigne ? 'En ligne' : 'Hors ligne',
                       color: enLigne
-                          ? AppTheme.successColor
-                          : SpaceColors.driverInkSoft,
+                          ? scheme.secondary
+                          : scheme.onSurfaceVariant,
                       icon: enLigne
                           ? Icons.wifi_rounded
                           : Icons.wifi_off_rounded,
@@ -753,10 +783,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                   ),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(58),
-                    backgroundColor: enLigne
-                        ? AppTheme.errorColor
-                        : AppTheme.successColor,
-                    foregroundColor: AppColors.surfaceLight,
+                    backgroundColor: enLigne ? scheme.error : scheme.secondary,
+                    foregroundColor: enLigne
+                        ? scheme.onError
+                        : scheme.onSecondary,
                   ),
                 ),
               ],
@@ -806,10 +836,10 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       padding: const EdgeInsets.only(top: 12),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.hourglass_top_rounded,
             size: 18,
-            color: AppTheme.warningColor,
+            color: theme.colorScheme.tertiary,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -828,36 +858,56 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     final info = _info!;
     return SoftCard(
       onTap: () => context.push('/driver/rides'),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.star_rounded,
-            size: 20,
-            color: AppTheme.warningColor,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            info.noteMoyenne.toStringAsFixed(1),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(width: 16),
-          Icon(Icons.task_alt_rounded, size: 20, color: scheme.primary),
-          const SizedBox(width: 4),
-          Text(
-            '${info.missionsCompletees} courses',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-          ),
-          const Spacer(),
-          Text(
-            'Mes courses',
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w800,
-              color: scheme.primary,
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, size: 20),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final indicateurs = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.star_rounded, size: 20, color: scheme.tertiary),
+              const SizedBox(width: 4),
+              Text(
+                info.noteMoyenne.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Icon(Icons.task_alt_rounded, size: 20, color: scheme.primary),
+              const SizedBox(width: 4),
+              Text(
+                '${info.missionsCompletees} courses',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          );
+          final action = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Mes courses',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                  color: scheme.primary,
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, size: 20),
+            ],
+          );
+          if (constraints.maxWidth < 360) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [indicateurs, const SizedBox(height: 6), action],
+            );
+          }
+          return Row(children: [indicateurs, const Spacer(), action]);
+        },
       ),
     );
   }
@@ -872,44 +922,60 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Icon(n.kind.icone, size: 28, color: scheme.primary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final montant = Text(
+                TravelFee.fcfa(n.fareFcfa),
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  color: scheme.secondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              );
+              final titre = Expanded(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      n.kind.libelle,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      'Départ à ${formaterDistance(n.distanceToPickupM)} · '
-                      'Trajet ${formaterDistance(n.tripDistanceM)}',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: context.textSecondary,
+                    Icon(n.kind.icone, size: 28, color: scheme.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            n.kind.libelle,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'Départ à ${formaterDistance(n.distanceToPickupM)} · '
+                            'Trajet ${formaterDistance(n.tripDistanceM)}',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: context.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              ),
-              // Plein soleil / en mouvement : le MONTANT est la donnée
-              // n°1 du cockpit — gros chiffres tabulaires.
-              Text(
-                TravelFee.fcfa(n.fareFcfa),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  color: AppTheme.successColor,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
+              );
+              if (constraints.maxWidth < 300) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [titre]),
+                    const SizedBox(height: 8),
+                    Align(alignment: Alignment.centerLeft, child: montant),
+                  ],
+                );
+              }
+              return Row(children: [titre, const SizedBox(width: 10), montant]);
+            },
           ),
           if (n.pickupAddress != null && n.pickupAddress!.isNotEmpty) ...[
             const SizedBox(height: 6),
@@ -944,43 +1010,58 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => unawaited(_yAller(n)),
-                icon: const Icon(Icons.navigation_rounded, size: 20),
-                label: const Text('Itinéraire'),
-              ),
-              const Spacer(),
-              OutlinedButton.icon(
-                onPressed: () => _refuser(n),
-                icon: const Icon(Icons.close_rounded, size: 20),
-                label: const Text('Refuser'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.errorColor,
-                  minimumSize: const Size(64, 52),
-                  textStyle: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final actions = [
+                OutlinedButton.icon(
+                  onPressed: () => unawaited(_yAller(n)),
+                  icon: const Icon(Icons.navigation_rounded, size: 20),
+                  label: const Text('Itinéraire'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(96, 52),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              FilledButton.icon(
-                onPressed: () => unawaited(_accepter(n)),
-                icon: const Icon(Icons.check_rounded, size: 20),
-                label: const Text('Accepter'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.successColor,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(64, 52),
-                  textStyle: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
+                OutlinedButton.icon(
+                  onPressed: () => _refuser(n),
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  label: const Text('Refuser'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: scheme.error,
+                    minimumSize: const Size(64, 52),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
-            ],
+                FilledButton.icon(
+                  onPressed: () => unawaited(_accepter(n)),
+                  icon: const Icon(Icons.check_rounded, size: 20),
+                  label: const Text('Accepter'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: scheme.secondary,
+                    foregroundColor: scheme.onSecondary,
+                    minimumSize: const Size(64, 52),
+                    textStyle: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ];
+              if (constraints.maxWidth < 300) {
+                return Wrap(spacing: 8, runSpacing: 8, children: actions);
+              }
+              return Row(
+                children: [
+                  actions[0],
+                  const Spacer(),
+                  actions[1],
+                  const SizedBox(width: 10),
+                  actions[2],
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -1030,15 +1111,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               ),
               StatusPill(
                 label: TravelFee.fcfa(r.fareFcfa),
-                color: AppTheme.successColor,
+                color: scheme.secondary,
                 icon: Icons.payments_rounded,
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              _actionRapide(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final itinerary = _actionRapide(
                 icon: Icons.navigation_rounded,
                 label: 'Itinéraire',
                 onTap: () => unawaited(
@@ -1048,20 +1129,36 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                     libelle: libelleCible,
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _actionRapide(
+              );
+              final sos = _actionRapide(
                 icon: Icons.emergency_rounded,
                 label: 'SOS',
                 onTap: () => unawaited(context.push('/sos')),
-              ),
-              const Spacer(),
-              FilledButton.tonal(
+              );
+              final open = FilledButton.tonal(
                 onPressed: () =>
                     unawaited(context.push('/driver/rides/${r.id}')),
+                style: FilledButton.styleFrom(minimumSize: const Size(72, 48)),
                 child: const Text('Ouvrir'),
-              ),
-            ],
+              );
+              if (constraints.maxWidth < 300) {
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [itinerary, sos, open],
+                );
+              }
+              return Row(
+                children: [
+                  itinerary,
+                  const SizedBox(width: 8),
+                  sos,
+                  const Spacer(),
+                  open,
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -1081,27 +1178,31 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       onTap: enabled ? onTap : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 24,
-              color: enabled
-                  ? scheme.primary
-                  : scheme.onSurface.withValues(alpha: 0.3),
-            ),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 24,
                 color: enabled
-                    ? scheme.onSurface
+                    ? scheme.primary
                     : scheme.onSurface.withValues(alpha: 0.3),
               ),
-            ),
-          ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: enabled
+                      ? scheme.onSurface
+                      : scheme.onSurface.withValues(alpha: 0.3),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

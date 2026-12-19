@@ -20,7 +20,6 @@ import 'package:montotem/core/state/machine_etats.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/theme/app_theme.dart';
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/request_contact_button.dart';
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
@@ -35,8 +34,8 @@ import 'package:montotem/features/wallet/domain/montant_local.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 import 'package:montotem/core/services/resilience_mission.dart';
 
-/// Suivi d'une course côté client : carte en direct, état, conducteur,
-/// paiement, annulation. Se met à jour par Supabase Realtime.
+/// Suivi d'une course cÃ´tÃ© client : carte en direct, Ã©tat, conducteur,
+/// paiement, annulation. Se met Ã  jour par Supabase Realtime.
 class RideTrackingScreen extends StatefulWidget {
   const RideTrackingScreen({super.key, required this.rideId});
 
@@ -49,12 +48,12 @@ class RideTrackingScreen extends StatefulWidget {
 class _RideTrackingScreenState extends State<RideTrackingScreen> {
   static const Distance _distance = Distance();
 
-  /// Item 4 : seuil (en mètres) de fermeture du divertissement pendant
+  /// Item 4 : seuil (en mÃ¨tres) de fermeture du divertissement pendant
   /// l'approche du conducteur.
   static const double _seuilApprocheMetres = 100;
 
-  /// Devise de la zone de la course (XOF au Bénin). La ville de prise en
-  /// charge sera passée ici quand elle sera connue du parcours client.
+  /// Devise de la zone de la course (XOF au BÃ©nin). La ville de prise en
+  /// charge sera passÃ©e ici quand elle sera connue du parcours client.
   Devise get _devise => MontantLocal.deCourse();
 
   final RideService _service = RideService();
@@ -79,17 +78,17 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
 
   bool _avisPasse = false;
 
-  /// Item 4 : le divertissement se ferme DÉFINITIVEMENT dès que le
-  /// conducteur passe sous les 100 m — la vibration ne joue qu'une fois.
+  /// Item 4 : le divertissement se ferme DÃ‰FINITIVEMENT dÃ¨s que le
+  /// conducteur passe sous les 100 m â€” la vibration ne joue qu'une fois.
   bool _alerteProximite = false;
 
   @override
   void initState() {
     super.initState();
     _charger();
-    // Realtime est la source unique : au changement en base et à chaque
-    // (re)souscription (coupure réseau rétablie, reprise d'arrière-plan),
-    // l'écran se rafraîchit. Plus de polling périodique en double.
+    // Realtime est la source unique : au changement en base et Ã  chaque
+    // (re)souscription (coupure rÃ©seau rÃ©tablie, reprise d'arriÃ¨re-plan),
+    // l'Ã©cran se rafraÃ®chit. Plus de polling pÃ©riodique en double.
     estHorsLigne().then((v) {
       if (mounted) setState(() => _horsLigne = v);
     });
@@ -128,8 +127,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
       titre: 'Notez votre conducteur',
       sousTitre:
           'Une note et un commentaire aident les prochains clients '
-          '(20 caractères = 5 points bonus).',
-      labelCommentaire: 'Commentaire (500 caractères maximum)',
+          '(20 caractÃ¨res = 5 points bonus).',
+      labelCommentaire: 'Commentaire (500 caractÃ¨res maximum)',
       onEnvoyer: (etoiles, commentaire) async {
         try {
           final pts = await _service.laisserAvis(
@@ -156,9 +155,9 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
     if (mounted && horsLigne != _horsLigne) {
       setState(() => _horsLigne = horsLigne);
     }
-    // Offline-first : le cache local peint la course AVANT le réseau,
-    // l'interface s'affiche en quelques millisecondes puis se rafraîchit
-    // en tâche de fond dès que Supabase répond.
+    // Offline-first : le cache local peint la course AVANT le rÃ©seau,
+    // l'interface s'affiche en quelques millisecondes puis se rafraÃ®chit
+    // en tÃ¢che de fond dÃ¨s que Supabase rÃ©pond.
     if (_ride == null) {
       final brutCache = LocalCache.instance.lire(
         RideService.cleCacheCourse(widget.rideId),
@@ -199,7 +198,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   }
 
   Future<void> _chargerRoute(Ride r) async {
-    // Résilience côté client : nom et point exact, sans téléphone mis en cache.
+    // RÃ©silience cÃ´tÃ© client : nom et point exact, sans tÃ©lÃ©phone mis en cache.
     unawaited(
       ResilienceMission.sauverContact(
         r.id,
@@ -245,7 +244,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   Future<void> _copier(String texte) async {
     await Clipboard.setData(ClipboardData(text: texte));
     if (!mounted) return;
-    _msg('Numéro copié.');
+    _msg('NumÃ©ro copiÃ©.');
   }
 
   Future<void> _annuler(Ride r) async {
@@ -256,8 +255,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
         title: const Text('Annuler la course ?'),
         content: Text(
           r.providerId == null
-              ? 'Votre demande sera retirée.'
-              : 'Le conducteur sera prévenu.',
+              ? 'Votre demande sera retirÃ©e.'
+              : 'Le conducteur sera prÃ©venu.',
           style: const TextStyle(fontSize: 16),
         ),
         actions: [
@@ -277,7 +276,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
 
     setState(() => _busy = true);
     try {
-      await _service.action(r.id, 'cancel', motif: 'Annulée par le client');
+      await _service.action(r.id, 'cancel', motif: 'AnnulÃ©e par le client');
       await _charger(silencieux: true);
     } on RideException catch (e) {
       if (mounted) _msg(e.message);
@@ -289,18 +288,18 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   double _metresEntre(LatLng a, LatLng b) =>
       _distance.as(LengthUnit.Meter, a, b);
 
-  /// Divertissement fermé ? Vrai si le verrou de proximité est posé OU si
-  /// la distance live est déjà sous le seuil (double garde : le realtime
-  /// peut livrer une position serrée avant le passage dans _charger).
+  /// Divertissement fermÃ© ? Vrai si le verrou de proximitÃ© est posÃ© OU si
+  /// la distance live est dÃ©jÃ  sous le seuil (double garde : le realtime
+  /// peut livrer une position serrÃ©e avant le passage dans _charger).
   bool _approcheProche(Ride r) {
     if (_alerteProximite) return true;
     final d = _distanceApproche(r);
     return d != null && d <= _seuilApprocheMetres;
   }
 
-  /// Carte de vérification (item 4) : photo, plaque/identifiant, code de
-  /// sécurité. Données réelles du parcours client ; plaque manquante →
-  /// identifiant court dérivé de l'identifiant du conducteur.
+  /// Carte de vÃ©rification (item 4) : photo, plaque/identifiant, code de
+  /// sÃ©curitÃ©. DonnÃ©es rÃ©elles du parcours client ; plaque manquante â†’
+  /// identifiant court dÃ©rivÃ© de l'identifiant du conducteur.
   Widget _carteVerification(Ride r) {
     final plaque = (r.providerPlaque ?? '').trim();
     final id = r.providerId ?? '';
@@ -315,17 +314,17 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
     );
   }
 
-  /// Distance conducteur → point de départ pendant l'approche, ou null
-  /// hors phase d'approche (recherche, arrivé, en course…).
+  /// Distance conducteur â†’ point de dÃ©part pendant l'approche, ou null
+  /// hors phase d'approche (recherche, arrivÃ©, en courseâ€¦).
   double? _distanceApproche(Ride r) {
     final prov = r.providerPoint;
     if (r.status != RideStatus.accepted || prov == null) return null;
     return _metresEntre(prov, r.pickup);
   }
 
-  /// Item 4 — transition automatique : dès que le conducteur est à moins
+  /// Item 4 â€” transition automatique : dÃ¨s que le conducteur est Ã  moins
   /// de 100 m, fermer le divertissement et vibrer (une seule fois). Le
-  /// verrou reste posé jusqu'à la fin de l'écran : pas de clignotement si
+  /// verrou reste posÃ© jusqu'Ã  la fin de l'Ã©cran : pas de clignotement si
   /// la position oscille autour du seuil.
   void _verifierProximite(Ride r) {
     if (_alerteProximite) return;
@@ -339,10 +338,10 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   @override
   Widget build(BuildContext context) {
     final r = _ride;
-    // Écran toujours allumé pendant le suivi de la course (wakelock
-    // logiciel + voile tamisé après 10 s d'inactivité) : le client
-    // garde la carte sous les yeux sans éteindre l'écran ni vider
-    // la batterie. Le thème de l'app n'est pas modifié.
+    // Ã‰cran toujours allumÃ© pendant le suivi de la course (wakelock
+    // logiciel + voile tamisÃ© aprÃ¨s 10 s d'inactivitÃ©) : le client
+    // garde la carte sous les yeux sans Ã©teindre l'Ã©cran ni vider
+    // la batterie. Le thÃ¨me de l'app n'est pas modifiÃ©.
     return EcranSuiviActif(
       child: Scaffold(
         appBar: AppBar(title: const Text('Ma course')),
@@ -404,7 +403,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Hors ligne — dernières données connues',
+                  'Hors ligne â€” derniÃ¨res donnÃ©es connues',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -492,7 +491,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
           ],
         ),
         const RichAttributionWidget(
-          attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+          attributions: [TextSourceAttribution('Â© OpenStreetMap contributors')],
         ),
       ],
     );
@@ -568,11 +567,11 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                   accepted: r.status != RideStatus.requested,
                 ),
               ],
-              // Item 4 — pendant l'approche : espace d'apaisement léger
-              // (sondages + blagues/devinettes). Dès que le conducteur passe
-              // sous les 100 m (ou est arrivé) : fermeture automatique du
-              // divertissement, vibration, et carte de vérification seule
-              // (photo, plaque/identifiant, code de sécurité).
+              // Item 4 â€” pendant l'approche : espace d'apaisement lÃ©ger
+              // (sondages + blagues/devinettes). DÃ¨s que le conducteur passe
+              // sous les 100 m (ou est arrivÃ©) : fermeture automatique du
+              // divertissement, vibration, et carte de vÃ©rification seule
+              // (photo, plaque/identifiant, code de sÃ©curitÃ©).
               if (r.status == RideStatus.requested) ...[
                 const SizedBox(height: 12),
                 PanneauAttente(position: r.pickup),
@@ -587,20 +586,20 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                 _carteVerification(r),
               ],
               const SizedBox(height: 12),
-              const SectionTitle('Détails'),
+              const SectionTitle('DÃ©tails'),
               SoftCard(
                 child: Column(
                   children: [
                     InfoRow(
                       icon: Icons.trip_origin_rounded,
-                      label: 'Départ',
+                      label: 'DÃ©part',
                       value: (r.pickupAddress ?? '').isEmpty
                           ? 'Point choisi sur la carte'
                           : r.pickupAddress!,
                     ),
                     InfoRow(
                       icon: Icons.flag_rounded,
-                      label: 'Arrivée',
+                      label: 'ArrivÃ©e',
                       value: (r.dropoffAddress ?? '').isEmpty
                           ? 'Point choisi sur la carte'
                           : r.dropoffAddress!,
@@ -655,7 +654,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
     );
   }
 
-  /// Bloc principal selon l'état de la course.
+  /// Bloc principal selon l'Ã©tat de la course.
   List<Widget> _etat(Ride r) {
     final scheme = Theme.of(context).colorScheme;
     switch (r.status) {
@@ -668,7 +667,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
               children: [
                 Text(
                   'Recherche d\'un conducteur depuis '
-                  '${minutes < 1 ? 'moins d\'une minute' : '$minutes min'}…',
+                  '${minutes < 1 ? 'moins d\'une minute' : '$minutes min'}â€¦',
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -678,9 +677,9 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                 const LinearProgressIndicator(minHeight: 6),
                 const SizedBox(height: 10),
                 Text(
-                  'Les conducteurs proches ont été prévenus. Sans réponse '
-                  'après 30 minutes, la demande expire. Vous pouvez aussi '
-                  'proposer un prix plus élevé en annulant puis en '
+                  'Les conducteurs proches ont Ã©tÃ© prÃ©venus. Sans rÃ©ponse '
+                  'aprÃ¨s 30 minutes, la demande expire. Vous pouvez aussi '
+                  'proposer un prix plus Ã©levÃ© en annulant puis en '
                   'redemandant.',
                   style: TextStyle(
                     fontSize: 15,
@@ -701,9 +700,9 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
         if (r.status == RideStatus.accepted && prov != null) {
           final m = _metresEntre(prov, r.pickup).round();
           final minutes = math.max(1, (m / 1000 * 1.25 / 25 * 60).ceil());
-          proximite = 'À ${formaterDistance(m)} de vous · environ $minutes min';
+          proximite = 'Ã€ ${formaterDistance(m)} de vous Â· environ $minutes min';
         } else if (r.status == RideStatus.arrived) {
-          proximite = 'Votre conducteur est arrivé au point de départ.';
+          proximite = 'Votre conducteur est arrivÃ© au point de dÃ©part.';
         }
         return [
           SoftCard(
@@ -763,7 +762,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'Course terminée',
+                        'Course terminÃ©e',
                         style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w800,
@@ -774,7 +773,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Montant à régler : ${MontantLocal.formater(r.prixFcfa, devise: _devise)}'
+                  'Montant Ã  rÃ©gler : ${MontantLocal.formater(r.prixFcfa, devise: _devise)}'
                   '${change ? ' (prix convenu : ${MontantLocal.formater(r.fareFcfa, devise: _devise)})' : ''}',
                   style: const TextStyle(
                     fontSize: 16.5,
@@ -814,7 +813,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Le conducteur a terminé. Montant : '
+                  'Le conducteur a terminÃ©. Montant : '
                   '${MontantLocal.formater(r.prixFcfa, devise: _devise)}. '
                   'Transmettez-lui ce code pour valider la fin de la course :',
                   style: TextStyle(
@@ -847,7 +846,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       'Ce code expire dans ${minutesRestantes < 1 ? 1 : minutesRestantes} min. '
-                      'La commission du conducteur n\'est débitée qu\'après '
+                      'La commission du conducteur n\'est dÃ©bitÃ©e qu\'aprÃ¨s '
                       'cette validation.',
                       style: TextStyle(
                         fontSize: 14.5,
@@ -873,7 +872,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                 Expanded(
                   child: Text(
                     (r.cancelReason ?? '').isEmpty
-                        ? 'Cette course a été annulée.'
+                        ? 'Cette course a Ã©tÃ© annulÃ©e.'
                         : r.cancelReason!,
                     style: const TextStyle(
                       fontSize: 16.5,
@@ -901,7 +900,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Espèces : remettez $montant au conducteur à l\'arrivée.',
+                'EspÃ¨ces : remettez $montant au conducteur Ã  l\'arrivÃ©e.',
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -917,8 +916,8 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
     if (momo == null) {
       return SoftCard(
         child: Text(
-          'Paiement ${r.payment.libelle} : le numéro du conducteur s\'affiche '
-          'ici dès qu\'il est disponible.',
+          'Paiement ${r.payment.libelle} : le numÃ©ro du conducteur s\'affiche '
+          'ici dÃ¨s qu\'il est disponible.',
           style: TextStyle(
             fontSize: 15.5,
             height: 1.4,
@@ -970,7 +969,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                 ),
                 IconButton(
                   iconSize: 26,
-                  tooltip: 'Copier le numéro',
+                  tooltip: 'Copier le numÃ©ro',
                   icon: const Icon(Icons.copy_rounded),
                   onPressed: () => _copier(momo.numero),
                 ),
@@ -983,7 +982,7 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
   }
 }
 
-/// Recherche → En route → Arrivé → En course → Terminée.
+/// Recherche â†’ En route â†’ ArrivÃ© â†’ En course â†’ TerminÃ©e.
 class _Etapes extends StatelessWidget {
   const _Etapes({required this.status});
 
@@ -992,13 +991,13 @@ class _Etapes extends StatelessWidget {
   static const _labels = [
     'Recherche',
     'En route',
-    'Arrivé',
+    'ArrivÃ©',
     'En course',
-    'Terminée',
+    'TerminÃ©e',
   ];
 
   int get _index =>
-      // vérification du code OTP = étape finale affichée comme « Terminée ».
+      // vÃ©rification du code OTP = Ã©tape finale affichÃ©e comme Â« TerminÃ©e Â».
       status == RideStatus.verifying
       ? 4
       : EtatMission.depuisCourse(status.value).etapeCourse;

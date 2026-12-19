@@ -6,6 +6,8 @@ import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 
+export 'package:montotem/core/widgets/app_button.dart';
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers de thème
 // ─────────────────────────────────────────────────────────────────────────────

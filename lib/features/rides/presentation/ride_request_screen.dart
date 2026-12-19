@@ -15,6 +15,7 @@ import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/data/ride_tariff_service.dart';
@@ -24,11 +25,24 @@ import 'package:montotem/features/wallet/domain/montant_local.dart';
 
 /// Demande de course : itinéraire, service, estimation tarifaire et paiement.
 class RideRequestScreen extends StatefulWidget {
-  const RideRequestScreen({super.key, this.kind, this.departure, this.arrival});
+  const RideRequestScreen({
+    super.key,
+    this.kind,
+    this.departure,
+    this.arrival,
+    this.rideService,
+    this.tariffService,
+    this.locationService,
+    this.routingService,
+  });
 
   final RideKind? kind;
   final LatLng? departure;
   final LatLng? arrival;
+  final RideService? rideService;
+  final RideTariffService? tariffService;
+  final LocationService? locationService;
+  final RoutingService? routingService;
 
   @override
   State<RideRequestScreen> createState() => _RideRequestScreenState();
@@ -46,10 +60,13 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
   /// passée ici quand le parcours client la connaîtra (profil, géocodage).
   Devise get _devise => MontantLocal.deCourse();
 
-  final RideService _rides = RideService();
-  final RideTariffService _tarifsService = RideTariffService();
-  final LocationService _location = LocationService();
-  final RoutingService _routing = RoutingService();
+  late final RideService _rides = widget.rideService ?? RideService();
+  late final RideTariffService _tarifsService =
+      widget.tariffService ?? RideTariffService();
+  late final LocationService _location =
+      widget.locationService ?? LocationService();
+  late final RoutingService _routing =
+      widget.routingService ?? RoutingService();
   final MapController _mapController = MapController();
   final TextEditingController _repereDepart = TextEditingController();
   final TextEditingController _repereArrivee = TextEditingController(
@@ -179,7 +196,22 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
     });
     _ajusterCarte();
 
-    final routeRes = await _routing.getRoute(origin: d, destination: a);
+    RouteResult routeRes;
+    try {
+      routeRes = await _routing
+          .getRoute(origin: d, destination: a)
+          .timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      if (!mounted || seq != _calculSeq) return;
+      setState(() => _calcul = false);
+      _msg(context.tr('requestTimeout'));
+      return;
+    } catch (_) {
+      if (!mounted || seq != _calculSeq) return;
+      setState(() => _calcul = false);
+      _msg(context.tr('networkLost'));
+      return;
+    }
     if (!mounted || seq != _calculSeq) return;
 
     // Itinéraire indisponible : ligne droite × 1,25 (même coefficient routier

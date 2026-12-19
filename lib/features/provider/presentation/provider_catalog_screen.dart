@@ -2,15 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:montotem/core/utils/travel_fee.dart';
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/quick_auth_service.dart'
     show QuickAuthException;
 import 'package:montotem/features/provider/data/provider_catalog_service.dart';
 
-/// « Mes prestations et prix » : le prestataire modifie son catalogue après
+/// Â« Mes prestations et prix Â» : le prestataire modifie son catalogue aprÃ¨s
 /// l'inscription. Un prix fixe par prestation, jamais de devis.
-/// Route suggérée : /provider/catalog[cite: 27]
+/// Route suggÃ©rÃ©e : /provider/catalog[cite: 27]
 class ProviderCatalogScreen extends StatefulWidget {
   const ProviderCatalogScreen({super.key});
 
@@ -87,7 +86,7 @@ class _ProviderCatalogScreenState extends State<ProviderCatalogScreen> {
         return;
       }
       if (prix == null || prix <= 0) {
-        _msg('« $nom » : indiquez un prix fixe supérieur à 0.');
+        _msg('Â« $nom Â» : indiquez un prix fixe supÃ©rieur Ã  0.');
         return;
       }
       services.add(
@@ -108,7 +107,7 @@ class _ProviderCatalogScreenState extends State<ProviderCatalogScreen> {
         rayonKm: f.rayonMaxKm,
       );
       if (!mounted) return;
-      _msg('Catalogue enregistré.');
+      _msg('Catalogue enregistrÃ©.');
       await _charger();
     } on QuickAuthException catch (e) {
       if (mounted) _msg(e.message);
@@ -147,8 +146,8 @@ class _ProviderCatalogScreenState extends State<ProviderCatalogScreen> {
                     ),
                     child: Text(
                       'Un prix fixe par prestation. Les clients commandent '
-                      'exactement ce que vous affichez, sans négociation.\n\n'
-                      'Déplacement : ${TravelFee.fcfa(f.tarifKmFcfa)}/km, '
+                      'exactement ce que vous affichez, sans nÃ©gociation.\n\n'
+                      'DÃ©placement : ${TravelFee.fcfa(f.tarifKmFcfa)}/km, '
                       'minimum ${TravelFee.fcfa(f.fraisMinFcfa)}.',
                       style: const TextStyle(fontSize: 14.5, height: 1.45),
                     ),

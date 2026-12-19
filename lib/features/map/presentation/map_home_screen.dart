@@ -166,6 +166,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   bool _routeEnCours = false;
   bool _sheetBoundarySent = false;
   double _sheetExtent = 0.40;
+  bool _rechercheEnCours = false;
 
   /// Bannière contextuelle (météo, sécurité nuit) : visible tant qu'aucune
   /// action n'a démarré, réaffichée au retour sur l'accueil.
@@ -460,8 +461,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
       _voirInfos(_visibles.first);
     } else {
       _msg(
-        'Aucun dépanneur disponible pour ce véhicule pour le moment. '
-        'Il y en aura bientôt davantage autour de vous.',
+        'Aucun dépanneur disponible n’est actuellement affiché pour ce véhicule.',
       );
     }
   }
@@ -586,27 +586,35 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
   }
 
   Future<void> _rechercherCourse() async {
+    if (_rechercheEnCours) return;
+    _rechercheEnCours = true;
+    setState(() {});
     _actionDemarree();
-    if (_destinationPoint == null) {
-      await _choisirPoint(depart: false);
-      if (!mounted || _destinationPoint == null) return;
-    }
+    try {
+      if (_destinationPoint == null) {
+        await _choisirPoint(depart: false);
+        if (!mounted || _destinationPoint == null) return;
+      }
 
-    final depart = _departurePoint ?? _userPosition;
-    final arrivee = _destinationPoint!;
-    final destination = RouteContinuation.rideRequest(
-      kind: _rideKind,
-      departLat: depart.latitude,
-      departLon: depart.longitude,
-      arriveeLat: arrivee.latitude,
-      arriveeLon: arrivee.longitude,
-    );
-    await requireAuth(
-      context,
-      action: GatedAction.course,
-      destination: destination,
-      onAllowed: () => unawaited(_allerNouvelleCourse(destination)),
-    );
+      final depart = _departurePoint ?? _userPosition;
+      final arrivee = _destinationPoint!;
+      final destination = RouteContinuation.rideRequest(
+        kind: _rideKind,
+        departLat: depart.latitude,
+        departLon: depart.longitude,
+        arriveeLat: arrivee.latitude,
+        arriveeLon: arrivee.longitude,
+      );
+      await requireAuth(
+        context,
+        action: GatedAction.course,
+        destination: destination,
+        onAllowed: () => unawaited(_allerNouvelleCourse(destination)),
+      );
+    } finally {
+      _rechercheEnCours = false;
+      if (mounted) setState(() {});
+    }
   }
 
   // ── Assistant autonome & protocole nuit ──────────────────────────────
@@ -891,6 +899,52 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 ),
               ),
               const SizedBox(height: 14),
+              _OptionTile(
+                icon: const Icon(
+                  Icons.assignment_turned_in_outlined,
+                  size: 30,
+                  color: Totem.lagune,
+                ),
+                color: AppColors.routeBlue,
+                titre: 'Diagnostic guidé',
+                sousTitre:
+                    'Identifier la panne avec l’assistant étape par étape.',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push('/assistant/panne');
+                },
+              ),
+              const SizedBox(height: 10),
+              _OptionTile(
+                icon: const Icon(
+                  Icons.sos_rounded,
+                  size: 30,
+                  color: AppColors.emergencyStrong,
+                ),
+                color: AppColors.emergencyStrong,
+                titre: 'Assistance et SOS',
+                sousTitre: 'Accéder immédiatement aux urgences disponibles.',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push('/sos');
+                },
+              ),
+              const SizedBox(height: 10),
+              _OptionTile(
+                icon: const Icon(
+                  Icons.local_hospital_outlined,
+                  size: 30,
+                  color: AppColors.secoursFeu,
+                ),
+                color: AppColors.secoursFeu,
+                titre: 'Services d’urgence',
+                sousTitre: 'Police, pompiers, santé et points de secours.',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push('/emergency');
+                },
+              ),
+              const SizedBox(height: 14),
               Text(
                 'Ou choisir directement votre véhicule :',
                 style: TextStyle(
@@ -1045,8 +1099,12 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                 child: FloatingActionButton(
                   heroTag: 'ma_position',
                   tooltip: 'Ma position',
-                  backgroundColor: AppColors.surfaceLight,
-                  foregroundColor: AppColors.inkLight,
+                  backgroundColor: Totem.sable,
+                  foregroundColor: Totem.lagune,
+                  elevation: 4,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                   onPressed: () => _localiser(message: true),
                   child: const Icon(Icons.my_location_rounded),
                 ),
@@ -1089,7 +1147,8 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
                     onVoice: () => unawaited(_ecouter()),
                     onSearch: () => unawaited(_rechercherCourse()),
                     onZemidjan: () => _choisirService('zemidjan'),
-                    onKloboto: () => _choisirService('tricycle_passenger'),
+                    onCloboto: () => _choisirService('tricycle_passenger'),
+                    onKloboto: () => _choisirService('tricycle_fret'),
                     onRepair: _ouvrirPanne,
                   );
                 },
@@ -1269,7 +1328,12 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.two_wheeler_rounded, size: 16, color: scheme.primary),
+              TotemIcon(
+                TotemGlyph.zemidjan,
+                size: 18,
+                color: scheme.primary,
+                accent: scheme.primary,
+              ),
               const SizedBox(width: 6),
               Text(
                 'Zémidjan à ~$eta min',
@@ -1484,7 +1548,7 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
         },
       ),
       children: [
-        const TuilesMonTotem(),
+        const TuilesMonTotem(showAttribution: true),
         if (_routeGeometry.length >= 2) createPolylineLayer(_routeGeometry),
         MarkerLayer(markers: _markers()),
       ],

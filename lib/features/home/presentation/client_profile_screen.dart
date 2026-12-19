@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,6 +10,7 @@ import '../../../core/widgets/app_ui.dart';
 import '../../../core/widgets/client_ui.dart';
 import '../../auth/data/auth_service.dart';
 import '../../requests/data/client_profile_service.dart';
+import '../../../core/localization/app_localizations.dart';
 
 /// Onglet « Compte » de l'espace client.
 class ClientProfileScreen extends StatefulWidget {
@@ -29,13 +32,32 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
   }
 
   Future<void> _charger() async {
+    if (_loading && _profil != null) return;
     setState(() => _loading = true);
-    final p = await _service.charger();
-    if (!mounted) return;
-    setState(() {
-      _profil = p;
-      _loading = false;
-    });
+    try {
+      final p = await _service.charger().timeout(const Duration(seconds: 15));
+      if (!mounted) return;
+      setState(() {
+        _profil = p;
+        _loading = false;
+      });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _profil = null;
+        _loading = false;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.tr('requestTimeout'))));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _profil = null;
+        _loading = false;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.tr('networkLost'))));
+    }
   }
 
   Future<void> _deconnecter() async {

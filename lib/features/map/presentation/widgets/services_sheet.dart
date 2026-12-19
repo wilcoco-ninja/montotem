@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_icons.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/features/map/presentation/widgets/service_tile.dart';
 
 class ServicesSheet extends StatelessWidget {
@@ -17,6 +18,7 @@ class ServicesSheet extends StatelessWidget {
     required this.onVoice,
     required this.onSearch,
     required this.onZemidjan,
+    required this.onCloboto,
     required this.onKloboto,
     required this.onRepair,
   });
@@ -31,27 +33,30 @@ class ServicesSheet extends StatelessWidget {
   final VoidCallback onVoice;
   final VoidCallback onSearch;
   final VoidCallback onZemidjan;
+  final VoidCallback onCloboto;
   final VoidCallback onKloboto;
   final VoidCallback onRepair;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
     return Material(
-      color: AppColors.clientSheetCream,
+      color: isDark ? scheme.surface : Totem.sable,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       clipBehavior: Clip.antiAlias,
-      elevation: 12,
+      elevation: 4,
+      shadowColor: Totem.nuit.withValues(alpha: 0.18),
       child: ListView(
         controller: scrollController,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         children: [
           Center(
             child: Container(
-              width: 36,
-              height: 4,
+              width: 40,
+              height: 5,
               decoration: BoxDecoration(
                 color: AppColors.textTertiaryLight.withValues(alpha: 0.45),
                 borderRadius: BorderRadius.circular(99),
@@ -59,19 +64,70 @@ class ServicesSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Où allez-vous ?',
+          Text(
+            'Que souhaitez-vous faire ?',
             style: TextStyle(
-              color: AppColors.inkLight,
+              color: isDark ? scheme.onSurface : AppColors.inkLight,
               fontSize: 18,
               fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _IntentCard(
+                  key: const Key('intent_move'),
+                  icon: const TotemIcon(
+                    TotemGlyph.zemidjan,
+                    size: 30,
+                    color: Totem.onSafran,
+                    accent: Totem.onSafran,
+                  ),
+                  title: 'ME DÉPLACER',
+                  subtitle: 'Zémidjan, Cloboto ou Kloboto',
+                  background: Totem.safran,
+                  foreground: Totem.onSafran,
+                  onTap: onZemidjan,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _IntentCard(
+                  key: const Key('intent_repair'),
+                  icon: const TotemIcon(
+                    TotemGlyph.depannage,
+                    size: 30,
+                    color: Totem.onLaterite,
+                    accent: Totem.onLaterite,
+                  ),
+                  title: 'DÉPANNER',
+                  subtitle: 'Diagnostic, assistance ou SOS',
+                  background: Totem.laterite,
+                  foreground: Totem.onLaterite,
+                  onTap: onRepair,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Où allez-vous ?',
+            style: TextStyle(
+              color: isDark ? scheme.onSurface : AppColors.inkLight,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
           Material(
-            color: AppColors.surfaceLight,
-            borderRadius: BorderRadius.circular(18),
+            color: isDark
+                ? scheme.surfaceContainerHighest
+                : AppColors.surfaceLight,
+            borderRadius: BorderRadius.circular(20),
             clipBehavior: Clip.antiAlias,
+            elevation: 1,
+            shadowColor: Totem.nuit.withValues(alpha: 0.10),
             child: Column(
               children: [
                 _LocationChoice(
@@ -140,11 +196,11 @@ class ServicesSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Services',
             style: TextStyle(
-              color: AppColors.inkLight,
-              fontSize: 14,
+              color: isDark ? scheme.onSurface : AppColors.inkLight,
+              fontSize: 15,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -163,25 +219,118 @@ class ServicesSheet extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 ServiceTile(
-                  key: const Key('service_kloboto'),
-                  title: 'Kloboto',
-                  glyph: TotemGlyph.klobotoPassager,
+                  key: const Key('service_cloboto'),
+                  title: 'Cloboto',
+                  glyph: TotemGlyph.clobotoPassager,
                   color: AppColors.success,
                   selected: selectedKind == 'tricycle_passenger',
-                  onTap: onKloboto,
+                  onTap: onCloboto,
                 ),
                 const SizedBox(width: 8),
                 ServiceTile(
-                  key: const Key('service_repair'),
-                  title: 'Dépannage Pro',
-                  glyph: TotemGlyph.depannage,
-                  color: AppColors.lateriteText,
-                  onTap: onRepair,
+                  key: const Key('service_kloboto_fret'),
+                  title: 'Kloboto',
+                  glyph: TotemGlyph.klobotoColis,
+                  color: Totem.palmeFonce,
+                  selected: selectedKind == 'tricycle_fret',
+                  onTap: onKloboto,
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _IntentCard extends StatelessWidget {
+  const _IntentCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+  });
+
+  final Widget icon;
+  final String title;
+  final String subtitle;
+  final Color background;
+  final Color foreground;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Semantics(
+      button: true,
+      label: '$title. $subtitle',
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        elevation: 2,
+        shadowColor: Totem.nuit.withValues(alpha: 0.14),
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 82),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Totem.nuit.withValues(alpha: 0.30)
+                          : Colors.white.withValues(alpha: 0.74),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    alignment: Alignment.center,
+                    child: icon,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: foreground.withValues(alpha: 0.92),
+                            fontSize: 12,
+                            height: 1.1,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

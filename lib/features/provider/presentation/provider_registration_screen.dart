@@ -9,7 +9,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/utils/travel_fee.dart';
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
@@ -174,12 +173,12 @@ class _ProviderRegistrationScreenState
     if (texte.isEmpty) return;
     if (texte.length < kCompetenceMin || texte.length > kCompetenceMax) {
       _afficherMessage(
-        'Une compétence doit faire entre $kCompetenceMin et $kCompetenceMax caractères.',
+        'Une compÃ©tence doit faire entre $kCompetenceMin et $kCompetenceMax caractÃ¨res.',
       );
       return;
     }
     if (_competences.length >= kCompetencesMaxParPrestataire) {
-      _afficherMessage('Maximum $kCompetencesMaxParPrestataire compétences.');
+      _afficherMessage('Maximum $kCompetencesMaxParPrestataire compÃ©tences.');
       return;
     }
     if (_competences.any((c) => c.toLowerCase() == texte.toLowerCase())) {
@@ -242,7 +241,7 @@ class _ProviderRegistrationScreenState
       }
     } catch (e, stackTrace) {
       developer.log(
-        'Erreur de géocodage inverse',
+        'Erreur de gÃ©ocodage inverse',
         error: e,
         stackTrace: stackTrace,
         name: 'ProviderRegistrationScreen',
@@ -253,9 +252,9 @@ class _ProviderRegistrationScreenState
   }
 
   String? _verifierLogique() {
-    if (_metier == null) return 'Choisissez votre corps de métier.';
+    if (_metier == null) return 'Choisissez votre corps de mÃ©tier.';
     if (!_transport && _vehicules.isEmpty) {
-      return 'Choisissez au moins un type de véhicule.';
+      return 'Choisissez au moins un type de vÃ©hicule.';
     }
     if (_latitude == null || _longitude == null) {
       return 'Placez votre position sur la carte.';
@@ -267,10 +266,10 @@ class _ProviderRegistrationScreenState
           return 'Chaque prestation doit avoir un nom.';
         }
         if (!_vehicules.contains(s.categorie)) {
-          return '« ${s.nom} » : type de véhicule non pris en charge.';
+          return 'Â« ${s.nom} Â» : type de vÃ©hicule non pris en charge.';
         }
         if (s.fixe && (s.prix == null || s.prix! <= 0)) {
-          return '« ${s.nom} » : indiquez un prix fixe supérieur à 0.';
+          return 'Â« ${s.nom} Â» : indiquez un prix fixe supÃ©rieur Ã  0.';
         }
       }
     }
@@ -283,7 +282,7 @@ class _ProviderRegistrationScreenState
 
     if (_photoProfil == null || _photoCni == null) {
       setState(() => _photosManquantesSignalees = true);
-      _afficherMessage('Photo de profil et pièce d\'identité obligatoires.');
+      _afficherMessage('Photo de profil et piÃ¨ce d\'identitÃ© obligatoires.');
       return;
     }
     final erreur = _verifierLogique();
@@ -354,7 +353,7 @@ class _ProviderRegistrationScreenState
       if (!mounted) return;
       if (echecs > 0) {
         _afficherMessage(
-          '$echecs compétence(s) non enregistrée(s). Ajoutez-les depuis votre profil.',
+          '$echecs compÃ©tence(s) non enregistrÃ©e(s). Ajoutez-les depuis votre profil.',
         );
       }
       context.go('/provider/identity');
@@ -370,7 +369,7 @@ class _ProviderRegistrationScreenState
         name: 'ProviderRegistrationScreen',
       );
       if (mounted) {
-        _afficherMessage('Erreur inattendue ou réseau. Réessayez.');
+        _afficherMessage('Erreur inattendue ou rÃ©seau. RÃ©essayez.');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -384,13 +383,13 @@ class _ProviderRegistrationScreenState
 
     return AuthShell(
       title: 'Devenez prestataire',
-      subtitle: 'Recevez des demandes de dépannage près de chez vous',
+      subtitle: 'Recevez des demandes de dÃ©pannage prÃ¨s de chez vous',
       icon: Icons.build_circle_outlined,
       onBack: _isLoading ? null : () => context.go('/welcome'),
       footer: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('Déjà un compte ?', style: TextStyle(color: muted)),
+          Text('DÃ©jÃ  un compte ?', style: TextStyle(color: muted)),
           TextButton(
             onPressed: _isLoading ? null : () => context.go('/login'),
             child: const Text(
@@ -408,10 +407,10 @@ class _ProviderRegistrationScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const AuthInfoBanner(
-                title: 'Compte sécurisé',
+                title: 'Compte sÃ©curisÃ©',
                 message:
-                    'Téléphone déjà vérifié. Complétez votre profil : l\'étape suivante '
-                    'est la vérification d\'identité.',
+                    'TÃ©lÃ©phone dÃ©jÃ  vÃ©rifiÃ©. ComplÃ©tez votre profil : l\'Ã©tape suivante '
+                    'est la vÃ©rification d\'identitÃ©.',
               ),
               const SizedBox(height: 22),
               ..._blocIdentite(),
@@ -456,7 +455,7 @@ class _ProviderRegistrationScreenState
     ),
     const SizedBox(height: 14),
     AppTextField(
-      label: 'Prénom',
+      label: 'PrÃ©nom',
       icon: Icons.person_outline,
       controller: _prenomController,
       textInputAction: TextInputAction.next,
@@ -465,15 +464,15 @@ class _ProviderRegistrationScreenState
     const SizedBox(height: 14),
     AppTextField(
       label: 'Email du compte',
-      helper: 'Modifiable depuis les paramètres du compte',
+      helper: 'Modifiable depuis les paramÃ¨tres du compte',
       icon: Icons.email_outlined,
       controller: _emailController,
       readOnly: true,
     ),
     const SizedBox(height: 14),
     AppTextField(
-      label: 'Téléphone vérifié',
-      helper: 'Numéro validé par SMS',
+      label: 'TÃ©lÃ©phone vÃ©rifiÃ©',
+      helper: 'NumÃ©ro validÃ© par SMS',
       icon: Icons.phone_outlined,
       controller: _phoneController,
       readOnly: true,
@@ -517,15 +516,15 @@ class _ProviderRegistrationScreenState
     return [
       const AuthSectionHeader(
         icon: Icons.storefront_outlined,
-        title: 'Votre activité',
-        subtitle: 'Métier, véhicules et position',
+        title: 'Votre activitÃ©',
+        subtitle: 'MÃ©tier, vÃ©hicules et position',
       ),
       const SizedBox(height: 16),
       AppTextField(
         label: _transport
-            ? 'Nom affiché (facultatif)'
+            ? 'Nom affichÃ© (facultatif)'
             : 'Nom du garage / atelier',
-        hint: _transport ? 'Par défaut : prénom et nom' : null,
+        hint: _transport ? 'Par dÃ©faut : prÃ©nom et nom' : null,
         icon: Icons.store_outlined,
         controller: _garageController,
         textInputAction: TextInputAction.next,
@@ -533,7 +532,7 @@ class _ProviderRegistrationScreenState
       ),
       const SizedBox(height: 14),
       AppTextField(
-        label: _transport ? 'Numéro IFU (facultatif)' : 'Numéro IFU',
+        label: _transport ? 'NumÃ©ro IFU (facultatif)' : 'NumÃ©ro IFU',
         icon: Icons.badge_outlined,
         controller: _ifuController,
         textInputAction: TextInputAction.next,
@@ -542,7 +541,7 @@ class _ProviderRegistrationScreenState
       const SizedBox(height: 14),
       AppTextField(
         label: 'WhatsApp (optionnel)',
-        helper: 'Jamais affiché publiquement',
+        helper: 'Jamais affichÃ© publiquement',
         icon: Icons.chat_outlined,
         controller: _whatsappController,
         keyboardType: TextInputType.phone,
@@ -551,12 +550,12 @@ class _ProviderRegistrationScreenState
         ],
         maxLength: 20,
       ),
-      const SectionTitle('Corps de métier'),
-      groupeMetiers('Dépannage', kMetiersDepannage),
+      const SectionTitle('Corps de mÃ©tier'),
+      groupeMetiers('DÃ©pannage', kMetiersDepannage),
       const SizedBox(height: 14),
       groupeMetiers('Transport (courses)', kMetiersTransport),
       if (!_transport) ...[
-        const SectionTitle('Véhicules pris en charge'),
+        const SectionTitle('VÃ©hicules pris en charge'),
         Wrap(
           spacing: 10,
           runSpacing: 10,
@@ -588,9 +587,9 @@ class _ProviderRegistrationScreenState
             Expanded(
               child: Text(
                 hasPosition
-                    ? 'Position définie\n'
+                    ? 'Position dÃ©finie\n'
                           '${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}'
-                    : 'Obligatoire : où vous serez localisé',
+                    : 'Obligatoire : oÃ¹ vous serez localisÃ©',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -620,7 +619,7 @@ class _ProviderRegistrationScreenState
       if (_adresseController.text.trim().isNotEmpty) ...[
         const SizedBox(height: 14),
         AppTextField(
-          label: 'Adresse détectée',
+          label: 'Adresse dÃ©tectÃ©e',
           icon: Icons.location_city_outlined,
           controller: _adresseController,
           maxLines: 2,
@@ -639,7 +638,7 @@ class _ProviderRegistrationScreenState
     return [
       AuthSectionHeader(
         icon: Icons.psychology_alt_outlined,
-        title: 'Compétences',
+        title: 'CompÃ©tences',
         subtitle:
             'Visibles par les clients (${_competences.length}/$kCompetencesMaxParPrestataire)',
       ),
@@ -659,7 +658,7 @@ class _ProviderRegistrationScreenState
         ),
       if (_competences.isNotEmpty) const SizedBox(height: 12),
       AppTextField(
-        label: 'Ajouter une compétence',
+        label: 'Ajouter une compÃ©tence',
         hint: 'Ex. : Climatisation auto',
         icon: Icons.edit_outlined,
         controller: _competenceController,
@@ -701,7 +700,7 @@ class _ProviderRegistrationScreenState
       const SizedBox(height: 14),
       if (_vehicules.isEmpty)
         StatusPill(
-          label: 'Choisissez d\'abord vos véhicules',
+          label: 'Choisissez d\'abord vos vÃ©hicules',
           color: scheme.tertiary,
           icon: Icons.info_outline_rounded,
         )
@@ -809,12 +808,12 @@ class _ProviderRegistrationScreenState
     return [
       const AuthSectionHeader(
         icon: Icons.route_outlined,
-        title: 'Frais de déplacement',
-        subtitle: 'Calculés selon la distance jusqu\'au client',
+        title: 'Frais de dÃ©placement',
+        subtitle: 'CalculÃ©s selon la distance jusqu\'au client',
       ),
       const SizedBox(height: 16),
       AppTextField(
-        label: 'Tarif par kilomètre (FCFA)',
+        label: 'Tarif par kilomÃ¨tre (FCFA)',
         icon: Icons.route_outlined,
         controller: _tarifKmController,
         keyboardType: TextInputType.number,
@@ -823,12 +822,12 @@ class _ProviderRegistrationScreenState
         onChanged: (_) => setState(() {}),
         validator: (v) {
           final n = int.tryParse(v ?? '');
-          return (n == null || n > 5000) ? '0 à 5000 FCFA/km' : null;
+          return (n == null || n > 5000) ? '0 Ã  5000 FCFA/km' : null;
         },
       ),
       const SizedBox(height: 14),
       AppTextField(
-        label: 'Frais minimum de déplacement (FCFA)',
+        label: 'Frais minimum de dÃ©placement (FCFA)',
         icon: Icons.payments_outlined,
         controller: _fraisMinController,
         keyboardType: TextInputType.number,
@@ -853,7 +852,7 @@ class _ProviderRegistrationScreenState
         }),
       ),
       Text(
-        'Jusqu\'à ${_rayon.round()} km',
+        'Jusqu\'Ã  ${_rayon.round()} km',
         style: const TextStyle(fontSize: 15),
       ),
       const SizedBox(height: 14),
@@ -861,7 +860,7 @@ class _ProviderRegistrationScreenState
         child: Column(
           children: [
             Text(
-              'Simulation : client à ${_simuKm.round()} km',
+              'Simulation : client Ã  ${_simuKm.round()} km',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             Slider(
@@ -879,7 +878,7 @@ class _ProviderRegistrationScreenState
               ),
             ),
             const SizedBox(height: 2),
-            const Text('Déplacement estimé affiché au client'),
+            const Text('DÃ©placement estimÃ© affichÃ© au client'),
           ],
         ),
       ),
@@ -912,7 +911,7 @@ class _ProviderRegistrationScreenState
     const AuthSectionHeader(
       icon: Icons.photo_camera_outlined,
       title: 'Photos',
-      subtitle: 'Requis pour la sécurité de vos futurs clients',
+      subtitle: 'Requis pour la sÃ©curitÃ© de vos futurs clients',
     ),
     const SizedBox(height: 16),
     LayoutBuilder(
@@ -935,7 +934,7 @@ class _ProviderRegistrationScreenState
               ),
               const SizedBox(height: 12),
               _photo(
-                label: 'Pièce d\'identité',
+                label: 'PiÃ¨ce d\'identitÃ©',
                 icon: Icons.badge_outlined,
                 bytes: _photoCni,
                 onChanged: (b) => setState(() {
@@ -969,7 +968,7 @@ class _ProviderRegistrationScreenState
             const SizedBox(width: 12),
             Expanded(
               child: _photo(
-                label: 'Pièce d\'identité',
+                label: 'PiÃ¨ce d\'identitÃ©',
                 icon: Icons.badge_outlined,
                 bytes: _photoCni,
                 onChanged: (b) => setState(() {

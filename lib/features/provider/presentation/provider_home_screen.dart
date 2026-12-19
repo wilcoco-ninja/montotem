@@ -20,7 +20,6 @@ import '../../../core/theme/totem_palette.dart';
 import '../../../core/theme/app_space.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/utils/travel_fee.dart';
-import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../../../core/widgets/bandeau_hors_ligne.dart';
 import '../../../core/widgets/resume_pause.dart';
@@ -36,7 +35,7 @@ import 'widgets/provider_wallet_card.dart';
 
 import 'package:montotem/features/requests/presentation/widgets/provider_momo_sheet.dart';
 
-/// Accueil prestataire : carte plein écran, pastille de gains, panneau
+/// Accueil prestataire : carte plein Ã©cran, pastille de gains, panneau
 /// coulissant (statut, indicateurs, raccourcis) et popup de demande entrante.
 class ProviderHomeScreen extends StatefulWidget {
   const ProviderHomeScreen({super.key, this.onOpenTab});
@@ -63,7 +62,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
-  )..repeat();
+  );
   RealtimeChannel? _canal;
 
   List<Mission> _missions = [];
@@ -85,8 +84,8 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   int _indexDemande = 0;
   final Set<String> _vues = <String>{};
 
-  /// La carte suit la position GPS ; un geste de la main la libère,
-  /// le bouton recentrer la réattache.
+  /// La carte suit la position GPS ; un geste de la main la libÃ¨re,
+  /// le bouton recentrer la rÃ©attache.
   bool _suitGps = true;
 
   bool get _disponible => _stats?['disponible'] == true;
@@ -120,10 +119,25 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPulse();
+  }
+
+  void _syncPulse() {
+    final animer = _disponible && !MediaQuery.disableAnimationsOf(context);
+    if (animer && !_pulse.isAnimating) {
+      _pulse.repeat();
+    } else if (!animer && _pulse.isAnimating) {
+      _pulse.stop();
+    }
+  }
+
   void _msg(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  // ── Données ──────────────────────────────────────────────────────────────
+  // â”€â”€ DonnÃ©es â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) {
@@ -132,7 +146,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
         _errorMessage = null;
       });
     }
-    // État réseau : alimente la pastille et le bandeau opérationnel.
+    // Ã‰tat rÃ©seau : alimente la pastille et le bandeau opÃ©rationnel.
     final horsLigne = await OutboxService.reseauIndisponible();
     if (mounted && horsLigne != _horsLigne) {
       setState(() => _horsLigne = horsLigne);
@@ -161,6 +175,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
         _identity = res[2] as IdentityStatus?;
         _errorMessage = null;
       });
+      _syncPulse();
 
       if (nouvelle && !_premierChargement) {
         unawaited(HapticFeedback.heavyImpact());
@@ -199,8 +214,8 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
         _centered = true;
         _map.move(pt, 15);
       }
-      // GPS adaptatif : ~1 s en mouvement, battement de coeur à l'arrêt.
-      // La carte suit la position tant qu'aucun geste ne l'a libérée.
+      // GPS adaptatif : ~1 s en mouvement, battement de coeur Ã  l'arrÃªt.
+      // La carte suit la position tant qu'aucun geste ne l'a libÃ©rÃ©e.
       _gps = _adaptatif.demarrer().listen(
         (Position q) {
           if (!mounted) return;
@@ -219,13 +234,13 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       unawaited(_majItineraire());
     } catch (_) {
       // Position indisponible : la carte reste sur Cotonou, le bandeau
-      // opérationnel l'indique au prestataire.
+      // opÃ©rationnel l'indique au prestataire.
       if (mounted) setState(() => _gpsOk = false);
     }
   }
 
-  /// Itinéraire actif : trace la route vers le client de la première
-  /// intervention acceptée (mise à jour au plus toutes les 45 s).
+  /// ItinÃ©raire actif : trace la route vers le client de la premiÃ¨re
+  /// intervention acceptÃ©e (mise Ã  jour au plus toutes les 45 s).
   Future<void> _majItineraire() async {
     final me = _me;
     final actives = _missions
@@ -245,7 +260,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
         destination: mission.clientPoint,
       );
       if (!mounted) return;
-      // Résilience : point exact du client et tracé en cache disque.
+      // RÃ©silience : point exact du client et tracÃ© en cache disque.
       unawaited(
         ResilienceMission.sauverContact(
           mission.id,
@@ -265,7 +280,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       }
       setState(() => _route = res.geometry);
     } catch (_) {
-      // Itinéraire indisponible : reprise du tracé en cache si présent.
+      // ItinÃ©raire indisponible : reprise du tracÃ© en cache si prÃ©sent.
       final cache = ResilienceMission.lireItineraire(mission.id);
       if (mounted && cache != null) setState(() => _route = cache);
     }
@@ -292,8 +307,8 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       if (!mounted) return;
       setState(() => _stats = {...?_stats, 'disponible': value});
       unawaited(HapticFeedback.mediumImpact());
-      // Fin de service : résumé clair de la journée (missions + gains),
-      // calculé localement — aucune saisie, aucun divertissement.
+      // Fin de service : rÃ©sumÃ© clair de la journÃ©e (missions + gains),
+      // calculÃ© localement â€” aucune saisie, aucun divertissement.
       if (!value) await _resumerJournee();
     } on MissionException catch (e) {
       if (mounted) _msg(e.message);
@@ -302,8 +317,8 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     }
   }
 
-  /// Résumé de fin de service : missions terminées aujourd'hui et gains,
-  /// depuis la liste déjà chargée. Silencieux si la journée est vide.
+  /// RÃ©sumÃ© de fin de service : missions terminÃ©es aujourd'hui et gains,
+  /// depuis la liste dÃ©jÃ  chargÃ©e. Silencieux si la journÃ©e est vide.
   Future<void> _resumerJournee() async {
     final aujourdhui = DateTime.now();
     var nb = 0;
@@ -363,7 +378,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     if (_mapReady) _map.move(nouvelles[i].clientPoint, 15);
   }
 
-  // ── Calculs de gains ─────────────────────────────────────────────────────
+  // â”€â”€ Calculs de gains â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   DateTime get _aujourdhui {
     final n = DateTime.now();
@@ -463,7 +478,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     );
   }
 
-  // ── UI ───────────────────────────────────────────────────────────────────
+  // â”€â”€ UI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   @override
   Widget build(BuildContext context) {
@@ -508,9 +523,10 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     );
   }
 
-  // ── Carte ────────────────────────────────────────────────────────────────
+  // â”€â”€ Carte â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _carte(List<Mission> nouvelles, List<Mission> enCours) {
+    final scheme = Theme.of(context).colorScheme;
     final centre =
         _me ??
         const LatLng(
@@ -530,7 +546,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
             _map.move(me, 15);
           }
         },
-        // Un geste de la main libère la carte du suivi GPS.
+        // Un geste de la main libÃ¨re la carte du suivi GPS.
         onPositionChanged: (pos, hasGesture) {
           if (hasGesture && _suitGps && mounted) {
             setState(() => _suitGps = false);
@@ -539,13 +555,13 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       ),
       children: [
         const TuilesMonTotem(),
-        // Itinéraire actif vers le client de la première intervention.
+        // ItinÃ©raire actif vers le client de la premiÃ¨re intervention.
         if (_route.length >= 2)
           PolylineLayer(
             polylines: [
               Polyline(
                 points: _route,
-                color: AppTheme.primaryColor,
+                color: scheme.primary,
                 strokeWidth: 6,
                 borderColor: Colors.white,
                 borderStrokeWidth: 2,
@@ -559,6 +575,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
 
   List<Marker> _marqueurs(List<Mission> nouvelles, List<Mission> enCours) {
     final out = <Marker>[];
+    final scheme = Theme.of(context).colorScheme;
     final sel = nouvelles.isEmpty
         ? 0
         : _indexDemande.clamp(0, nouvelles.length - 1).toInt();
@@ -573,7 +590,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
           child: Icon(
             Icons.location_on,
             size: choisi ? 56 : 44,
-            color: AppTheme.errorColor,
+            color: scheme.error,
           ),
         ),
       );
@@ -586,7 +603,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
           height: 50,
           child: Container(
             decoration: BoxDecoration(
-              color: AppTheme.warningColor,
+              color: scheme.tertiary,
               shape: BoxShape.circle,
               border: Border.all(color: AppColors.surfaceLight, width: 3),
             ),
@@ -629,7 +646,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     return out;
   }
 
-  // ── Barre du haut ────────────────────────────────────────────────────────
+  // â”€â”€ Barre du haut â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _barreHaut(int nbAlertes) {
     final bandeau = _bandeauOps;
@@ -641,37 +658,56 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                children: [
-                  _pastilleStatut(),
-                  const SizedBox(width: 8),
-                  _etatsCapteurs(),
-                  const Spacer(),
-                  _RondBouton(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final recentrer = _RondBouton(
                     icon: Icons.my_location_rounded,
                     tooltip: 'Recentrer sur ma position',
                     onTap: () {
                       setState(() => _suitGps = true);
                       _centrer();
                     },
-                  ),
-                  const SizedBox(width: 8),
-                  _PastilleGains(
+                  );
+                  final gains = _PastilleGains(
                     montant: _gainsDepuis(_aujourdhui),
                     onTap: _ouvrirGains,
-                  ),
-                  const SizedBox(width: 8),
-                  _RondBouton(
+                  );
+                  final profil = _RondBouton(
                     icon: Icons.account_circle_rounded,
                     tooltip: 'Mon profil',
                     badge: nbAlertes > 0 ? '$nbAlertes' : null,
                     onTap: _ouvrirProfil,
-                  ),
-                ],
+                  );
+                  final status = _pastilleStatut();
+                  final capteurs = _etatsCapteurs();
+
+                  if (constraints.maxWidth < 520) {
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [status, capteurs, recentrer, gains, profil],
+                    );
+                  }
+
+                  return Row(
+                    children: [
+                      status,
+                      const SizedBox(width: 8),
+                      capteurs,
+                      const Spacer(),
+                      recentrer,
+                      const SizedBox(width: 8),
+                      gains,
+                      const SizedBox(width: 8),
+                      profil,
+                    ],
+                  );
+                },
               ),
               if (bandeau != null) ...[const SizedBox(height: 6), bandeau],
               const SizedBox(height: 6),
-              // Résilience hors ligne : visible uniquement si des actions
+              // RÃ©silience hors ligne : visible uniquement si des actions
               // (stock, documents, missions) patientent dans l'outbox.
               const BandeauHorsLigne(),
               const SizedBox(height: 6),
@@ -688,7 +724,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '© OpenStreetMap contributors',
+                    'Â© OpenStreetMap contributors',
                     style: TextStyle(
                       fontSize: 11,
                       color: context.textSecondary,
@@ -703,20 +739,21 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     );
   }
 
-  /// Statut opérationnel : En mission > Alertes prêtes > Hors ligne.
-  /// L'univers Pro est une RÉCEPTION PASSIVE : quand le travailleur est
-  /// disponible (téléphone en poche, en veille), la pastille le dit
-  /// explicitement — les alertes arrivent seules, décision en 1 écran.
+  /// Statut opÃ©rationnel : En mission > Alertes prÃªtes > Hors ligne.
+  /// L'univers Pro est une RÃ‰CEPTION PASSIVE : quand le travailleur est
+  /// disponible (tÃ©lÃ©phone en poche, en veille), la pastille le dit
+  /// explicitement â€” les alertes arrivent seules, dÃ©cision en 1 Ã©cran.
   Widget _pastilleStatut() {
+    final scheme = Theme.of(context).colorScheme;
     final (String label, Color couleur, IconData icone) = _enMission
-        ? ('En mission', AppTheme.warningColor, Icons.navigation_rounded)
+        ? ('En mission', scheme.tertiary, Icons.navigation_rounded)
         : _disponible
         ? (
-            'Alertes prêtes',
-            AppTheme.successColor,
+            'Alertes prÃªtes',
+            scheme.secondary,
             Icons.notifications_active_rounded,
           )
-        : ('Hors ligne', Colors.blueGrey, Icons.power_off_rounded);
+        : ('Hors ligne', scheme.onSurfaceVariant, Icons.power_off_rounded);
     return Material(
       color: Theme.of(context).colorScheme.surface,
       elevation: 4,
@@ -728,7 +765,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     );
   }
 
-  /// État des capteurs terrain : GPS et réseau, lisibles d'un coup d'œil.
+  /// Ã‰tat des capteurs terrain : GPS et rÃ©seau, lisibles d'un coup d'Å“il.
   Widget _etatsCapteurs() {
     final scheme = Theme.of(context).colorScheme;
     return Material(
@@ -745,16 +782,16 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
               child: Icon(
                 _gpsOk ? Icons.gps_fixed_rounded : Icons.gps_off_rounded,
                 size: 18,
-                color: _gpsOk ? AppTheme.successColor : AppTheme.errorColor,
+                color: _gpsOk ? scheme.secondary : scheme.error,
               ),
             ),
             const SizedBox(width: 10),
             Tooltip(
-              message: _horsLigne ? 'Réseau coupé' : 'Réseau actif',
+              message: _horsLigne ? 'RÃ©seau coupÃ©' : 'RÃ©seau actif',
               child: Icon(
                 _horsLigne ? Icons.wifi_off_rounded : Icons.wifi_rounded,
                 size: 18,
-                color: _horsLigne ? AppTheme.errorColor : AppTheme.successColor,
+                color: _horsLigne ? scheme.error : scheme.secondary,
               ),
             ),
           ],
@@ -763,30 +800,31 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     );
   }
 
-  /// Bandeau opérationnel urgent : il s'affiche dès que l'état le justifie
-  /// et s'efface automatiquement dès qu'il est résolu (réseau revenu,
-  /// GPS retrouvé, jour levé). Priorité : réseau > GPS > mode nuit.
+  /// Bandeau opÃ©rationnel urgent : il s'affiche dÃ¨s que l'Ã©tat le justifie
+  /// et s'efface automatiquement dÃ¨s qu'il est rÃ©solu (rÃ©seau revenu,
+  /// GPS retrouvÃ©, jour levÃ©). PrioritÃ© : rÃ©seau > GPS > mode nuit.
   Widget? get _bandeauOps {
     final maintenant = DateTime.now();
     final nuit = maintenant.hour >= 21 || maintenant.hour < 5;
+    final scheme = Theme.of(context).colorScheme;
 
     final (IconData, String, Color)? etat = _horsLigne
         ? (
             Icons.wifi_off_rounded,
-            'Réseau coupé — les données partiront au retour du réseau',
-            AppTheme.errorColor,
+            'RÃ©seau coupÃ© â€” les donnÃ©es partiront au retour du rÃ©seau',
+            scheme.error,
           )
         : !_gpsOk
         ? (
             Icons.gps_off_rounded,
-            'GPS indisponible — position figée',
-            AppTheme.warningColor,
+            'GPS indisponible â€” position figÃ©e',
+            scheme.tertiary,
           )
         : nuit
         ? (
             Icons.dark_mode_rounded,
-            'Mode nuit (21 h – 5 h) — restez vigilant',
-            AppColors.navy,
+            'Mode nuit (21 h â€“ 5 h) â€” restez vigilant',
+            SpaceColors.proBg,
           )
         : null;
     if (etat == null) return null;
@@ -818,7 +856,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     );
   }
 
-  // ── Panneau coulissant ───────────────────────────────────────────────────
+  // â”€â”€ Panneau coulissant â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _panneau(
     bool wide,
@@ -898,7 +936,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
             for (final m in enCours) _carteIntervention(m),
           ],
           if (alertes.isNotEmpty) ...[
-            const SectionTitle('À faire'),
+            const SectionTitle('Ã€ faire'),
             for (final a in alertes) ...[a, const SizedBox(height: 10)],
           ],
           const SectionTitle('Mes indicateurs'),
@@ -917,17 +955,17 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                 child: _Kpi(
                   icon: Icons.task_alt_rounded,
                   valeur: '$_termineesMois',
-                  label: 'Terminées / mois',
-                  color: AppTheme.successColor,
+                  label: 'TerminÃ©es / mois',
+                  color: scheme.secondary,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _Kpi(
                   icon: Icons.thumb_up_alt_rounded,
-                  valeur: taux == null ? '—' : '$taux %',
+                  valeur: taux == null ? 'â€”' : '$taux %',
                   label: 'Acceptation',
-                  color: AppTheme.primaryColor,
+                  color: scheme.primary,
                 ),
               ),
             ],
@@ -942,19 +980,19 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
               QuickTile(
                 icon: Icons.payments_rounded,
                 label: 'Mes gains',
-                color: AppTheme.successColor,
+                color: scheme.secondary,
                 onTap: _ouvrirGains,
               ),
               QuickTile(
                 icon: Icons.account_balance_wallet_outlined,
                 label: 'Recevoir mes paiements',
-                color: AppTheme.secondaryDark,
+                color: scheme.secondary,
                 onTap: () => showProviderMomoSheet(context),
               ),
               QuickTile(
                 icon: Icons.psychology_alt_outlined,
-                label: 'Mes compétences',
-                color: AppTheme.primaryColor,
+                label: 'Mes compÃ©tences',
+                color: scheme.primary,
                 onTap: () => _aller('/provider/competences'),
               ),
               QuickTile(
@@ -965,20 +1003,20 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
               ),
               QuickTile(
                 icon: Icons.shelves,
-                label: 'Mon étagère',
-                color: AppTheme.warningColor,
+                label: 'Mon Ã©tagÃ¨re',
+                color: scheme.tertiary,
                 onTap: () => _aller(ProviderRoutes.atelier),
               ),
               QuickTile(
                 icon: Icons.report_problem_rounded,
                 label: 'Interventions SOS',
-                color: AppTheme.errorColor,
+                color: scheme.error,
                 onTap: () => _aller('/provider/sos'),
               ),
             ],
           ),
           if (terminees.isNotEmpty) ...[
-            const SectionTitle('Dernières interventions'),
+            const SectionTitle('DerniÃ¨res interventions'),
             for (final m in terminees) _ligneHistorique(m),
           ],
         ],
@@ -989,6 +1027,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   Widget _enteteStatut() {
     final on = _disponible;
     final aDemande = _missions.any((m) => m.status == MissionStatus.pending);
+    final scheme = Theme.of(context).colorScheme;
 
     final Widget bouton = on
         ? OutlinedButton.icon(
@@ -1012,19 +1051,19 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
         : FilledButton.icon(
             onPressed: _togglingDispo ? null : () => _basculerDispo(true),
             icon: _togglingDispo
-                ? const SizedBox(
+                ? SizedBox(
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
                       strokeWidth: 2.6,
-                      color: AppColors.surfaceLight,
+                      color: scheme.onSecondary,
                     ),
                   )
                 : const Icon(Icons.power_settings_new_rounded, size: 30),
             label: const Text('Passer en ligne'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.successColor,
-              foregroundColor: AppColors.surfaceLight,
+              backgroundColor: scheme.secondary,
+              foregroundColor: scheme.onSecondary,
               minimumSize: const Size.fromHeight(64),
               textStyle: const TextStyle(
                 fontSize: 20,
@@ -1054,7 +1093,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                           height: 12 + 24 * t,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: AppTheme.successColor.withValues(
+                            color: scheme.secondary.withValues(
                               alpha: 0.35 * (1 - t),
                             ),
                           ),
@@ -1066,9 +1105,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                     height: 14,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: on
-                          ? AppTheme.successColor
-                          : SpaceColors.proInkSoft,
+                      color: on ? scheme.secondary : scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -1080,7 +1117,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    on ? 'Vous êtes en ligne' : 'Vous êtes hors ligne',
+                    on ? 'Vous Ãªtes en ligne' : 'Vous Ãªtes hors ligne',
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
@@ -1090,7 +1127,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                     on
                         ? (aDemande
                               ? 'Une demande vous attend.'
-                              : 'Recherche de demandes autour de vous…')
+                              : 'Recherche de demandes autour de vousâ€¦')
                         : 'Passez en ligne pour recevoir des demandes.',
                     style: TextStyle(
                       fontSize: 15,
@@ -1168,6 +1205,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
   }
 
   Widget _ligneHistorique(Mission m) {
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: SoftCard(
@@ -1197,7 +1235,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w800,
-                color: context.readable(AppTheme.successColor),
+                color: context.readable(scheme.secondary),
               ),
             ),
             const Icon(Icons.chevron_right_rounded),
@@ -1207,7 +1245,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     );
   }
 
-  // ── Demande entrante ─────────────────────────────────────────────────────
+  // â”€â”€ Demande entrante â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _demandePopup(List<Mission> nouvelles, bool wide) {
     final total = nouvelles.length;
@@ -1239,10 +1277,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(26),
-                    border: Border.all(
-                      color: AppTheme.successColor,
-                      width: 2.5,
-                    ),
+                    border: Border.all(color: scheme.secondary, width: 2.5),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1256,13 +1291,13 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: AppTheme.successColor,
+                              color: scheme.secondary,
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Text(
+                            child: Text(
                               'NOUVELLE DEMANDE',
                               style: TextStyle(
-                                color: AppColors.surfaceLight,
+                                color: scheme.onSecondary,
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 1,
@@ -1272,7 +1307,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                           const Spacer(),
                           if (total > 1) ...[
                             IconButton(
-                              tooltip: 'Demande précédente',
+                              tooltip: 'Demande prÃ©cÃ©dente',
                               icon: const Icon(Icons.chevron_left_rounded),
                               onPressed: () => _changerDemande(-1, nouvelles),
                             ),
@@ -1304,7 +1339,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                         ),
                       ),
                       Text(
-                        'Frais de déplacement',
+                        'Frais de dÃ©placement',
                         style: TextStyle(
                           fontSize: 15,
                           color: context.textSecondary,
@@ -1359,12 +1394,12 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                         children: [
                           StatusPill(
                             label: '${m.distanceKm.toStringAsFixed(1)} km',
-                            color: AppTheme.primaryColor,
+                            color: scheme.primary,
                             icon: Icons.near_me_rounded,
                           ),
                           StatusPill(
-                            label: '≈ $eta min',
-                            color: AppTheme.secondaryDark,
+                            label: 'â‰ˆ $eta min',
+                            color: scheme.secondary,
                             icon: Icons.schedule_rounded,
                           ),
                         ],
@@ -1383,7 +1418,7 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                         ),
                       ],
                       const SizedBox(height: 10),
-                      // Actions rapides en 1 clic, accessibles avant même
+                      // Actions rapides en 1 clic, accessibles avant mÃªme
                       // d'accepter : orientation vers le client ou appel.
                       Row(
                         children: [
@@ -1397,12 +1432,12 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
                                 );
                                 if (!ok && mounted) {
                                   _msg(
-                                    'Aucune application de navigation trouvée.',
+                                    'Aucune application de navigation trouvÃ©e.',
                                   );
                                 }
                               },
                               icon: const Icon(Icons.route_rounded, size: 20),
-                              label: const Text('Itinéraire'),
+                              label: const Text('ItinÃ©raire'),
                             ),
                           ),
                         ],
@@ -1440,20 +1475,21 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
     );
   }
 
-  // ── Alertes ──────────────────────────────────────────────────────────────
+  // â”€â”€ Alertes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   List<Widget> _alertes() {
     final liste = <Widget>[];
     final id = _identity;
+    final scheme = Theme.of(context).colorScheme;
 
     if (id != null && !id.soumis) {
       liste.add(
         _Alerte(
           icon: Icons.badge_outlined,
-          color: AppTheme.warningColor,
+          color: scheme.tertiary,
           titre: 'Envoyez vos documents',
           texte:
-              'Sans dossier d\'identité, votre compte ne peut pas être validé.',
+              'Sans dossier d\'identitÃ©, votre compte ne peut pas Ãªtre validÃ©.',
           onTap: () => _aller('/provider/identity'),
         ),
       );
@@ -1461,8 +1497,8 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       liste.add(
         _Alerte(
           icon: Icons.error_outline_rounded,
-          color: AppTheme.errorColor,
-          titre: 'Dossier refusé',
+          color: scheme.error,
+          titre: 'Dossier refusÃ©',
           texte: (id.motifRefus ?? '').isEmpty
               ? 'Corrigez votre dossier et renvoyez-le.'
               : 'Motif : ${id.motifRefus}',
@@ -1471,11 +1507,11 @@ class _ProviderHomeScreenState extends State<ProviderHomeScreen>
       );
     } else if (id != null && id.statutValidation == 'pending') {
       liste.add(
-        const _Alerte(
+        _Alerte(
           icon: Icons.hourglass_top_rounded,
-          color: AppTheme.primaryColor,
-          titre: 'Dossier en cours de vérification',
-          texte: 'Vous recevrez des demandes dès qu\'il sera validé.',
+          color: scheme.primary,
+          titre: 'Dossier en cours de vÃ©rification',
+          texte: 'Vous recevrez des demandes dÃ¨s qu\'il sera validÃ©.',
         ),
       );
     }
@@ -1537,11 +1573,12 @@ class _PastilleGains extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
-      label: 'Gains du jour : ${TravelFee.fcfa(montant)}. Ouvrir le détail',
+      label: 'Gains du jour : ${TravelFee.fcfa(montant)}. Ouvrir le dÃ©tail',
       child: Material(
-        color: AppColors.navy,
+        color: scheme.surface,
         elevation: 5,
         shadowColor: Totem.nuit.withValues(alpha: 0.54),
         borderRadius: BorderRadius.circular(30),
@@ -1555,10 +1592,10 @@ class _PastilleGains extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     'AUJOURD\'HUI',
                     style: TextStyle(
-                      color: AppColors.navyOnDark,
+                      color: scheme.onSurfaceVariant,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1.2,
@@ -1566,8 +1603,8 @@ class _PastilleGains extends StatelessWidget {
                   ),
                   Text(
                     TravelFee.fcfa(montant),
-                    style: const TextStyle(
-                      color: AppColors.surfaceLight,
+                    style: TextStyle(
+                      color: scheme.onSurface,
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                     ),

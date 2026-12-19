@@ -10,7 +10,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_space.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/responsive.dart';
-import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../../auth/data/auth_service.dart';
 import '../../requests/data/mission_service.dart';
@@ -30,12 +29,12 @@ class ProviderProfileScreen extends StatefulWidget {
 }
 
 class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
-  /// Niveaux affichés (affichage uniquement : seuil en missions terminées).
+  /// Niveaux affichÃ©s (affichage uniquement : seuil en missions terminÃ©es).
   static const List<(String, int)> _niveaux = [
-    ('Débutant', 0),
-    ('Confirmé', 10),
+    ('DÃ©butant', 0),
+    ('ConfirmÃ©', 10),
     ('Expert', 50),
-    ('Élite', 150),
+    ('Ã‰lite', 150),
   ];
 
   final AuthService _authService = AuthService();
@@ -55,7 +54,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     _charger();
   }
 
-  /// Une donnée secondaire indisponible ne doit pas bloquer le profil.
+  /// Une donnÃ©e secondaire indisponible ne doit pas bloquer le profil.
   Future<T?> _sure<T>(Future<T?> Function() f) async {
     try {
       return await f();
@@ -104,7 +103,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     final confirme = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Se déconnecter ?'),
+        title: const Text('Se dÃ©connecter ?'),
         content: const Text(
           'Vous devrez vous reconnecter pour recevoir des demandes.',
           style: TextStyle(fontSize: 16),
@@ -117,7 +116,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
-            child: const Text('Se déconnecter'),
+            child: const Text('Se dÃ©connecter'),
           ),
         ],
       ),
@@ -128,7 +127,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     context.go('/login');
   }
 
-  // ── Calculs ──────────────────────────────────────────────────────────────
+  // â”€â”€ Calculs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   int get _missions => (_stats?['missions_completees'] as num?)?.toInt() ?? 0;
   int get _satisfaits => (_stats?['clients_satisfaits'] as num?)?.toInt() ?? 0;
@@ -153,7 +152,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   /// Fidelite : 50 missions terminees et une note d'au moins 4,5.
   bool get _fidele => _missions >= 50 && _note >= 4.5;
 
-  // ── UI ───────────────────────────────────────────────────────────────────
+  // â”€â”€ UI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +182,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     final sousTitre = [
       if (user.metier != null && user.metier!.isNotEmpty) user.metier!,
       if (user.ville != null && user.ville!.isNotEmpty) user.ville!,
-    ].join(' • ');
+    ].join(' â€¢ ');
 
     final gutter = context.gutter;
 
@@ -202,16 +201,16 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       const SizedBox(height: 10),
       _Rangee(
         icone: Icons.psychology_alt_outlined,
-        titre: 'Mes compétences',
-        sousTitre: 'Vos spécialités visibles par les clients',
+        titre: 'Mes compÃ©tences',
+        sousTitre: 'Vos spÃ©cialitÃ©s visibles par les clients',
         onTap: () => _aller('/provider/competences'),
       ),
       const SizedBox(height: 10),
       _Rangee(
         icone: Icons.workspace_premium_outlined,
-        titre: 'Mes métiers et compétences vérifiées',
+        titre: 'Mes mÃ©tiers et compÃ©tences vÃ©rifiÃ©es',
         sousTitre:
-            'Déclarez vos métiers, envoyez vos justificatifs, '
+            'DÃ©clarez vos mÃ©tiers, envoyez vos justificatifs, '
             'demandez un test pratique',
         onTap: () => _aller('/provider/metiers'),
       ),
@@ -220,48 +219,48 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         icone: Icons.place_outlined,
         titre: 'Mon lieu de travail',
         sousTitre:
-            'Atelier, garage, boutique ou déplacement chez le client — '
-            'les deux façons de travailler se valent',
+            'Atelier, garage, boutique ou dÃ©placement chez le client â€” '
+            'les deux faÃ§ons de travailler se valent',
         onTap: () => _aller('/provider/lieu'),
       ),
       const SizedBox(height: 10),
       _Rangee(
         icone: Icons.inventory_2_outlined,
-        titre: 'Mon stock de pièces',
+        titre: 'Mon stock de piÃ¨ces',
         sousTitre:
-            'Votre étagère privée : neuf et occasion, '
+            'Votre Ã©tagÃ¨re privÃ©e : neuf et occasion, '
             'jamais visible des clients',
         onTap: () => _aller('/provider/stock'),
       ),
       const SizedBox(height: 10),
-      // R7 (A+B) — dossier d'inscription, flag-gated côté serveur
-      // (`pro.onboarding_v2.enabled`) : l'écran affiche un bandeau
+      // R7 (A+B) â€” dossier d'inscription, flag-gated cÃ´tÃ© serveur
+      // (`pro.onboarding_v2.enabled`) : l'Ã©cran affiche un bandeau
       // d'information si le flag vaut 0.
       _Rangee(
         icone: Icons.fact_check_outlined,
         titre: 'Mon dossier d\'inscription',
         sousTitre:
-            'Confirmation du contact, soumission et vérification '
-            '— chaque étape est vérifiée par notre équipe',
+            'Confirmation du contact, soumission et vÃ©rification '
+            'â€” chaque Ã©tape est vÃ©rifiÃ©e par notre Ã©quipe',
         onTap: () => _aller('/provider/dossier'),
       ),
-      const SectionTitle('Réglages'),
+      const SectionTitle('RÃ©glages'),
       _Rangee(
         icone: Icons.text_increase_rounded,
         titre: 'Taille du texte',
-        sousTitre: 'Agrandir les caractères pour mieux lire',
+        sousTitre: 'Agrandir les caractÃ¨res pour mieux lire',
         onTap: () => showAccessibilitySheet(context),
       ),
       const SizedBox(height: 10),
       _Rangee(
         icone: Icons.local_hospital_outlined,
-        titre: 'Numéros d\'urgence',
-        sousTitre: 'Pompiers, police, hôpital',
+        titre: 'NumÃ©ros d\'urgence',
+        sousTitre: 'Pompiers, police, hÃ´pital',
         onTap: () => context.push('/emergency'),
       ),
       const SizedBox(height: 28),
       AppButton(
-        label: 'Se déconnecter',
+        label: 'Se dÃ©connecter',
         icon: Icons.logout_rounded,
         variant: AppButtonVariant.secondary,
         onPressed: _deconnecter,
@@ -319,18 +318,19 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     );
   }
 
-  // ── En-tête ──────────────────────────────────────────────────────────────
+  // â”€â”€ En-tÃªte â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _entete(AppUser user, String nom, {required String sousTinte}) {
     final aPhoto =
         user.photoProfilUrl != null && user.photoProfilUrl!.isNotEmpty;
     final gutter = context.gutter;
     final niveau = _niveaux[_indexNiveau].$1;
+    final scheme = Theme.of(context).colorScheme;
 
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        color: AppColors.navy,
+        color: SpaceColors.proBg,
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
       ),
       child: SafeArea(
@@ -368,7 +368,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: user.isApproved
-                                      ? AppTheme.successColor
+                                      ? scheme.secondary
                                       : SpaceColors.proInk.withValues(
                                           alpha: 0.4,
                                         ),
@@ -400,16 +400,16 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                   width: 34,
                                   height: 34,
                                   decoration: BoxDecoration(
-                                    color: AppTheme.successColor,
+                                    color: scheme.secondary,
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: AppColors.navy,
+                                      color: SpaceColors.proBg,
                                       width: 3,
                                     ),
                                   ),
                                   child: const Icon(
                                     Icons.check_rounded,
-                                    color: SpaceColors.proInk,
+                                    color: SpaceColors.proOnSecondary,
                                     size: 20,
                                   ),
                                 ),
@@ -437,8 +437,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                   padding: const EdgeInsets.only(top: 4),
                                   child: Text(
                                     sousTinte,
-                                    style: const TextStyle(
-                                      color: AppColors.navyOnDark,
+                                    style: TextStyle(
+                                      color: scheme.onSurfaceVariant,
                                       fontSize: 16,
                                     ),
                                   ),
@@ -453,7 +453,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                         ? Icons.verified_rounded
                                         : Icons.hourglass_top_rounded,
                                     texte: user.isApproved
-                                        ? 'Compte validé'
+                                        ? 'Compte validÃ©'
                                         : 'En attente de validation',
                                   ),
                                   _PastilleEntete(
@@ -478,10 +478,11 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     );
   }
 
-  // ── Indicateurs, niveau, badges ──────────────────────────────────────────
+  // â”€â”€ Indicateurs, niveau, badges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _carteIndicateurs() {
     final pct = _satisfactionPct;
+    final scheme = Theme.of(context).colorScheme;
     return SoftCard(
       padding: const EdgeInsets.symmetric(vertical: 18),
       child: Row(
@@ -498,7 +499,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           Expanded(
             child: _MiniStat(
               icone: Icons.task_alt_rounded,
-              couleur: AppTheme.successColor,
+              couleur: scheme.secondary,
               valeur: '$_missions',
               label: 'Missions',
             ),
@@ -507,8 +508,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           Expanded(
             child: _MiniStat(
               icone: Icons.thumb_up_alt_rounded,
-              couleur: AppTheme.primaryColor,
-              valeur: pct == null ? '—' : '$pct %',
+              couleur: scheme.primary,
+              valeur: pct == null ? 'â€”' : '$pct %',
               label: 'Satisfaits',
             ),
           ),
@@ -535,7 +536,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           .toDouble();
       final reste = suivant.$2 - _missions;
       message =
-          '$reste mission${reste > 1 ? 's' : ''} terminée${reste > 1 ? 's' : ''} avant le niveau ${suivant.$1}.';
+          '$reste mission${reste > 1 ? 's' : ''} terminÃ©e${reste > 1 ? 's' : ''} avant le niveau ${suivant.$1}.';
     }
 
     return SoftCard(
@@ -570,7 +571,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                       ),
                     ),
                     Text(
-                      '$_missions mission${_missions > 1 ? 's' : ''} terminée${_missions > 1 ? 's' : ''}',
+                      '$_missions mission${_missions > 1 ? 's' : ''} terminÃ©e${_missions > 1 ? 's' : ''}',
                       style: TextStyle(
                         fontSize: 15,
                         color: context.textSecondary,
@@ -609,7 +610,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                             : Icons.radio_button_unchecked_rounded,
                         size: 22,
                         color: i <= idx
-                            ? AppTheme.successColor
+                            ? scheme.secondary
                             : scheme.onSurface.withValues(alpha: 0.35),
                       ),
                       const SizedBox(height: 2),
@@ -637,6 +638,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
 
   Widget _grilleBadges(AppUser user) {
     final identiteOk = _identite?.statutValidation == 'approved';
+    final scheme = Theme.of(context).colorScheme;
     return AdaptiveGrid(
       minItemWidth: 150,
       maxColumns: 2,
@@ -645,19 +647,19 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       children: [
         _BadgeTile(
           icone: Icons.verified_rounded,
-          titre: 'Compte validé',
+          titre: 'Compte validÃ©',
           obtenu: user.isApproved,
-          couleur: AppTheme.successColor,
+          couleur: scheme.secondary,
         ),
         _BadgeTile(
           icone: Icons.badge_rounded,
-          titre: 'Identité vérifiée',
+          titre: 'IdentitÃ© vÃ©rifiÃ©e',
           obtenu: identiteOk,
-          couleur: AppTheme.primaryColor,
+          couleur: scheme.primary,
         ),
         _BadgeTile(
           icone: Icons.favorite_rounded,
-          titre: 'Prestataire fidèle',
+          titre: 'Prestataire fidÃ¨le',
           obtenu: _fidele,
           couleur: AppColors.gold,
         ),
@@ -665,33 +667,34 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           icone: Icons.account_balance_wallet_rounded,
           titre: 'Mobile Money actif',
           obtenu: _momo != null,
-          couleur: AppTheme.secondaryDark,
+          couleur: scheme.secondary,
         ),
       ],
     );
   }
 
-  // ── Dossier ──────────────────────────────────────────────────────────────
+  // â”€â”€ Dossier â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _ligneIdentite() {
     final id = _identite;
     final soumis = id?.soumis ?? false;
     final statut = id?.statutValidation;
+    final scheme = Theme.of(context).colorScheme;
 
     final (couleur, libelle) = !soumis
-        ? (AppTheme.warningColor, 'À envoyer (obligatoire)')
+        ? (scheme.tertiary, 'Ã€ envoyer (obligatoire)')
         : switch (statut) {
-            'approved' => (AppTheme.successColor, 'Validé'),
-            'rejected' => (AppTheme.errorColor, 'Refusé : à corriger'),
-            _ => (AppTheme.primaryColor, 'En cours de vérification'),
+            'approved' => (scheme.secondary, 'ValidÃ©'),
+            'rejected' => (scheme.error, 'RefusÃ© : Ã  corriger'),
+            _ => (scheme.primary, 'En cours de vÃ©rification'),
           };
 
     return _Rangee(
       icone: Icons.verified_user_outlined,
-      titre: 'Identité et garage',
+      titre: 'IdentitÃ© et garage',
       sousTitre: (soumis && id?.documentType != null)
           ? libelleDocument(id!.documentType)
-          : 'Pièce d\'identité, visage et photo du garage',
+          : 'PiÃ¨ce d\'identitÃ©, visage et photo du garage',
       pastille: StatusPill(label: libelle, color: couleur),
       onTap: () => _aller('/provider/identity'),
     );
@@ -703,8 +706,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       icone: Icons.account_balance_wallet_outlined,
       titre: 'Recevoir mes paiements',
       sousTitre: m == null
-          ? 'Non renseigné : les clients ne peuvent payer qu\'en espèces'
-          : '${m.methode.libelle} · ${m.numero}',
+          ? 'Non renseignÃ© : les clients ne peuvent payer qu\'en espÃ¨ces'
+          : '${m.methode.libelle} Â· ${m.numero}',
       onTap: () async {
         unawaited(showProviderMomoSheet(context));
         if (mounted) unawaited(_charger());
@@ -832,7 +835,7 @@ class _BadgeTile extends StatelessWidget {
         : scheme.onSurface.withValues(alpha: 0.55);
 
     return Semantics(
-      label: '$titre, ${obtenu ? 'obtenu' : 'à obtenir'}',
+      label: '$titre, ${obtenu ? 'obtenu' : 'Ã  obtenir'}',
       excludeSemantics: true,
       child: SoftCard(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
@@ -863,7 +866,7 @@ class _BadgeTile extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              obtenu ? 'Obtenu' : 'À obtenir',
+              obtenu ? 'Obtenu' : 'Ã€ obtenir',
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,

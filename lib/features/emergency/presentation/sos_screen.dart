@@ -9,7 +9,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:montotem/core/map/gps_adaptatif.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:montotem/features/emergency/data/emergency_actions.dart';
@@ -20,16 +19,16 @@ import 'package:montotem/features/emergency/data/emergency_preparation.dart';
 import 'package:montotem/features/emergency/domain/emergency_models.dart';
 
 /// SOS : situation, questions, choix du service, confirmation, appel.
-/// Aucun appel n'est lancé sans que l'utilisateur l'ait confirmé.
-/// Aucun compte requis, aucune requête réseau nécessaire.
+/// Aucun appel n'est lancÃ© sans que l'utilisateur l'ait confirmÃ©.
+/// Aucun compte requis, aucune requÃªte rÃ©seau nÃ©cessaire.
 class SosScreen extends StatefulWidget {
   const SosScreen({super.key, this.initialType, this.partageDirect = false});
 
   /// Ouvre directement les questions d'une situation (ex. accident de la route).
   final EmergencyType? initialType;
 
-  /// Protocole nuit / SOS_ALERT : démarre le partage de position en direct
-  /// dès l'ouverture de l'écran, sans geste supplémentaire.
+  /// Protocole nuit / SOS_ALERT : dÃ©marre le partage de position en direct
+  /// dÃ¨s l'ouverture de l'Ã©cran, sans geste supplÃ©mentaire.
   final bool partageDirect;
 
   @override
@@ -98,7 +97,7 @@ class _SosScreenState extends State<SosScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Partage de position en direct activé (protocole nuit).',
+              'Partage de position en direct activÃ© (protocole nuit).',
             ),
             backgroundColor: AppColors.navy,
             behavior: SnackBarBehavior.floating,
@@ -131,9 +130,9 @@ class _SosScreenState extends State<SosScreen> {
   }
 
   /// Partage de position en direct : active le flux GPS adaptatif (la
-  /// position affichée se rafraîchit en continu), maintient l'écran allumé
-  /// et chronomètre le partage. Aucune donnée ne quitte le téléphone :
-  /// le proche reçoit les SMS que l'utilisateur envoie d'un geste.
+  /// position affichÃ©e se rafraÃ®chit en continu), maintient l'Ã©cran allumÃ©
+  /// et chronomÃ¨tre le partage. Aucune donnÃ©e ne quitte le tÃ©lÃ©phone :
+  /// le proche reÃ§oit les SMS que l'utilisateur envoie d'un geste.
   void _basculerPartage() {
     if (_partageActif) {
       _partageSub?.cancel();
@@ -176,7 +175,7 @@ class _SosScreenState extends State<SosScreen> {
   void _msg(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  // ── Déroulement ──────────────────────────────────────────────────────────
+  // â”€â”€ DÃ©roulement â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   void _choisir(EmergencyType t) {
     setState(() {
@@ -220,15 +219,15 @@ class _SosScreenState extends State<SosScreen> {
     }
   }
 
-  /// Demande toujours confirmation : le client décide.
+  /// Demande toujours confirmation : le client dÃ©cide.
   Future<void> _confirmerEtAppeler(String libelle, String numero) async {
     final res = _resolution;
     final pays = res.pays;
     final attention = <String>[
       if (res.ambigu && !res.choisi)
-        'Vous êtes près d\'une frontière : vérifiez le pays (${pays.nom}).',
+        'Vous Ãªtes prÃ¨s d\'une frontiÃ¨re : vÃ©rifiez le pays (${pays.nom}).',
       if (pays.confiance == Confiance.aConfirmer && pays.code != '--')
-        'Numéro à confirmer pour ${pays.nom}. Si l\'appel n\'aboutit pas, '
+        'NumÃ©ro Ã  confirmer pour ${pays.nom}. Si l\'appel n\'aboutit pas, '
             'essayez le 112.',
     ];
 
@@ -280,29 +279,29 @@ class _SosScreenState extends State<SosScreen> {
     if (!mounted) return;
     setState(
       () => _appelLance = lance
-          ? 'Appel du $numero lancé. Si la communication est coupée, rappelez.'
+          ? 'Appel du $numero lancÃ©. Si la communication est coupÃ©e, rappelez.'
           : null,
     );
     if (!lance) {
-      _msg('Impossible de lancer l\'appel. Composez le $numero à la main.');
+      _msg('Impossible de lancer l\'appel. Composez le $numero Ã  la main.');
     }
   }
 
-  // ── Position, proche, pays ───────────────────────────────────────────────
+  // â”€â”€ Position, proche, pays â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Future<bool> _definirContact() async {
     final c = TextEditingController(text: _contact ?? '');
     final res = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Prévenir un proche'),
+        title: const Text('PrÃ©venir un proche'),
         content: TextField(
           controller: c,
           autofocus: true,
           keyboardType: TextInputType.phone,
           style: const TextStyle(fontSize: 20),
           decoration: const InputDecoration(
-            labelText: 'Numéro du proche',
+            labelText: 'NumÃ©ro du proche',
             hintText: '+229 01 97 00 00 00',
           ),
         ),
@@ -345,7 +344,7 @@ class _SosScreenState extends State<SosScreen> {
             '${p.latitude.toStringAsFixed(5)}, ${p.longitude.toStringAsFixed(5)}',
       ),
     );
-    if (mounted) _msg('Coordonnées copiées.');
+    if (mounted) _msg('CoordonnÃ©es copiÃ©es.');
   }
 
   Future<void> _confirmerPays(CountryNumbers c) async {
@@ -375,7 +374,7 @@ class _SosScreenState extends State<SosScreen> {
           _ligneChoixPays(
             ctx,
             null,
-            'Détection automatique',
+            'DÃ©tection automatique',
             'Selon votre position GPS',
           ),
           for (final p in _numeros.pays)
@@ -383,14 +382,14 @@ class _SosScreenState extends State<SosScreen> {
               ctx,
               p.code,
               p.nom,
-              'Police ${p.police} · Pompiers ${p.fire} · Urgences ${p.ambulance}'
-              '${p.confiance == Confiance.officiel ? '' : ' · à confirmer'}',
+              'Police ${p.police} Â· Pompiers ${p.fire} Â· Urgences ${p.ambulance}'
+              '${p.confiance == Confiance.officiel ? '' : ' Â· Ã  confirmer'}',
             ),
           _ligneChoixPays(
             ctx,
             '--',
-            'Numéro international',
-            'Appel du 112 (fonctionne sur de nombreux réseaux)',
+            'NumÃ©ro international',
+            'Appel du 112 (fonctionne sur de nombreux rÃ©seaux)',
           ),
         ],
       ),
@@ -450,7 +449,7 @@ class _SosScreenState extends State<SosScreen> {
     );
   }
 
-  // ── UI ───────────────────────────────────────────────────────────────────
+  // â”€â”€ UI â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   @override
   Widget build(BuildContext context) {
@@ -526,8 +525,8 @@ class _SosScreenState extends State<SosScreen> {
           const SizedBox(width: 10),
           const Expanded(
             child: Text(
-              'Hors ligne : le SOS fonctionne quand même. Les appels passent '
-              'par le réseau téléphonique.',
+              'Hors ligne : le SOS fonctionne quand mÃªme. Les appels passent '
+              'par le rÃ©seau tÃ©lÃ©phonique.',
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
@@ -585,7 +584,7 @@ class _SosScreenState extends State<SosScreen> {
           if (res.ambigu && !res.choisi) ...[
             const SizedBox(height: 8),
             Text(
-              'Vous êtes près d\'une frontière : confirmez votre pays.',
+              'Vous Ãªtes prÃ¨s d\'une frontiÃ¨re : confirmez votre pays.',
               style: TextStyle(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w800,
@@ -618,8 +617,8 @@ class _SosScreenState extends State<SosScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Numéros recoupés entre plusieurs sources publiques, pas encore '
-                'confirmés par l\'autorité nationale.',
+                'NumÃ©ros recoupÃ©s entre plusieurs sources publiques, pas encore '
+                'confirmÃ©s par l\'autoritÃ© nationale.',
                 style: TextStyle(fontSize: 14, color: context.textSecondary),
               ),
             )
@@ -627,7 +626,7 @@ class _SosScreenState extends State<SosScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Numéros à confirmer pour ce pays : vérifiez avant d\'appeler.',
+                'NumÃ©ros Ã  confirmer pour ce pays : vÃ©rifiez avant d\'appeler.',
                 style: TextStyle(fontSize: 14.5, color: avertissement),
               ),
             ),
@@ -648,8 +647,8 @@ class _SosScreenState extends State<SosScreen> {
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Text(
-          'Répondez à quelques questions, puis vous choisirez qui appeler. '
-          'Rien n\'est appelé sans votre confirmation.',
+          'RÃ©pondez Ã  quelques questions, puis vous choisirez qui appeler. '
+          'Rien n\'est appelÃ© sans votre confirmation.',
           style: TextStyle(
             fontSize: 16,
             height: 1.4,
@@ -666,7 +665,7 @@ class _SosScreenState extends State<SosScreen> {
             _TuileUrgence(type: t, onTap: () => _choisir(t)),
         ],
       ),
-      const SectionTitle('Vous connaissez déjà le numéro ?'),
+      const SectionTitle('Vous connaissez dÃ©jÃ  le numÃ©ro ?'),
       AdaptiveGrid(
         minItemWidth: 260,
         maxColumns: 3,
@@ -683,7 +682,7 @@ class _SosScreenState extends State<SosScreen> {
       ),
       const SizedBox(height: 8),
       Text(
-        'Ce bouton prépare l\'appel au service de secours officiel de votre '
+        'Ce bouton prÃ©pare l\'appel au service de secours officiel de votre '
         'pays. MONTOTEM n\'est pas un service de secours.',
         style: TextStyle(
           fontSize: 14.5,
@@ -771,14 +770,14 @@ class _SosScreenState extends State<SosScreen> {
   Widget? _avertissementNumeros(ResolutionPays res) {
     if (res.ambigu && !res.choisi) {
       return _carteConsigne(
-        'Vous êtes près d\'une frontière : confirmez votre pays en haut de '
-        'l\'écran avant d\'appeler.',
+        'Vous Ãªtes prÃ¨s d\'une frontiÃ¨re : confirmez votre pays en haut de '
+        'l\'Ã©cran avant d\'appeler.',
       );
     }
     if (res.pays.confiance == Confiance.aConfirmer && res.pays.code != '--') {
       return _carteConsigne(
-        'Numéros à confirmer pour ${res.pays.nom}. Vérifiez le numéro avant '
-        'd\'appeler. Si l\'appel n\'aboutit pas, essayez le numéro général '
+        'NumÃ©ros Ã  confirmer pour ${res.pays.nom}. VÃ©rifiez le numÃ©ro avant '
+        'd\'appeler. Si l\'appel n\'aboutit pas, essayez le numÃ©ro gÃ©nÃ©ral '
         'ou le 112.',
       );
     }
@@ -801,7 +800,7 @@ class _SosScreenState extends State<SosScreen> {
         ),
       ),
       Text(
-        'C\'est vous qui décidez. Rien n\'est appelé sans votre confirmation.',
+        'C\'est vous qui dÃ©cidez. Rien n\'est appelÃ© sans votre confirmation.',
         style: TextStyle(
           fontSize: 16.5,
           height: 1.4,
@@ -860,14 +859,14 @@ class _SosScreenState extends State<SosScreen> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: AppButton(
-            label: 'Essayer le numéro général : $general',
+            label: 'Essayer le numÃ©ro gÃ©nÃ©ral : $general',
             icon: Icons.call_rounded,
             variant: AppButtonVariant.secondary,
-            onPressed: () => _confirmerEtAppeler('Numéro général', general),
+            onPressed: () => _confirmerEtAppeler('NumÃ©ro gÃ©nÃ©ral', general),
           ),
         ),
       if (plan.consigne != null) ...[_carteConsigne(plan.consigne!)],
-      const SectionTitle('Ce que vous pouvez dire à l\'opérateur'),
+      const SectionTitle('Ce que vous pouvez dire Ã  l\'opÃ©rateur'),
       SoftCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -968,7 +967,7 @@ class _SosScreenState extends State<SosScreen> {
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Recherche de votre position GPS…',
+                    'Recherche de votre position GPSâ€¦',
                     style: TextStyle(fontSize: 16.5),
                   ),
                 ),
@@ -992,7 +991,7 @@ class _SosScreenState extends State<SosScreen> {
                   ),
                 ),
                 Text(
-                  'Précision : environ ${p.accuracy.round()} m',
+                  'PrÃ©cision : environ ${p.accuracy.round()} m',
                   style: TextStyle(fontSize: 15, color: context.textSecondary),
                 ),
                 const SizedBox(height: 12),
@@ -1009,7 +1008,7 @@ class _SosScreenState extends State<SosScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: AppButton(
-                        label: 'SMS à un proche',
+                        label: 'SMS Ã  un proche',
                         icon: Icons.sms_outlined,
                         onPressed: _sms,
                       ),
@@ -1019,7 +1018,7 @@ class _SosScreenState extends State<SosScreen> {
                 const SizedBox(height: 12),
                 AppButton(
                   label: _partageActif
-                      ? 'Arrêter le partage en direct'
+                      ? 'ArrÃªter le partage en direct'
                       : 'Partager ma position en direct',
                   icon: _partageActif
                       ? Icons.stop_circle_rounded
@@ -1042,9 +1041,9 @@ class _SosScreenState extends State<SosScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Partage en direct depuis $_dureePartage — les '
-                            'coordonnées ci-dessus restent actualisées, '
-                            'écran maintenu allumé.',
+                            'Partage en direct depuis $_dureePartage â€” les '
+                            'coordonnÃ©es ci-dessus restent actualisÃ©es, '
+                            'Ã©cran maintenu allumÃ©.',
                             style: const TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w700,
@@ -1057,7 +1056,7 @@ class _SosScreenState extends State<SosScreen> {
                 if (_contact != null)
                   TextButton(
                     onPressed: _definirContact,
-                    child: Text('Proche enregistré : $_contact (changer)'),
+                    child: Text('Proche enregistrÃ© : $_contact (changer)'),
                   ),
               ],
             ),
@@ -1074,7 +1073,7 @@ class _SosScreenState extends State<SosScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                '${kind.libelleLieu} : disponible dès que votre position est trouvée.',
+                '${kind.libelleLieu} : disponible dÃ¨s que votre position est trouvÃ©e.',
                 style: const TextStyle(fontSize: 15.5),
               ),
             ),
@@ -1096,8 +1095,8 @@ class _SosScreenState extends State<SosScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                '${kind.libelleLieu} : aucun établissement enregistré. Ouvrez les '
-                'services d\'urgence avec internet pour préparer votre zone.',
+                '${kind.libelleLieu} : aucun Ã©tablissement enregistrÃ©. Ouvrez les '
+                'services d\'urgence avec internet pour prÃ©parer votre zone.',
                 style: const TextStyle(fontSize: 15.5, height: 1.35),
               ),
             ),
@@ -1127,7 +1126,7 @@ class _SosScreenState extends State<SosScreen> {
                   ),
                 ),
                 Text(
-                  '${r.km.toStringAsFixed(1)} km à vol d\'oiseau · Itinéraire',
+                  '${r.km.toStringAsFixed(1)} km Ã  vol d\'oiseau Â· ItinÃ©raire',
                   style: TextStyle(fontSize: 15, color: context.textSecondary),
                 ),
               ],
@@ -1202,7 +1201,7 @@ class _TuileUrgence extends StatelessWidget {
   }
 }
 
-/// Un service de secours : numéro et bouton d'appel (avec confirmation).
+/// Un service de secours : numÃ©ro et bouton d'appel (avec confirmation).
 class _CarteService extends StatelessWidget {
   const _CarteService({
     required this.kind,
@@ -1246,7 +1245,7 @@ class _CarteService extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Numéro : $numero',
+                      'NumÃ©ro : $numero',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
@@ -1264,7 +1263,7 @@ class _CarteService extends StatelessWidget {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: StatusPill(
-                  label: 'Utile d\'après vos réponses',
+                  label: 'Utile d\'aprÃ¨s vos rÃ©ponses',
                   color: kind.couleur,
                   icon: Icons.info_outline_rounded,
                 ),
