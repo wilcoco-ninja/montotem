@@ -20,9 +20,9 @@ import 'package:montotem/features/provider/data/provider_catalog_service.dart';
 import 'package:montotem/features/provider/domain/provider_trades.dart';
 import 'package:montotem/features/onboarding/presentation/widgets/position_picker_screen.dart';
 
-/// Onboarding prestataire optimisÃ© et ultra-visuel.
-///  - DÃ©pannage (4 Ã©tapes) : IdentitÃ© Â· Atelier Â· Prestations Â· DÃ©placement[cite: 26].
-///  - Transport, ZÃ©midjan / Tricycle Fret (2 Ã©tapes) : IdentitÃ© Â· ActivitÃ©[cite: 26].
+/// Onboarding prestataire optimisé et ultra-visuel.
+///  - Dépannage (4 étapes) : Identité · Atelier · Prestations · Déplacement[cite: 26].
+///  - Transport, Zémidjan / Tricycle Fret (2 étapes) : Identité · Activité[cite: 26].
 class ProviderOnboardingScreen extends StatefulWidget {
   const ProviderOnboardingScreen({super.key});
 
@@ -47,34 +47,34 @@ const _vehicules = {
 
 const _suggestions = [
   'Crevaison / pneu',
-  'Batterie / dÃ©marrage',
+  'Batterie / démarrage',
   'Remorquage',
   'Panne d\'essence',
-  'Diagnostic Ã©lectrique',
-  'RÃ©paration sur place',
+  'Diagnostic électrique',
+  'Réparation sur place',
 ];
 
 class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
   static const _titresDepannage = [
-    'IdentitÃ©',
+    'Identité',
     'Atelier',
     'Prestations',
-    'DÃ©placement',
+    'Déplacement',
   ];
-  static const _titresTransport = ['IdentitÃ©', 'ActivitÃ©'];
+  static const _titresTransport = ['Identité', 'Activité'];
 
   final _auth = AuthService();
   final _catalogue = ProviderCatalogService();
   final _quick = QuickAuthService();
 
-  // ClÃ©s de formulaire adaptÃ©es dynamiquement au nombre d'Ã©tapes
+  // Clés de formulaire adaptées dynamiquement au nombre d'étapes
   List<GlobalKey<FormState>> get _keys =>
       List.generate(_titres.length, (_) => GlobalKey<FormState>());
 
   int _etape = 0;
   bool _envoi = false;
 
-  // Ã‰tape 1
+  // Étape 1
   String? _metier;
   final _nom = TextEditingController();
   final _prenom = TextEditingController();
@@ -83,7 +83,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
   Uint8List? _photoCni;
   bool _photosSignalees = false;
 
-  // Ã‰tape 2
+  // Étape 2
   final _garage = TextEditingController();
   final _whatsapp = TextEditingController();
   final _adresse = TextEditingController();
@@ -91,10 +91,10 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
   double? _lat;
   double? _lng;
 
-  // Ã‰tape 3 (dÃ©pannage)
+  // Étape 3 (dépannage)
   final List<_Svc> _services = [];
 
-  // Ã‰tape 4 (dÃ©pannage)
+  // Étape 4 (dépannage)
   final _tarifKm = TextEditingController(text: '150');
   final _fraisMin = TextEditingController(text: '500');
   double _rayon = 15;
@@ -157,19 +157,19 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
       (v == null || v.trim().isEmpty) ? 'Requis' : null;
 
   bool _valider() {
-    // SÃ©curitÃ© si l'index dÃ©passe par suite d'un changement de mÃ©tier
+    // Sécurité si l'index dépasse par suite d'un changement de métier
     if (_etape > _dernier) _etape = _dernier;
     if (!(_keys[_etape].currentState?.validate() ?? true)) return false;
 
     switch (_etape) {
       case 0:
         if (_metier == null) {
-          _msg('Choisissez votre activitÃ©');
+          _msg('Choisissez votre activité');
           return false;
         }
         if (_photoProfil == null || _photoCni == null) {
           setState(() => _photosSignalees = true);
-          _msg('Photo de profil et piÃ¨ce d\'identitÃ© obligatoires');
+          _msg('Photo de profil et pièce d\'identité obligatoires');
           return false;
         }
         break;
@@ -181,7 +181,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
           }
         } else {
           if (_vehicleTypes.isEmpty) {
-            _msg('Choisissez au moins un type de vÃ©hicule');
+            _msg('Choisissez au moins un type de véhicule');
             return false;
           }
           if (_lat == null || _lng == null) {
@@ -201,11 +201,11 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
             return false;
           }
           if (!_vehicleTypes.contains(s.categorie)) {
-            _msg('Â« ${s.nom} Â» : type de vÃ©hicule non pris en charge');
+            _msg('« ${s.nom} » : type de véhicule non pris en charge');
             return false;
           }
           if (s.fixe && (s.prix == null || s.prix! <= 0)) {
-            _msg('Â« ${s.nom} Â» : indiquez un prix ou passez en Â« Sur devis Â»');
+            _msg('« ${s.nom} » : indiquez un prix ou passez en « Sur devis »');
             return false;
           }
         }
@@ -306,7 +306,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
     } on QuickAuthException catch (e) {
       if (mounted) _msg(e.message);
     } catch (e) {
-      if (mounted) _msg('Erreur inattendue ou rÃ©seau. RÃ©essayez.');
+      if (mounted) _msg('Erreur inattendue ou réseau. Réessayez.');
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
@@ -329,7 +329,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
             onPressed: _envoi ? null : _retour,
           ),
           title: Text(
-            'Ã‰tape ${_etape + 1}/${titres.length} Â· ${titres[_etape]}',
+            'Étape ${_etape + 1}/${titres.length} · ${titres[_etape]}',
           ),
         ),
         body: SafeArea(
@@ -423,7 +423,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
     );
   }
 
-  /// SÃ©lection de l'activitÃ© avec un design moderne en cartes tactiles pleines (supÃ©rieur Ã  Gozem)
+  /// Sélection de l'activité avec un design moderne en cartes tactiles pleines (supérieur à Gozem)
   Widget _choixActivite() {
     Widget carteMetier(String nomMetier, String description, Widget icone) {
       final selected = _metier == nomMetier;
@@ -508,13 +508,13 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
         ),
         const SizedBox(height: 8),
         carteMetier(
-          'ZÃ©midjan',
-          'Transport rapide de passagers Ã  moto',
-          const MetierIcon('ZÃ©midjan', size: 26, color: AppColors.amber),
+          'Zémidjan',
+          'Transport rapide de passagers à moto',
+          const MetierIcon('Zémidjan', size: 26, color: AppColors.amber),
         ),
         carteMetier(
           'Tricycle Passagers',
-          'Tricycle de 2 Ã  3 passagers',
+          'Tricycle de 2 à 3 passagers',
           const MetierIcon(
             'Tricycle Passagers',
             size: 26,
@@ -528,7 +528,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
         ),
         const SizedBox(height: 14),
         Text(
-          'DÃ©pannage & Garage',
+          'Dépannage & Garage',
           style: TextStyle(
             fontSize: 14.5,
             fontWeight: FontWeight.w700,
@@ -539,7 +539,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
         for (final m in kMetiersDepannage)
           carteMetier(
             m,
-            'Assistance et rÃ©paration technique',
+            'Assistance et réparation technique',
             MetierIcon(m, size: 26, color: AppColors.amber),
           ),
       ],
@@ -550,11 +550,11 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _intro(
-        'Qui Ãªtes-vous ?',
-        'VÃ©rifiÃ©e une seule fois, votre identitÃ© rassure les clients.',
+        'Qui êtes-vous ?',
+        'Vérifiée une seule fois, votre identité rassure les clients.',
       ),
       const Text(
-        'Votre activitÃ©',
+        'Votre activité',
         style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
       ),
       const SizedBox(height: 10),
@@ -569,7 +569,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
       ),
       const SizedBox(height: 14),
       AppTextField(
-        label: 'PrÃ©nom',
+        label: 'Prénom',
         icon: Icons.person_outline,
         controller: _prenom,
         textInputAction: TextInputAction.next,
@@ -577,20 +577,20 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
       ),
       const SizedBox(height: 14),
       AppTextField(
-        label: _phone.isNotEmpty ? 'TÃ©lÃ©phone vÃ©rifiÃ©' : 'Email du compte',
+        label: _phone.isNotEmpty ? 'Téléphone vérifié' : 'Email du compte',
         icon: _phone.isNotEmpty ? Icons.phone_outlined : Icons.email_outlined,
         controller: _contact,
         readOnly: true,
       ),
       const SizedBox(height: 14),
       AppTextField(
-        label: _transport ? 'NumÃ©ro IFU (facultatif)' : 'NumÃ©ro IFU',
+        label: _transport ? 'Numéro IFU (facultatif)' : 'Numéro IFU',
         icon: Icons.badge_outlined,
         controller: _ifu,
         validator: _transport ? null : _requis,
       ),
       const SizedBox(height: 22),
-      const SectionTitle('VÃ©rification'),
+      const SectionTitle('Vérification'),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -605,7 +605,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: _photo(
-              'PiÃ¨ce d\'identitÃ©',
+              'Pièce d\'identité',
               Icons.badge_outlined,
               _photoCni,
               (b) => setState(() => _photoCni = b),
@@ -637,7 +637,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
               Expanded(
                 child: Text(
                   aPos
-                      ? 'Position dÃ©finie (${_lat!.toStringAsFixed(4)}, ${_lng!.toStringAsFixed(4)})'
+                      ? 'Position définie (${_lat!.toStringAsFixed(4)}, ${_lng!.toStringAsFixed(4)})'
                       : vide,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
@@ -656,14 +656,14 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _intro(
-          'Votre zone d\'activitÃ©',
-          'DÃ©finissez votre secteur pour recevoir les courses instantanÃ©ment.',
+          'Votre zone d\'activité',
+          'Définissez votre secteur pour recevoir les courses instantanément.',
         ),
         AuthInfoBanner(
           title: _metier ?? 'Transport',
           message:
-              'Vous recevez les courses autour de vous en temps rÃ©el. '
-              'Les paiements en espÃ¨ces impliquent une commission sur votre wallet, '
+              'Vous recevez les courses autour de vous en temps réel. '
+              'Les paiements en espèces impliquent une commission sur votre wallet, '
               'tandis que les paiements Mobile Money sont sans commission.',
           icon: switch (_metier) {
             'Tricycle Fret' => Icons.local_shipping_rounded,
@@ -674,8 +674,8 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
         ),
         const SizedBox(height: 18),
         AppTextField(
-          label: 'Nom affichÃ© (facultatif)',
-          hint: 'Ex: Jean ZÃ©midjan Pro',
+          label: 'Nom affiché (facultatif)',
+          hint: 'Ex: Jean Zémidjan Pro',
           icon: Icons.badge_outlined,
           controller: _garage,
           textInputAction: TextInputAction.done,
@@ -695,7 +695,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
       children: [
         _intro(
           'Votre atelier',
-          'Dites aux clients ce que vous rÃ©parez et oÃ¹ vous trouver.',
+          'Dites aux clients ce que vous réparez et où vous trouver.',
         ),
         AppTextField(
           label: 'Nom de l\'atelier / garage',
@@ -704,7 +704,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
           textInputAction: TextInputAction.next,
           validator: _requis,
         ),
-        const SectionTitle('VÃ©hicules pris en charge'),
+        const SectionTitle('Véhicules pris en charge'),
         Wrap(
           spacing: 10,
           runSpacing: 10,
@@ -726,7 +726,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
         const SizedBox(height: 18),
         AppTextField(
           label: 'WhatsApp (optionnel)',
-          helper: 'Jamais affichÃ© publiquement',
+          helper: 'Jamais affiché publiquement',
           icon: Icons.chat_outlined,
           controller: _whatsapp,
           keyboardType: TextInputType.phone,
@@ -877,11 +877,11 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _intro(
-          'Frais de dÃ©placement',
-          'CalculÃ©s automatiquement selon la distance entre vous et le client en panne.',
+          'Frais de déplacement',
+          'Calculés automatiquement selon la distance entre vous et le client en panne.',
         ),
         AppTextField(
-          label: 'Tarif par kilomÃ¨tre',
+          label: 'Tarif par kilomètre',
           icon: Icons.route_outlined,
           controller: _tarifKm,
           keyboardType: TextInputType.number,
@@ -890,12 +890,12 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
           onChanged: (_) => setState(() {}),
           validator: (v) {
             final n = int.tryParse(v ?? '');
-            return (n == null || n > 5000) ? '0 Ã  5000 FCFA/km' : null;
+            return (n == null || n > 5000) ? '0 à 5000 FCFA/km' : null;
           },
         ),
         const SizedBox(height: 14),
         AppTextField(
-          label: 'Frais minimum de dÃ©placement',
+          label: 'Frais minimum de déplacement',
           icon: Icons.payments_outlined,
           controller: _fraisMin,
           keyboardType: TextInputType.number,
@@ -916,13 +916,13 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
           label: '${_rayon.round()} km',
           onChanged: (v) => setState(() => _rayon = v),
         ),
-        Text('Jusqu\'Ã  ${_rayon.round()} km de votre atelier'),
+        Text('Jusqu\'à ${_rayon.round()} km de votre atelier'),
         const SectionTitle('Simulateur'),
         SoftCard(
           child: Column(
             children: [
               Text(
-                'Client Ã  ${_simuKm.round()} km',
+                'Client à ${_simuKm.round()} km',
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               Slider(
@@ -940,7 +940,7 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
                 ),
               ),
               const SizedBox(height: 2),
-              const Text('DÃ©placement estimÃ© affichÃ© au client'),
+              const Text('Déplacement estimé affiché au client'),
             ],
           ),
         ),

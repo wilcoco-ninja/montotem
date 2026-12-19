@@ -7,6 +7,47 @@ class AppLocaleCatalog {
     'search': {'fr': 'Rechercher', 'en': 'Search'},
     'searchProviders': {'fr': 'Rechercher', 'en': 'Search'},
     'retry': {'fr': 'Réessayer', 'en': 'Retry'},
+    'errorGenericTitle': {
+      'fr': 'Une erreur est survenue',
+      'en': 'Something went wrong',
+    },
+    'loadError': {
+      'fr': 'Impossible de charger ces informations. Vérifiez votre connexion puis réessayez.',
+      'en': 'These details could not be loaded. Check your connection and try again.',
+    },
+    'emptyCatalog': {
+      'fr': 'Aucun catalogue de prestations n’est configuré.',
+      'en': 'No service catalog has been configured.',
+    },
+    'adminDefaultsNotLoaded': {
+      'fr': 'Les valeurs par défaut ne sont pas chargées. Réessayez avant de modifier ces paramètres.',
+      'en': 'Default values have not loaded. Retry before changing these settings.',
+    },
+    'readTimeout': {
+      'fr': 'Connexion trop lente, réessaie.',
+      'en': 'The connection is too slow. Try again.',
+    },
+    'writeTimeoutUncertain': {
+      'fr': 'Résultat incertain : vérifie si l’opération a abouti avant de réessayer.',
+      'en': 'The result is uncertain. Check whether the operation completed before retrying.',
+    },
+    'networkError': {
+      'fr': 'Connexion impossible. Vérifie ton réseau puis réessaie.',
+      'en': 'Unable to connect. Check your network and try again.',
+    },
+    'sessionExpired': {
+      'fr': 'Ta session a expiré. Reconnecte-toi puis réessaie.',
+      'en': 'Your session expired. Sign in again and retry.',
+    },
+    'accessDenied': {
+      'fr': 'Accès refusé : ton compte n’est pas autorisé à effectuer cette action.',
+      'en':
+          'Access denied: your account is not allowed to perform this action.',
+    },
+    'unexpectedError': {
+      'fr': 'Une erreur inattendue est survenue. Réessaie.',
+      'en': 'An unexpected error occurred. Try again.',
+    },
     'offline': {'fr': 'Hors ligne', 'en': 'Offline'},
     'loading': {'fr': 'Chargement...', 'en': 'Loading...'},
     'emptyProviders': {

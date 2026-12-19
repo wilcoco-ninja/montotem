@@ -3,6 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
+import 'package:montotem/core/utils/action_guard.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/features/auth/data/auth_service.dart';
 
 /// Permet à l'admin connecté de changer son pseudo et/ou son mot de passe.
@@ -17,6 +20,7 @@ class AdminSettingsScreen extends StatefulWidget {
 
 class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   final AuthService _authService = AuthService();
+  final ActionGuard _saveGuard = ActionGuard();
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController _pseudoController = TextEditingController();
@@ -39,32 +43,55 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
 
   Future<void> _enregistrer() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_saveGuard.tryAcquire()) return;
 
     final nouveauPseudo = _pseudoController.text.trim();
     final nouveauMotDePasse = _nouveauMotDePasseController.text;
 
     setState(() => _isLoading = true);
-    final success = await _authService.changerIdentifiantsAdmin(
-      motDePasseActuel: _motDePasseActuelController.text,
-      nouveauPseudo: nouveauPseudo.isEmpty ? null : nouveauPseudo,
-      nouveauMotDePasse: nouveauMotDePasse.isEmpty ? null : nouveauMotDePasse,
-    );
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? 'Identifiants mis à jour.'
-              : 'Mot de passe actuel incorrect ou erreur serveur.',
+    try {
+      final success = await _authService
+          .changerIdentifiantsAdmin(
+            motDePasseActuel: _motDePasseActuelController.text,
+            nouveauPseudo: nouveauPseudo.isEmpty ? null : nouveauPseudo,
+            nouveauMotDePasse: nouveauMotDePasse.isEmpty
+                ? null
+                : nouveauMotDePasse,
+          )
+          .timeout(appRequestTimeout);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            success
+                ? 'Identifiants mis à jour.'
+                : 'Mot de passe actuel incorrect ou erreur serveur.',
+          ),
         ),
-      ),
-    );
-    if (success) {
-      _motDePasseActuelController.clear();
-      _nouveauMotDePasseController.clear();
-      _confirmationController.clear();
+      );
+      if (success) {
+        _motDePasseActuelController.clear();
+        _nouveauMotDePasseController.clear();
+        _confirmationController.clear();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              messageErreurUtilisateur(
+                context,
+                error,
+                source: 'AdminSettings',
+                ecriture: true,
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      _saveGuard.release();
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

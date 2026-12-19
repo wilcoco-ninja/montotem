@@ -1,22 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/utils/app_logger.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
 
 import 'provider_proposition_form.dart';
 
-/// Ã‰cran Â« Mes mÃ©tiers et compÃ©tences Â» (phase R3).
+/// Écran « Mes métiers et compétences » (phase R3).
 ///
-/// Chaque Ã©lÃ©ment porte son Ã©tat : dÃ©clarÃ© (en vÃ©rification), vÃ©rifiÃ©,
-/// refusÃ© (avec le motif), expirÃ© â€” et le bouton Â« Demander un test
-/// pratique Â» par mÃ©tier. Les Ã©critures passent par les RPC sÃ©curisÃ©s ;
-/// le serveur reste la seule autoritÃ© (flag `pro.documents.enabled`).
+/// Chaque élément porte son état : déclaré (en vérification), vérifié,
+/// refusé (avec le motif), expiré — et le bouton « Demander un test
+/// pratique » par métier. Les écritures passent par les RPC sécurisés ;
+/// le serveur reste la seule autorité (flag `pro.documents.enabled`).
 class ProviderMetiersScreen extends StatefulWidget {
   const ProviderMetiersScreen({super.key, this.service});
 
-  /// InjectÃ© pour les tests (dÃ©faut : le vrai service Supabase).
+  /// Injecté pour les tests (défaut : le vrai service Supabase).
   final ProDocumentsService? service;
 
   @override
@@ -47,11 +51,19 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
       _erreur = null;
     });
     try {
-      final etat = await _service.chargerEtat();
+      final etat = await _service.chargerEtat().timeout(appRequestTimeout);
       if (!mounted) return;
       setState(() => _etat = etat);
     } on ProDocumentsException catch (e) {
+      AppLog.erreur('ProviderMetiers', 'Chargement des métiers impossible', e);
       if (mounted) setState(() => _erreur = e.message);
+    } catch (error) {
+      AppLog.erreur(
+        'ProviderMetiers',
+        'Chargement des métiers impossible',
+        error,
+      );
+      if (mounted) setState(() => _erreur = context.tr('loadError'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -61,16 +73,27 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _service.declarerMetier(m.code);
+      await _service.declarerMetier(m.code).timeout(appRequestTimeout);
       await _charger();
       if (mounted) {
         _msg(
-          'MÃ©tier Â« ${m.libelle} Â» dÃ©clarÃ© : il sera vÃ©rifiÃ© '
-          'par notre Ã©quipe.',
+          'Métier « ${m.libelle} » déclaré : il sera vérifié '
+          'par notre équipe.',
         );
       }
     } on ProDocumentsException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderMetiersWrite',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -80,12 +103,23 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _service.demanderTestPratique(m.code);
+      await _service.demanderTestPratique(m.code).timeout(appRequestTimeout);
       if (mounted) {
-        _msg('Demande de test pratique envoyÃ©e pour Â« ${m.libelle} Â».');
+        _msg('Demande de test pratique envoyée pour « ${m.libelle} ».');
       }
     } on ProDocumentsException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderMetiersTest',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -97,17 +131,30 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     if (niveau == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await _service.declarerCompetence(c.code, niveau, null);
+      await _service
+          .declarerCompetence(c.code, niveau, null)
+          .timeout(appRequestTimeout);
       await _charger();
-      if (mounted) _msg('CompÃ©tence Â« ${c.libelle} Â» dÃ©clarÃ©e.');
+      if (mounted) _msg('Compétence « ${c.libelle} » déclarée.');
     } on ProDocumentsException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderMetiersSkill',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  /// Niveau de maÃ®trise dÃ©clarÃ© (1 = bases, 2 = confirmÃ©, 3 = expert).
+  /// Niveau de maîtrise déclaré (1 = bases, 2 = confirmé, 3 = expert).
   Future<int?> _choisirNiveau(String libelle) => showModalBottomSheet<int>(
     context: context,
     builder: (context) => SafeArea(
@@ -117,23 +164,23 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'Votre niveau pour cette compÃ©tence',
+              'Votre niveau pour cette compétence',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
           ),
           ListTile(
-            title: Text('Niveau 1 â€” bases (pour Â« $libelle Â»)'),
+            title: Text('Niveau 1 — bases (pour « $libelle »)'),
             subtitle: const Text('Je sais faire les gestes essentiels.'),
             onTap: () => Navigator.pop(context, 1),
           ),
           ListTile(
-            title: const Text('Niveau 2 â€” confirmÃ©'),
+            title: const Text('Niveau 2 — confirmé'),
             subtitle: const Text('Je travaille seul, sans supervision.'),
             onTap: () => Navigator.pop(context, 2),
           ),
           ListTile(
-            title: const Text('Niveau 3 â€” expert'),
-            subtitle: const Text('Travaux sensibles (habilitation exigÃ©e).'),
+            title: const Text('Niveau 3 — expert'),
+            subtitle: const Text('Travaux sensibles (habilitation exigée).'),
             onTap: () => Navigator.pop(context, 3),
           ),
           const SizedBox(height: 8),
@@ -148,9 +195,15 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     final muted = scheme.onSurface.withValues(alpha: 0.8);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes mÃ©tiers et compÃ©tences')),
+      appBar: AppBar(title: const Text('Mes métiers et compétences')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _erreur != null
+          ? Center(
+              child: SingleChildScrollView(
+                child: ErrorState(message: _erreur!, onRetry: _charger),
+              ),
+            )
           : RefreshIndicator(
               onRefresh: _charger,
               child: ContentWidth(
@@ -158,18 +211,14 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                   children: [
-                    if (_erreur != null) ...[
-                      Text(_erreur!, style: const TextStyle(fontSize: 16)),
-                      const SizedBox(height: 16),
-                    ],
-                    if (!_etat.active && _erreur == null)
+                    if (!_etat.active)
                       Card(
                         margin: const EdgeInsets.only(bottom: 16),
                         child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: Row(
                             children: [
-                              // Non critique : le rouge reste rÃ©servÃ© au SOS.
+                              // Non critique : le rouge reste réservé au SOS.
                               Icon(
                                 Icons.schedule_rounded,
                                 color: scheme.primary,
@@ -177,9 +226,9 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'La vÃ©rification des mÃ©tiers et documents '
-                                  'est en cours de dÃ©ploiement. Vous pouvez '
-                                  'dÃ©jÃ  dÃ©clarer vos mÃ©tiers et compÃ©tences.',
+                                  'La vérification des métiers et documents '
+                                  'est en cours de déploiement. Vous pouvez '
+                                  'déjà déclarer vos métiers et compétences.',
                                   style: TextStyle(
                                     fontSize: 15,
                                     height: 1.4,
@@ -192,7 +241,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                         ),
                       ),
 
-                    // Point 5 : le savoir-faire reconnu, sans diplÃ´me obligatoire.
+                    // Point 5 : le savoir-faire reconnu, sans diplôme obligatoire.
                     Text(
                       'Formé chez un maître artisan ? Titulaire d\'un CQM, '
                       'd\'un CQP, d\'un DTM ou d\'un CAP ? Votre savoir-faire '
@@ -204,22 +253,22 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Mes mÃ©tiers.
-                    SectionTitle('Mes mÃ©tiers (${_etat.metiers.length})'),
+                    // Mes métiers.
+                    SectionTitle('Mes métiers (${_etat.metiers.length})'),
                     if (_etat.metiers.isEmpty)
                       Text(
-                        'Aucun mÃ©tier dÃ©clarÃ© pour le moment.',
+                        'Aucun métier déclaré pour le moment.',
                         style: TextStyle(fontSize: 16, color: muted),
                       )
                     else
                       ..._etat.metiers.map(_carteMetier),
 
-                    // MÃ©tiers du rÃ©fÃ©rentiel encore Ã  dÃ©clarer.
+                    // Métiers du référentiel encore à déclarer.
                     if (_etat.metiersDisponibles.isNotEmpty) ...[
-                      const SectionTitle('DÃ©clarer un mÃ©tier'),
+                      const SectionTitle('Déclarer un métier'),
                       Text(
-                        'Choisissez dans la liste officielle : votre dÃ©claration '
-                        'sera vÃ©rifiÃ©e par notre Ã©quipe.',
+                        'Choisissez dans la liste officielle : votre déclaration '
+                        'sera vérifiée par notre équipe.',
                         style: TextStyle(fontSize: 15, color: muted),
                       ),
                       const SizedBox(height: 8),
@@ -240,13 +289,13 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                       ),
                     ],
 
-                    // Mes compÃ©tences.
+                    // Mes compétences.
                     SectionTitle(
-                      'Mes compÃ©tences (${_etat.competences.length})',
+                      'Mes compétences (${_etat.competences.length})',
                     ),
                     if (_etat.competences.isEmpty)
                       Text(
-                        'Aucune compÃ©tence dÃ©clarÃ©e pour le moment.',
+                        'Aucune compétence déclarée pour le moment.',
                         style: TextStyle(fontSize: 16, color: muted),
                       )
                     else
@@ -258,9 +307,9 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                             .toList(),
                       ),
 
-                    // CompÃ©tences du rÃ©fÃ©rentiel encore Ã  dÃ©clarer.
+                    // Compétences du référentiel encore à déclarer.
                     if (_etat.competencesDisponibles.isNotEmpty) ...[
-                      const SectionTitle('Ajouter une compÃ©tence'),
+                      const SectionTitle('Ajouter une compétence'),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -284,7 +333,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                     ),
                     if (_etat.documents.isEmpty)
                       Text(
-                        'Aucun justificatif envoyÃ©. Un diplÃ´me n\'est jamais '
+                        'Aucun justificatif envoyé. Un diplôme n\'est jamais '
                         'obligatoire : il prouve votre savoir-faire plus vite.',
                         style: TextStyle(fontSize: 15, color: muted),
                       )
@@ -298,7 +347,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                       onPressed: () => context.push('/provider/justificatif'),
                     ),
 
-                    // Point 3 : proposer un Ã©lÃ©ment absent de la liste.
+                    // Point 3 : proposer un élément absent de la liste.
                     const SizedBox(height: 12),
                     AppButton(
                       label:
@@ -320,7 +369,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     );
   }
 
-  /// Carte d'un mÃ©tier dÃ©clarÃ© : Ã©tat + bouton Â« Demander un test pratique Â».
+  /// Carte d'un métier déclaré : état + bouton « Demander un test pratique ».
   Widget _carteMetier(ProMetierEtat m) {
     final scheme = Theme.of(context).colorScheme;
     final couleurEtat = switch (m.statut) {
@@ -369,7 +418,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     );
   }
 
-  /// Chip d'une compÃ©tence avec son Ã©tat (vÃ©rifiÃ©e / en vÃ©rification).
+  /// Chip d'une compétence avec son état (vérifiée / en vérification).
   Widget _chipCompetence(ProCompetenceEtat c) {
     final verifiee = c.verifiee;
     return Chip(
@@ -382,7 +431,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
     );
   }
 
-  /// Carte d'un justificatif : Ã©tat + motif du refus + expiration.
+  /// Carte d'un justificatif : état + motif du refus + expiration.
   Widget _carteDocument(ProDocumentEtat d) {
     final scheme = Theme.of(context).colorScheme;
     final muted = scheme.onSurface.withValues(alpha: 0.8);
@@ -433,8 +482,8 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
             if (d.statut == 'expire' && d.expireLe != null) ...[
               const SizedBox(height: 8),
               Text(
-                'ExpirÃ© le ${d.expireLe!.day}/${d.expireLe!.month}/'
-                '${d.expireLe!.year} â€” envoyez un justificatif Ã  jour.',
+                'Expiré le ${d.expireLe!.day}/${d.expireLe!.month}/'
+                '${d.expireLe!.year} — envoyez un justificatif à jour.',
                 style: TextStyle(fontSize: 15, color: muted),
               ),
             ],

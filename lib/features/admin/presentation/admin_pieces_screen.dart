@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/admin/data/admin_partenaires_service.dart';
 import 'package:montotem/features/admin/data/admin_mfa_service.dart';
@@ -176,10 +177,12 @@ class _AdminPiecesScreenState extends State<AdminPiecesScreen> {
         _erreur = e.message;
         _chargement = false;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _erreur = 'Impossible de vérifier les permissions KYC : $e';
+        _erreur =
+            'Impossible de vérifier les permissions KYC. '
+            '${messageErreurUtilisateur(context, error, source: 'AdminPieces')}';
         _chargement = false;
       });
     }

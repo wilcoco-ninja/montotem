@@ -31,6 +31,7 @@ import 'core/theme/space_scope.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/utils/app_logger.dart';
 import 'core/widgets/sos_button.dart';
+import 'core/widgets/bandeau_etat_reseau.dart';
 import 'core/widgets/outbox_notification_host.dart';
 import 'core/widgets/survival_shell.dart';
 
@@ -487,12 +488,21 @@ class MonTotemApp extends StatelessWidget {
           );
         }
 
+        final Widget networkAwareContent = isAdmin
+            ? Column(
+                children: [
+                  const BandeauEtatReseau(),
+                  Expanded(child: appContent),
+                ],
+              )
+            : appContent;
+
         return MediaQuery(
           data: media.copyWith(
             disableAnimations: media.disableAnimations || power.ecoActive,
             textScaler: scalerContraint(media.textScaler, a11y.factor),
           ),
-          child: OutboxNotificationHost(child: appContent),
+          child: OutboxNotificationHost(child: networkAwareContent),
         );
       },
     );

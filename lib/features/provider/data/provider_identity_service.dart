@@ -56,7 +56,7 @@ class IdentityStatus {
 class ProviderIdentityService {
   SupabaseClient get _sb => Supabase.instance.client;
 
-  Future<IdentityStatus?> statut() async {
+  Future<IdentityStatus?> statut({bool propagerErreur = false}) async {
     final uid = _sb.auth.currentUser?.id;
     if (uid == null) return null;
     try {
@@ -82,6 +82,7 @@ class ProviderIdentityService {
         error: e,
         name: 'ProviderIdentityService',
       );
+      if (propagerErreur) rethrow;
       return null;
     }
   }

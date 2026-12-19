@@ -29,12 +29,12 @@ class ProviderProfileScreen extends StatefulWidget {
 }
 
 class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
-  /// Niveaux affichÃ©s (affichage uniquement : seuil en missions terminÃ©es).
+  /// Niveaux affichés (affichage uniquement : seuil en missions terminées).
   static const List<(String, int)> _niveaux = [
-    ('DÃ©butant', 0),
-    ('ConfirmÃ©', 10),
+    ('Débutant', 0),
+    ('Confirmé', 10),
     ('Expert', 50),
-    ('Ã‰lite', 150),
+    ('Élite', 150),
   ];
 
   final AuthService _authService = AuthService();
@@ -54,7 +54,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     _charger();
   }
 
-  /// Une donnÃ©e secondaire indisponible ne doit pas bloquer le profil.
+  /// Une donnée secondaire indisponible ne doit pas bloquer le profil.
   Future<T?> _sure<T>(Future<T?> Function() f) async {
     try {
       return await f();
@@ -103,7 +103,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     final confirme = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Se dÃ©connecter ?'),
+        title: const Text('Se déconnecter ?'),
         content: const Text(
           'Vous devrez vous reconnecter pour recevoir des demandes.',
           style: TextStyle(fontSize: 16),
@@ -116,7 +116,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: AppTheme.errorColor),
-            child: const Text('Se dÃ©connecter'),
+            child: const Text('Se déconnecter'),
           ),
         ],
       ),
@@ -182,7 +182,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     final sousTitre = [
       if (user.metier != null && user.metier!.isNotEmpty) user.metier!,
       if (user.ville != null && user.ville!.isNotEmpty) user.ville!,
-    ].join(' â€¢ ');
+    ].join(' • ');
 
     final gutter = context.gutter;
 
@@ -201,16 +201,16 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       const SizedBox(height: 10),
       _Rangee(
         icone: Icons.psychology_alt_outlined,
-        titre: 'Mes compÃ©tences',
-        sousTitre: 'Vos spÃ©cialitÃ©s visibles par les clients',
+        titre: 'Mes compétences',
+        sousTitre: 'Vos spécialités visibles par les clients',
         onTap: () => _aller('/provider/competences'),
       ),
       const SizedBox(height: 10),
       _Rangee(
         icone: Icons.workspace_premium_outlined,
-        titre: 'Mes mÃ©tiers et compÃ©tences vÃ©rifiÃ©es',
+        titre: 'Mes métiers et compétences vérifiées',
         sousTitre:
-            'DÃ©clarez vos mÃ©tiers, envoyez vos justificatifs, '
+            'Déclarez vos métiers, envoyez vos justificatifs, '
             'demandez un test pratique',
         onTap: () => _aller('/provider/metiers'),
       ),
@@ -219,48 +219,48 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         icone: Icons.place_outlined,
         titre: 'Mon lieu de travail',
         sousTitre:
-            'Atelier, garage, boutique ou dÃ©placement chez le client â€” '
-            'les deux faÃ§ons de travailler se valent',
+            'Atelier, garage, boutique ou déplacement chez le client — '
+            'les deux façons de travailler se valent',
         onTap: () => _aller('/provider/lieu'),
       ),
       const SizedBox(height: 10),
       _Rangee(
         icone: Icons.inventory_2_outlined,
-        titre: 'Mon stock de piÃ¨ces',
+        titre: 'Mon stock de pièces',
         sousTitre:
-            'Votre Ã©tagÃ¨re privÃ©e : neuf et occasion, '
+            'Votre étagère privée : neuf et occasion, '
             'jamais visible des clients',
         onTap: () => _aller('/provider/stock'),
       ),
       const SizedBox(height: 10),
-      // R7 (A+B) â€” dossier d'inscription, flag-gated cÃ´tÃ© serveur
-      // (`pro.onboarding_v2.enabled`) : l'Ã©cran affiche un bandeau
+      // R7 (A+B) — dossier d'inscription, flag-gated côté serveur
+      // (`pro.onboarding_v2.enabled`) : l'écran affiche un bandeau
       // d'information si le flag vaut 0.
       _Rangee(
         icone: Icons.fact_check_outlined,
         titre: 'Mon dossier d\'inscription',
         sousTitre:
-            'Confirmation du contact, soumission et vÃ©rification '
-            'â€” chaque Ã©tape est vÃ©rifiÃ©e par notre Ã©quipe',
+            'Confirmation du contact, soumission et vérification '
+            '— chaque étape est vérifiée par notre équipe',
         onTap: () => _aller('/provider/dossier'),
       ),
-      const SectionTitle('RÃ©glages'),
+      const SectionTitle('Réglages'),
       _Rangee(
         icone: Icons.text_increase_rounded,
         titre: 'Taille du texte',
-        sousTitre: 'Agrandir les caractÃ¨res pour mieux lire',
+        sousTitre: 'Agrandir les caractères pour mieux lire',
         onTap: () => showAccessibilitySheet(context),
       ),
       const SizedBox(height: 10),
       _Rangee(
         icone: Icons.local_hospital_outlined,
-        titre: 'NumÃ©ros d\'urgence',
-        sousTitre: 'Pompiers, police, hÃ´pital',
+        titre: 'Numéros d\'urgence',
+        sousTitre: 'Pompiers, police, hôpital',
         onTap: () => context.push('/emergency'),
       ),
       const SizedBox(height: 28),
       AppButton(
-        label: 'Se dÃ©connecter',
+        label: 'Se déconnecter',
         icon: Icons.logout_rounded,
         variant: AppButtonVariant.secondary,
         onPressed: _deconnecter,
@@ -318,7 +318,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     );
   }
 
-  // â”€â”€ En-tÃªte â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // â”€â”€ En-tête â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Widget _entete(AppUser user, String nom, {required String sousTinte}) {
     final aPhoto =
@@ -453,7 +453,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                         ? Icons.verified_rounded
                                         : Icons.hourglass_top_rounded,
                                     texte: user.isApproved
-                                        ? 'Compte validÃ©'
+                                        ? 'Compte validé'
                                         : 'En attente de validation',
                                   ),
                                   _PastilleEntete(
@@ -509,7 +509,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             child: _MiniStat(
               icone: Icons.thumb_up_alt_rounded,
               couleur: scheme.primary,
-              valeur: pct == null ? 'â€”' : '$pct %',
+              valeur: pct == null ? '—' : '$pct %',
               label: 'Satisfaits',
             ),
           ),
@@ -536,7 +536,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           .toDouble();
       final reste = suivant.$2 - _missions;
       message =
-          '$reste mission${reste > 1 ? 's' : ''} terminÃ©e${reste > 1 ? 's' : ''} avant le niveau ${suivant.$1}.';
+          '$reste mission${reste > 1 ? 's' : ''} terminée${reste > 1 ? 's' : ''} avant le niveau ${suivant.$1}.';
     }
 
     return SoftCard(
@@ -571,7 +571,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                       ),
                     ),
                     Text(
-                      '$_missions mission${_missions > 1 ? 's' : ''} terminÃ©e${_missions > 1 ? 's' : ''}',
+                      '$_missions mission${_missions > 1 ? 's' : ''} terminée${_missions > 1 ? 's' : ''}',
                       style: TextStyle(
                         fontSize: 15,
                         color: context.textSecondary,
@@ -647,19 +647,19 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       children: [
         _BadgeTile(
           icone: Icons.verified_rounded,
-          titre: 'Compte validÃ©',
+          titre: 'Compte validé',
           obtenu: user.isApproved,
           couleur: scheme.secondary,
         ),
         _BadgeTile(
           icone: Icons.badge_rounded,
-          titre: 'IdentitÃ© vÃ©rifiÃ©e',
+          titre: 'Identité vérifiée',
           obtenu: identiteOk,
           couleur: scheme.primary,
         ),
         _BadgeTile(
           icone: Icons.favorite_rounded,
-          titre: 'Prestataire fidÃ¨le',
+          titre: 'Prestataire fidèle',
           obtenu: _fidele,
           couleur: AppColors.gold,
         ),
@@ -682,19 +682,19 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     final (couleur, libelle) = !soumis
-        ? (scheme.tertiary, 'Ã€ envoyer (obligatoire)')
+        ? (scheme.tertiary, 'À envoyer (obligatoire)')
         : switch (statut) {
-            'approved' => (scheme.secondary, 'ValidÃ©'),
-            'rejected' => (scheme.error, 'RefusÃ© : Ã  corriger'),
-            _ => (scheme.primary, 'En cours de vÃ©rification'),
+            'approved' => (scheme.secondary, 'Validé'),
+            'rejected' => (scheme.error, 'Refusé : à corriger'),
+            _ => (scheme.primary, 'En cours de vérification'),
           };
 
     return _Rangee(
       icone: Icons.verified_user_outlined,
-      titre: 'IdentitÃ© et garage',
+      titre: 'Identité et garage',
       sousTitre: (soumis && id?.documentType != null)
           ? libelleDocument(id!.documentType)
-          : 'PiÃ¨ce d\'identitÃ©, visage et photo du garage',
+          : 'Pièce d\'identité, visage et photo du garage',
       pastille: StatusPill(label: libelle, color: couleur),
       onTap: () => _aller('/provider/identity'),
     );
@@ -706,8 +706,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       icone: Icons.account_balance_wallet_outlined,
       titre: 'Recevoir mes paiements',
       sousTitre: m == null
-          ? 'Non renseignÃ© : les clients ne peuvent payer qu\'en espÃ¨ces'
-          : '${m.methode.libelle} Â· ${m.numero}',
+          ? 'Non renseigné : les clients ne peuvent payer qu\'en espèces'
+          : '${m.methode.libelle} · ${m.numero}',
       onTap: () async {
         unawaited(showProviderMomoSheet(context));
         if (mounted) unawaited(_charger());
@@ -835,7 +835,7 @@ class _BadgeTile extends StatelessWidget {
         : scheme.onSurface.withValues(alpha: 0.55);
 
     return Semantics(
-      label: '$titre, ${obtenu ? 'obtenu' : 'Ã  obtenir'}',
+      label: '$titre, ${obtenu ? 'obtenu' : 'à obtenir'}',
       excludeSemantics: true,
       child: SoftCard(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
@@ -866,7 +866,7 @@ class _BadgeTile extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              obtenu ? 'Obtenu' : 'Ã€ obtenir',
+              obtenu ? 'Obtenu' : 'À obtenir',
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,

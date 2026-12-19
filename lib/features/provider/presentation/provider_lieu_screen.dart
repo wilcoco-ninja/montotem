@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 
+import 'package:montotem/core/localization/app_localizations.dart';
+import 'package:montotem/core/utils/app_logger.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/provider/data/pro_lieu_service.dart';
@@ -56,15 +60,19 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
       _erreur = null;
     });
     try {
-      final lieux = await _service.chargerMesLieux();
-      final max = await _service.rayonMaximum();
+      final lieux = await _service.chargerMesLieux().timeout(appRequestTimeout);
+      final max = await _service.rayonMaximum().timeout(appRequestTimeout);
       if (!mounted) return;
       setState(() {
         _lieux = lieux;
         _rayonMax = max;
       });
     } on ProLieuException catch (e) {
+      AppLog.erreur('ProviderLieu', 'Chargement des lieux impossible', e);
       if (mounted) setState(() => _erreur = e.message);
+    } catch (error) {
+      AppLog.erreur('ProviderLieu', 'Chargement des lieux impossible', error);
+      if (mounted) setState(() => _erreur = context.tr('loadError'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -182,36 +190,51 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
     setState(() => _busy = true);
     try {
       if (lieu == null) {
-        await _service.declarerLieu(
-          type: 'fixe',
-          libelle: libelle,
-          adresseTexte: adresseCtrl.text.trim().isEmpty
-              ? null
-              : adresseCtrl.text.trim(),
-          repereLocal: repereCtrl.text.trim().isEmpty
-              ? null
-              : repereCtrl.text.trim(),
-          latitude: gps!.latitude,
-          longitude: gps!.longitude,
-        );
+        await _service
+            .declarerLieu(
+              type: 'fixe',
+              libelle: libelle,
+              adresseTexte: adresseCtrl.text.trim().isEmpty
+                  ? null
+                  : adresseCtrl.text.trim(),
+              repereLocal: repereCtrl.text.trim().isEmpty
+                  ? null
+                  : repereCtrl.text.trim(),
+              latitude: gps!.latitude,
+              longitude: gps!.longitude,
+            )
+            .timeout(appRequestTimeout);
       } else {
-        await _service.modifierLieu(
-          lieuId: lieu.id,
-          libelle: libelle,
-          adresseTexte: adresseCtrl.text.trim().isEmpty
-              ? null
-              : adresseCtrl.text.trim(),
-          repereLocal: repereCtrl.text.trim().isEmpty
-              ? null
-              : repereCtrl.text.trim(),
-          latitude: gps!.latitude,
-          longitude: gps!.longitude,
-        );
+        await _service
+            .modifierLieu(
+              lieuId: lieu.id,
+              libelle: libelle,
+              adresseTexte: adresseCtrl.text.trim().isEmpty
+                  ? null
+                  : adresseCtrl.text.trim(),
+              repereLocal: repereCtrl.text.trim().isEmpty
+                  ? null
+                  : repereCtrl.text.trim(),
+              latitude: gps!.latitude,
+              longitude: gps!.longitude,
+            )
+            .timeout(appRequestTimeout);
       }
       await _charger();
       if (mounted) _msg('Lieu enregistré : il sera vérifié par notre équipe.');
     } on ProLieuException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderLieuWrite',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -283,17 +306,21 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
     setState(() => _busy = true);
     try {
       if (lieu == null) {
-        await _service.declarerLieu(
-          type: 'mobile',
-          libelle: 'Déplacement à domicile',
-          rayonKm: rayon,
-        );
+        await _service
+            .declarerLieu(
+              type: 'mobile',
+              libelle: 'Déplacement à domicile',
+              rayonKm: rayon,
+            )
+            .timeout(appRequestTimeout);
       } else {
-        await _service.modifierLieu(
-          lieuId: lieu.id,
-          libelle: 'Déplacement à domicile',
-          rayonKm: rayon,
-        );
+        await _service
+            .modifierLieu(
+              lieuId: lieu.id,
+              libelle: 'Déplacement à domicile',
+              rayonKm: rayon,
+            )
+            .timeout(appRequestTimeout);
       }
       await _charger();
       if (mounted) {
@@ -304,6 +331,17 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
       }
     } on ProLieuException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderLieuWrite',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -337,11 +375,22 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await _service.supprimerLieu(lieu.id);
+      await _service.supprimerLieu(lieu.id).timeout(appRequestTimeout);
       await _charger();
       if (mounted) _msg('Retiré.');
     } on ProLieuException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderLieuDelete',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -451,6 +500,12 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
       appBar: AppBar(title: const Text('Mon lieu de travail')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _erreur != null
+          ? Center(
+              child: SingleChildScrollView(
+                child: ErrorState(message: _erreur!, onRetry: _charger),
+              ),
+            )
           : ContentWidth(
               maxWidth: 720,
               child: ListView(
@@ -468,14 +523,6 @@ class _ProviderLieuScreenState extends State<ProviderLieuScreen> {
                     style: TextStyle(fontSize: 14, height: 1.4),
                   ),
                   const SizedBox(height: 16),
-                  if (_erreur != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        _erreur!,
-                        style: TextStyle(color: scheme.error),
-                      ),
-                    ),
                   if (_fixe != null)
                     _carteLieu(_fixe!)
                   else

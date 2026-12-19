@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show RealtimeChannel, Supabase;
 
 import 'package:montotem/core/accessibility/accessibility_controller.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/console_palette.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
@@ -68,6 +69,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool _isLoading = true;
   bool _isRefreshing = false;
   String? _errorMessage;
+  String? _recentesError;
 
   @override
   void initState() {
@@ -222,6 +224,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _isLoading = false;
         _isRefreshing = false;
         _errorMessage = null;
+        _recentesError = null;
       });
       return;
     }
@@ -235,46 +238,53 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
 
     try {
-      final results = await Future.wait<Object?>([
-        _adminService.obtenirStatistiques(),
-        _control.recentes().catchError((Object error, StackTrace stackTrace) {
-          developer.log(
-            'Chargement des missions récentes admin impossible',
-            error: error,
-            stackTrace: stackTrace,
-            name: 'AdminDashboardScreen',
-          );
-          return <Map<String, dynamic>>[];
-        }),
-      ]);
-
+      final recentFuture = _chargerRecentes();
+      final stats = await _adminService.obtenirStatistiques();
       if (!mounted) return;
-
-      final stats = results[0] as AdminDashboardStats;
-      final rawList = results[1];
-      final List<Map<String, dynamic>> parsedRecentes = [];
-      if (rawList is List) {
-        for (final e in rawList) {
-          if (e is Map) {
-            parsedRecentes.add(Map<String, dynamic>.from(e));
-          }
-        }
-      }
-
       setState(() {
         _stats = stats;
-        _recentes = parsedRecentes;
-        _isLoading = false;
-        _isRefreshing = false;
         _errorMessage = null;
       });
-    } catch (e) {
+      await recentFuture;
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Erreur de synchronisation. Réessayez.';
         _isLoading = false;
         _isRefreshing = false;
       });
+    } catch (e, stackTrace) {
+      developer.log(
+        'Chargement des statistiques admin impossible',
+        error: e,
+        stackTrace: stackTrace,
+        name: 'AdminDashboardScreen',
+      );
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = context.tr('loadError');
+        _isLoading = false;
+        _isRefreshing = false;
+      });
+    }
+  }
+
+  Future<void> _chargerRecentes() async {
+    try {
+      final recentes = await _control.recentes();
+      if (!mounted) return;
+      setState(() {
+        _recentes = recentes;
+        _recentesError = null;
+      });
+    } catch (error, stackTrace) {
+      developer.log(
+        'Chargement des missions récentes admin impossible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'AdminDashboardScreen',
+      );
+      if (mounted) {
+        setState(() => _recentesError = context.tr('loadError'));
+      }
     }
   }
 
@@ -455,7 +465,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 const SizedBox(height: 16),
                 const SectionTitle("Flux d'activité en temps réel"),
-                if (_recentes.isEmpty)
+                if (_recentesError != null)
+                  ErrorState(
+                    message: _recentesError!,
+                    onRetry: _chargerRecentes,
+                  )
+                else if (_recentes.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     child: Text(

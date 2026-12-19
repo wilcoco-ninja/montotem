@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/features/admin/data/admin_finance_service.dart';
 import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 import 'package:montotem/features/admin/presentation/widgets/admin_style.dart';
@@ -128,10 +129,14 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       } else {
         await _chargerTout();
       }
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = 'Impossible de vérifier les permissions finance : $e';
+        _error = messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminFinancePermissions',
+        );
         _loading = false;
       });
     }
@@ -150,10 +155,14 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
         _majControllers();
         _loading = false;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = '$e'.replaceFirst('Exception: ', '');
+        _error = messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminFinanceConfig',
+        );
         _loading = false;
       });
     }
@@ -199,10 +208,14 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
         _majControllers();
         _loading = false;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = '$e'.replaceFirst('Exception: ', '');
+        _error = messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminFinance',
+        );
         _loading = false;
       });
     }
@@ -255,14 +268,14 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
               tabs: _configSeule
                   ? const [Tab(text: 'Plafond cash')]
                   : const [
-                Tab(text: 'Synthèse'),
-                Tab(text: 'Devises'),
-                Tab(text: 'Zones'),
-                Tab(text: 'Commissions'),
-                Tab(text: 'Plafond cash'),
-                Tab(text: 'Grand livre'),
-                Tab(text: 'Anomalies'),
-              ],
+                      Tab(text: 'Synthèse'),
+                      Tab(text: 'Devises'),
+                      Tab(text: 'Zones'),
+                      Tab(text: 'Commissions'),
+                      Tab(text: 'Plafond cash'),
+                      Tab(text: 'Grand livre'),
+                      Tab(text: 'Anomalies'),
+                    ],
             ),
           ),
           body: _corps(),
@@ -1093,8 +1106,17 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       if (!mounted) return;
       _message('Regle de commission enregistree.');
       await _chargerTout(silencieux: true);
-    } catch (e) {
-      _message('$e'.replaceFirst('Exception: ', ''), erreur: true);
+    } catch (error) {
+      if (!mounted) return;
+      _message(
+        messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminFinanceCommissionSave',
+          ecriture: true,
+        ),
+        erreur: true,
+      );
     }
   }
 
@@ -1126,8 +1148,17 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       if (!mounted) return;
       _message('Regle supprimee.');
       await _chargerTout(silencieux: true);
-    } catch (e) {
-      _message('$e'.replaceFirst('Exception: ', ''), erreur: true);
+    } catch (error) {
+      if (!mounted) return;
+      _message(
+        messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminFinanceCommissionDelete',
+          ecriture: true,
+        ),
+        erreur: true,
+      );
     }
   }
 
@@ -1285,8 +1316,17 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       if (!mounted) return;
       _message('$cle = $valeur enregistre.');
       await _chargerTout(silencieux: true);
-    } catch (e) {
-      _message('$e'.replaceFirst('Exception: ', ''), erreur: true);
+    } catch (error) {
+      if (!mounted) return;
+      _message(
+        messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminFinanceConfigSave',
+          ecriture: true,
+        ),
+        erreur: true,
+      );
     }
   }
 
@@ -1565,8 +1605,20 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     _message('Chargement des prestataires...');
     try {
       prestataires = await _service.listerPrestataires();
-    } catch (e) {
-      _message('$e'.replaceFirst('Exception: ', ''), erreur: true);
+    } catch (error) {
+      if (!mounted) {
+        montantCtrl.dispose();
+        noteCtrl.dispose();
+        return;
+      }
+      _message(
+        messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminFinanceProviders',
+        ),
+        erreur: true,
+      );
       montantCtrl.dispose();
       noteCtrl.dispose();
       return;
@@ -1689,8 +1741,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
               child: const Text('Annuler'),
             ),
             FilledButton(
-              onPressed: prestataire == null ||
-                      noteCtrl.text.trim().length < 5
+              onPressed: prestataire == null || noteCtrl.text.trim().length < 5
                   ? null
                   : () => Navigator.pop(ctx, true),
               child: const Text('Enregistrer'),
@@ -1750,8 +1801,17 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       if (!mounted) return;
       _message('Ecriture $genre enregistree ($requestId).');
       await _chargerTout(silencieux: true);
-    } catch (e) {
-      _message('$e'.replaceFirst('Exception: ', ''), erreur: true);
+    } catch (error) {
+      if (!mounted) return;
+      _message(
+        messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminFinanceLedgerAdjustment',
+          ecriture: true,
+        ),
+        erreur: true,
+      );
     }
   }
 }

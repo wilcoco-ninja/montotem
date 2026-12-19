@@ -5,6 +5,7 @@ import '../power/power_mode_controller.dart';
 import '../services/distress_service.dart';
 import '../theme/totem_icons.dart';
 import '../theme/app_colors.dart';
+import 'bandeau_etat_reseau.dart';
 
 /// Enveloppe de TOUTE l'application (placée dans `MaterialApp.builder`).
 ///
@@ -32,11 +33,20 @@ class SurvivalShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<PowerModeController>();
-    final visible = p.horsLigne || p.alerte != PowerLevel.normal;
+    final batterieVisible = p.alerte != PowerLevel.normal;
+    final visible = p.horsLigne || batterieVisible;
 
     return Column(
       children: [
-        if (visible) _Bandeau(power: p, onOpenKit: onOpenKit),
+        if (p.horsLigne)
+          BandeauEtatReseau(
+            estHorsLigne: true,
+            onSmsPosition: batterieVisible
+                ? null
+                : () => DistressService.envoyerDetresse(context, p),
+            onOuvrirKit: batterieVisible ? null : onOpenKit,
+          ),
+        if (batterieVisible) _Bandeau(power: p, onOpenKit: onOpenKit),
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
@@ -60,8 +70,6 @@ class _Bandeau extends StatelessWidget {
   Widget build(BuildContext context) {
     final critique = power.alerte == PowerLevel.critical;
     final bas = power.alerte == PowerLevel.low;
-    final hors = power.horsLigne;
-
     // Couleurs : toutes ≥ 7:1 (texte).
     final Color fond;
     final Color texte;
@@ -78,15 +86,9 @@ class _Bandeau extends StatelessWidget {
 
     final String titre;
     final String detail;
-    if (critique && hors) {
-      titre = 'Batterie ${power.niveau} % · sans internet';
-      detail = 'Envoyez votre position par SMS maintenant.';
-    } else if (critique) {
+    if (critique) {
       titre = 'Batterie critique : ${power.niveau} %';
       detail = 'Envoyez votre position par SMS avant l\'extinction.';
-    } else if (bas && hors) {
-      titre = 'Batterie ${power.niveau} % · sans internet';
-      detail = 'Économie d\'énergie activée. SMS et appels restent possibles.';
     } else if (bas) {
       titre = 'Batterie faible : ${power.niveau} %';
       detail = power.ecoActive
@@ -97,20 +99,13 @@ class _Bandeau extends StatelessWidget {
       detail = 'SMS et appels fonctionnent encore. Ouvrez le kit de survie.';
     }
 
-    final Widget icone = hors && !critique && !bas
-        ? TotemIcon(
-            TotemGlyph.horsLigne,
-            size: 30,
-            color: texte,
-            accent: AppColors.brandYellow,
-          )
-        : TotemIcon(
-            TotemGlyph.batterie,
-            size: 34,
-            color: texte,
-            accent: texte,
-            level: power.niveau / 100,
-          );
+    final Widget icone = TotemIcon(
+      TotemGlyph.batterie,
+      size: 34,
+      color: texte,
+      accent: texte,
+      level: power.niveau / 100,
+    );
 
     return MediaQuery.withClampedTextScaling(
       minScaleFactor: 1,

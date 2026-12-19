@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/features/emergency/data/emergency_actions.dart'
     show ouvrirNavigation;
 import 'package:montotem/core/theme/app_colors.dart';
@@ -144,11 +145,11 @@ class _AdminSosScreenState extends State<AdminSosScreen> {
         _chargement = false;
         _erreur = null;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _chargement = false;
-        _erreur = 'Alertes indisponibles : $e';
+        _erreur = messageErreurUtilisateur(context, error, source: 'AdminSos');
       });
     }
   }

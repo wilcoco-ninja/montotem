@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/security/protection_ecran.dart';
 import 'package:montotem/core/utils/responsive.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
@@ -40,6 +42,7 @@ class _ProviderIdentityScreenState extends State<ProviderIdentityScreen> {
   IdentityStatus? _statut;
   bool _chargement = true;
   bool _envoi = false;
+  String? _loadError;
 
   bool get _transport => _statut?.estTransport ?? false;
 
@@ -60,12 +63,30 @@ class _ProviderIdentityScreenState extends State<ProviderIdentityScreen> {
   }
 
   Future<void> _charger() async {
-    final s = await _service.statut();
-    if (!mounted) return;
-    setState(() {
-      _statut = s;
-      _chargement = false;
-    });
+    if (mounted) {
+      setState(() {
+        _chargement = true;
+        _loadError = null;
+      });
+    }
+    try {
+      final s = await _service
+          .statut(propagerErreur: true)
+          .timeout(appRequestTimeout);
+      if (mounted) setState(() => _statut = s);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _loadError = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderIdentity',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _chargement = false);
+    }
   }
 
   void _msg(String m) => ScaffoldMessenger.of(context).showSnackBar(
@@ -91,15 +112,17 @@ class _ProviderIdentityScreenState extends State<ProviderIdentityScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _envoi = true);
     try {
-      await _service.soumettre(
-        type: _type!,
-        numero: _numero.text,
-        selfie: _selfie!,
-        recto: _recto!,
-        verso: _type!.avecVerso ? _verso : null,
-        garage: _garage!,
-        description: _description.text,
-      );
+      await _service
+          .soumettre(
+            type: _type!,
+            numero: _numero.text,
+            selfie: _selfie!,
+            recto: _recto!,
+            verso: _type!.avecVerso ? _verso : null,
+            garage: _garage!,
+            description: _description.text,
+          )
+          .timeout(appRequestTimeout);
       if (!mounted) return;
       _msg('Dossier envoyé. Vous serez prévenu dès sa validation.');
       // L'app conducteur revient à son profil, l'app Pro au sien.
@@ -110,8 +133,17 @@ class _ProviderIdentityScreenState extends State<ProviderIdentityScreen> {
       if (mounted) _msg(e.message);
     } on UploadException catch (e) {
       if (mounted) _msg(e.message);
-    } catch (_) {
-      if (mounted) _msg('Erreur réseau. Réessayez.');
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderIdentityWrite',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
@@ -130,6 +162,12 @@ class _ProviderIdentityScreenState extends State<ProviderIdentityScreen> {
       appBar: AppBar(title: const Text('Vérification d\'identité')),
       body: _chargement
           ? const Center(child: CircularProgressIndicator())
+          : _loadError != null
+          ? Center(
+              child: SingleChildScrollView(
+                child: ErrorState(message: _loadError!, onRetry: _charger),
+              ),
+            )
           : SafeArea(
               child: ContentWidth(
                 maxWidth: 760,

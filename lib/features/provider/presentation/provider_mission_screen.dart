@@ -10,6 +10,9 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/widgets/sos_button.dart';
+import 'package:montotem/core/utils/app_logger.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 
 import '../../../core/map/gps_adaptatif.dart';
 import '../../../core/offline/outbox_service.dart';
@@ -37,8 +40,8 @@ import '../../atelier/presentation/atelier_mission_pieces_panel.dart';
 import 'widgets/stock_mission_panel.dart';
 import 'widgets/swipe_to_confirm.dart';
 
-/// Intervention cÃ´tÃ© prestataire : carte plein Ã©cran, bandeau de navigation,
-/// panneau coulissant et glissiÃ¨re de confirmation (arrivÃ©e, dÃ©but, fin).
+/// Intervention côté prestataire : carte plein écran, bandeau de navigation,
+/// panneau coulissant et glissière de confirmation (arrivée, début, fin).
 class ProviderMissionScreen extends StatefulWidget {
   const ProviderMissionScreen({super.key, required this.missionId});
 
@@ -57,8 +60,8 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   final MapController _map = MapController();
   final GpsAdaptatif _adaptatif = GpsAdaptatif();
 
-  /// true : vÃ©hicule Ã  l'arrÃªt (vitesse GPS < seuil Ã©conomie). Alimente le
-  /// voile tamisÃ© de [EcranSuiviActif] : en roulant, l'Ã©cran reste net.
+  /// true : véhicule à l'arrêt (vitesse GPS < seuil économie). Alimente le
+  /// voile tamisé de [EcranSuiviActif] : en roulant, l'écran reste net.
   final ValueNotifier<bool> _arrete = ValueNotifier<bool>(true);
 
   Mission? _m;
@@ -82,8 +85,8 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   @override
   void initState() {
     super.initState();
-    // DÃ©marrage instantanÃ© : hydratation synchrone depuis le cache Hive
-    // (< 500 ms), puis rafraÃ®chissement rÃ©seau en arriÃ¨re-plan.
+    // Démarrage instantané : hydratation synchrone depuis le cache Hive
+    // (< 500 ms), puis rafraîchissement réseau en arrière-plan.
     final cache = _service.missionDepuisCache(widget.missionId);
     if (cache != null) {
       _m = cache;
@@ -113,18 +116,20 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   void _msg(String m) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
-  // â”€â”€ DonnÃ©es et GPS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // â”€â”€ Données et GPS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Future<void> _charger({bool silencieux = false}) async {
     if (!silencieux) setState(() => _loading = true);
-    // Coupure rÃ©seau connue avant l'appel : la mission rendue viendra du
-    // cache (obtenir replie sur le dernier Ã©tat connu) et on l'affiche.
-    final horsLigne = await OutboxService.reseauIndisponible();
     try {
-      final m = await _service.obtenir(widget.missionId);
+      // Coupure réseau connue avant l'appel : la mission rendue viendra du
+      // cache (obtenir replie sur le dernier état connu) et on l'affiche.
+      final horsLigne = await OutboxService.reseauIndisponible();
+      final m = await _service
+          .obtenir(widget.missionId)
+          .timeout(appRequestTimeout);
       if (!mounted) return;
-      // RÃ©silience : point exact du client (ajustable) + tÃ©lÃ©phone en cache
-      // disque dÃ¨s qu'il y a du rÃ©seau (appel `tel:` possible hors ligne).
+      // Résilience : point exact du client (ajustable) + téléphone en cache
+      // disque dès qu'il y a du réseau (appel `tel:` possible hors ligne).
       unawaited(
         ResilienceMission.sauverContact(
           widget.missionId,
@@ -140,7 +145,35 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
       });
       await _synchroniserGps(m);
     } on MissionException catch (e) {
-      if (mounted && _m == null) setState(() => _error = e.message);
+      AppLog.erreur(
+        'ProviderMission',
+        'Chargement de la mission impossible',
+        e,
+      );
+      if (mounted && _m == null) {
+        setState(
+          () => _error = messageErreurUtilisateur(
+            context,
+            e,
+            source: 'ProviderMission',
+          ),
+        );
+      }
+    } catch (error) {
+      AppLog.erreur(
+        'ProviderMission',
+        'Chargement de la mission impossible',
+        error,
+      );
+      if (mounted && _m == null) {
+        setState(
+          () => _error = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderMission',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -158,10 +191,10 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     try {
       final p = await _location.getCurrentLocation();
       _surPosition(p);
-      // GPS adaptatif : ~1 s en mouvement, battement de coeur Ã  l'arrÃªt.
+      // GPS adaptatif : ~1 s en mouvement, battement de coeur à l'arrêt.
       _gps = _adaptatif.demarrer().listen(_surPosition, onError: (_) {});
     } catch (e) {
-      if (mounted) _msg('Activez la localisation pour Ãªtre guidÃ© et suivi.');
+      if (mounted) _msg('Activez la localisation pour être guidé et suivi.');
     }
   }
 
@@ -203,7 +236,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
       );
       if (statut != _m?.status.value) await _charger(silencieux: true);
     } on MissionException {
-      // Erreur rÃ©seau passagÃ¨re
+      // Erreur réseau passagère
     }
   }
 
@@ -211,7 +244,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     final r = await _routing.getRoute(origin: from, destination: to);
     if (!mounted) return;
     if (r.isFallback) {
-      // OSRM injoignable : on suit localement le dernier tracÃ© complet.
+      // OSRM injoignable : on suit localement le dernier tracé complet.
       final cache = ResilienceMission.lireItineraire(widget.missionId);
       if (cache != null) {
         setState(() => _route = cache);
@@ -252,18 +285,39 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
   // â”€â”€ Actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   Future<void> _agir(String action) async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _service.agir(widget.missionId, action);
+      await _service.agir(widget.missionId, action).timeout(appRequestTimeout);
       await _charger(silencieux: true);
     } on MissionException catch (e) {
-      if (mounted) _msg(e.message);
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            e,
+            source: 'ProviderMissionAction',
+            ecriture: true,
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderMissionAction',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  /// Saisie du coÃ»t de rÃ©paration et validation via la RPC Supabase[cite: 3].
+  /// Saisie du coût de réparation et validation via la RPC Supabase[cite: 3].
   Future<void> _finTravail(Mission m) async {
     final controller = TextEditingController(
       text: m.repairFeeFcfa > 0 ? '${m.repairFeeFcfa}' : '',
@@ -277,7 +331,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Indiquez le prix de la rÃ©paration (sans le dÃ©placement).',
+              'Indiquez le prix de la réparation (sans le déplacement).',
               style: TextStyle(fontSize: 16),
             ),
             const SizedBox(height: 14),
@@ -289,7 +343,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
               maxLength: 8,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               decoration: const InputDecoration(
-                labelText: 'Prix de la rÃ©paration',
+                labelText: 'Prix de la réparation',
                 suffixText: 'FCFA',
                 counterText: '',
               ),
@@ -314,7 +368,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     if (montant != null) {
       try {
         setState(() => _busy = true);
-        // Appel de la RPC Supabase pour finaliser avec le montant validÃ©[cite: 3]
+        // Appel de la RPC Supabase pour finaliser avec le montant validé[cite: 3]
         await Supabase.instance.client.rpc(
           'mission_provider_action',
           params: {
@@ -324,11 +378,18 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           },
         );
         await _charger(silencieux: true);
-      } catch (e) {
+      } catch (error) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Erreur : $e'),
+            content: Text(
+              messageErreurUtilisateur(
+                context,
+                error,
+                source: 'ProviderMission',
+                ecriture: true,
+              ),
+            ),
             backgroundColor: AppColors.emergencyStrong,
           ),
         );
@@ -552,7 +613,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Hors ligne â€” derniÃ¨res donnÃ©es connues',
+                          'Hors ligne — dernières données connues',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -591,7 +652,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    'Â© OpenStreetMap contributors',
+                    '© OpenStreetMap contributors',
                     style: TextStyle(
                       fontSize: 11,
                       color: context.textSecondary,
@@ -615,11 +676,11 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           fond: AppColors.navy,
           icone: Icons.navigation_rounded,
           iconeCouleur: AppColors.surfaceLight,
-          titre: d == null ? 'Recherche de votre positionâ€¦' : _dist(d),
+          titre: d == null ? 'Recherche de votre position…' : _dist(d),
           titreCouleur: AppColors.surfaceLight,
           sousTitre: d == null
-              ? 'Activez le GPS pour Ãªtre guidÃ©'
-              : 'jusqu\'au client Â· â‰ˆ ${eta == null || eta < 1 ? 1 : eta} min',
+              ? 'Activez le GPS pour être guidé'
+              : 'jusqu\'au client · ≈ ${eta == null || eta < 1 ? 1 : eta} min',
           sousTitreCouleur: AppColors.navyOnDark,
         );
       case MissionStatus.arrived:
@@ -627,9 +688,9 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           fond: AppColors.emergencyStrong,
           icone: Icons.place_rounded,
           iconeCouleur: AppColors.surfaceLight,
-          titre: 'Vous Ãªtes arrivÃ©',
+          titre: 'Vous êtes arrivé',
           titreCouleur: AppColors.surfaceLight,
-          sousTitre: 'Glissez pour dÃ©marrer le travail',
+          sousTitre: 'Glissez pour démarrer le travail',
           sousTitreCouleur: AppColors.surfaceLight,
           grand: false,
         );
@@ -723,7 +784,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           ),
         ),
       if (avecPoignee) const SizedBox(height: 14),
-      // Protocole nuit : alerte de sÃ©curitÃ© + urgence Ã  un geste.
+      // Protocole nuit : alerte de sécurité + urgence à un geste.
       if (BandeauSecuriteNuit.dansLeProtocoleNuit()) ...[
         const BandeauSecuriteNuit(),
         const SizedBox(height: 10),
@@ -755,7 +816,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
       ],
       const SectionTitle('Client'),
       _carteClient(m),
-      const SectionTitle('DÃ©tails'),
+      const SectionTitle('Détails'),
       SoftCard(
         child: Column(
           children: [
@@ -773,24 +834,24 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
               ),
             InfoRow(
               icon: Icons.payments_outlined,
-              label: 'Frais de dÃ©placement',
+              label: 'Frais de déplacement',
               value: TravelFee.fcfa(m.travelFeeFcfa),
             ),
             if (m.status == MissionStatus.completed) ...[
               InfoRow(
                 icon: Icons.build_circle_outlined,
-                label: 'RÃ©paration',
+                label: 'Réparation',
                 value: TravelFee.fcfa(m.repairFeeFcfa),
               ),
               InfoRow(
                 icon: Icons.receipt_long_outlined,
-                label: 'Total Ã  percevoir',
+                label: 'Total à percevoir',
                 value: TravelFee.fcfa(m.totalFcfa),
               ),
               if (m.dureeTravail != null)
                 InfoRow(
                   icon: Icons.timer_outlined,
-                  label: 'DurÃ©e du travail',
+                  label: 'Durée du travail',
                   value: '${m.dureeTravail!.inMinutes} min',
                 ),
             ],
@@ -801,9 +862,9 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         const SectionTitle('Paiements'),
         MissionPaymentsCard(mission: m, asClient: false),
       ],
-      // R6 (E) : panneau Â« Utiliser une piÃ¨ce de mon stock Â» â€” stock PRIVÃ‰,
-      // flag-gated (le panneau s'efface si le flag est dÃ©sactivÃ©), Ã  cÃ´tÃ© de
-      // l'ancienne Ã©tagÃ¨re visible-client (inchangÃ©e).
+      // R6 (E) : panneau « Utiliser une pièce de mon stock » — stock PRIVÉ,
+      // flag-gated (le panneau s'efface si le flag est désactivé), à côté de
+      // l'ancienne étagère visible-client (inchangée).
       StockMissionPanel(missionId: m.id),
       AtelierMissionPiecesPanel(missionId: m.id, modifiable: true),
     ];
@@ -916,18 +977,18 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SwipeToConfirm(
-              label: 'Glisser : je suis arrivÃ©',
+              label: 'Glisser : je suis arrivé',
               icon: Icons.place_rounded,
               enabled: proche,
               loading: _busy,
               disabledLabel: _distM == null
-                  ? 'Recherche de votre positionâ€¦'
-                  : 'Ã€ ${_dist(_distM!)} : approchez-vous (moins de 300 m)',
+                  ? 'Recherche de votre position…'
+                  : 'À ${_dist(_distM!)} : approchez-vous (moins de 300 m)',
               onConfirmed: () => _agir('arrived'),
             ),
             const SizedBox(height: 6),
             Text(
-              'L\'arrivÃ©e est aussi dÃ©tectÃ©e automatiquement par GPS.',
+              'L\'arrivée est aussi détectée automatiquement par GPS.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13.5, color: context.textSecondary),
             ),
@@ -935,7 +996,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         );
       case MissionStatus.arrived:
         return SwipeToConfirm(
-          label: 'Glisser : dÃ©but du travail',
+          label: 'Glisser : début du travail',
           icon: Icons.play_arrow_rounded,
           color: AppTheme.successColor,
           loading: _busy,
@@ -951,7 +1012,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
         );
       case MissionStatus.completed:
         return AppButton(
-          label: 'Retour Ã  l\'accueil',
+          label: 'Retour à l\'accueil',
           icon: Icons.home_rounded,
           onPressed: () => context.go('/provider/home'),
         );
@@ -968,7 +1029,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
             ),
             const SizedBox(height: 10),
             AppButton(
-              label: 'Retour Ã  l\'accueil',
+              label: 'Retour à l\'accueil',
               icon: Icons.home_rounded,
               onPressed: () => context.go('/provider/home'),
             ),
@@ -1091,7 +1152,7 @@ class _EtapesMission extends StatelessWidget {
 
   final MissionStatus status;
 
-  static const _labels = ['En route', 'ArrivÃ©', 'Travail', 'TerminÃ©'];
+  static const _labels = ['En route', 'Arrivé', 'Travail', 'Terminé'];
 
   int get _index => switch (status) {
     MissionStatus.accepted => 0,

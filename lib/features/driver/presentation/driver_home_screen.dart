@@ -13,7 +13,10 @@ import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/theme/totem_icons.dart';
+import 'package:montotem/core/utils/action_guard.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/bandeau_hors_ligne.dart';
 import 'package:montotem/core/widgets/resume_pause.dart';
@@ -48,7 +51,18 @@ Widget _iconeModeCourse(RideKind? kind, Color couleur) {
 /// Accueil conducteur (Zémidjan / Cloboto / Kloboto) :
 /// carte plein écran, statut en ligne/hors ligne, courses proches.
 class DriverHomeScreen extends StatefulWidget {
-  const DriverHomeScreen({super.key});
+  const DriverHomeScreen({
+    super.key,
+    this.driverService,
+    this.rideService,
+    this.locationService,
+    this.enablePolling = true,
+  });
+
+  final DriverService? driverService;
+  final RideService? rideService;
+  final LocationService? locationService;
+  final bool enablePolling;
 
   @override
   State<DriverHomeScreen> createState() => _DriverHomeScreenState();
@@ -57,12 +71,15 @@ class DriverHomeScreen extends StatefulWidget {
 class _DriverHomeScreenState extends State<DriverHomeScreen> {
   static const Duration _intervalle = Duration(seconds: 15);
 
-  final DriverService _driver = DriverService();
-  final RideService _rides = RideService();
-  final LocationService _location = LocationService();
+  late final DriverService _driver =
+      widget.driverService ?? DriverService();
+  late final RideService _rides = widget.rideService ?? RideService();
+  late final LocationService _location =
+      widget.locationService ?? LocationService();
   final MapController _map = MapController();
 
   final GpsAdaptatif _adaptatif = GpsAdaptatif();
+  final ActionGuard _availabilityGuard = ActionGuard();
 
   StreamSubscription<Position>? _gps;
   Timer? _poll;
@@ -76,6 +93,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   bool _mapReady = false;
   bool _gpsOk = true;
   bool _horsLigne = false;
+  bool _courseReadErrorShown = false;
+  bool _nearbyReadErrorShown = false;
+  String? _loadError;
 
   /// La carte suit la position GPS ; un geste de la main la libère,
   /// le bouton recentrer la réattache.
@@ -93,9 +113,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     super.initState();
     _charger();
     _localiser();
-    _poll = Timer.periodic(_intervalle, (_) {
-      if (mounted) _chargerProches();
-    });
+    if (widget.enablePolling) {
+      _poll = Timer.periodic(_intervalle, (_) {
+        if (mounted) _chargerProches();
+      });
+    }
   }
 
   @override
@@ -111,13 +133,30 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   Future<void> _charger() async {
-    final info = await _driver.charger();
-    if (!mounted) return;
     setState(() {
-      _info = info;
-      _loading = false;
+      _loading = true;
+      _loadError = null;
     });
-    unawaited(_chargerProches());
+    try {
+      final info = await _driver
+          .charger(propagerErreur: true)
+          .timeout(appRequestTimeout);
+      if (!mounted) return;
+      setState(() => _info = info);
+      unawaited(_chargerProches());
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _loadError = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'DriverHome',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _localiser() async {
@@ -174,7 +213,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     // Course en cours : statut « En mission » + carte d'action rapide.
     try {
       final uid = _rides.currentUserId;
-      final courses = await _rides.mesCourses();
+      final courses = await _rides.mesCourses().timeout(appRequestTimeout);
       if (!mounted) return;
       Ride? active;
       for (final r in courses) {
@@ -183,9 +222,21 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
           break;
         }
       }
-      setState(() => _courseActive = active);
-    } on RideException {
-      // Hors ligne : la dernière course connue reste affichée.
+      setState(() {
+        _courseActive = active;
+        _courseReadErrorShown = false;
+      });
+    } catch (error) {
+      if (mounted && !_courseReadErrorShown) {
+        _courseReadErrorShown = true;
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'DriverHomeActiveRide',
+          ),
+        );
+      }
     }
 
     final me = _me;
@@ -194,16 +245,28 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
       return;
     }
     try {
-      final liste = await _rides.proches(lat: me.latitude, lng: me.longitude);
+      final liste = await _rides
+          .proches(lat: me.latitude, lng: me.longitude)
+          .timeout(appRequestTimeout);
       if (mounted) {
         setState(() {
           _proches = liste
               .where((n) => !_refusees.contains(n.id))
               .toList(growable: false);
+          _nearbyReadErrorShown = false;
         });
       }
-    } on RideException {
-      // Erreur transitoire : la prochaine actualisation rechargera.
+    } catch (error) {
+      if (mounted && !_nearbyReadErrorShown) {
+        _nearbyReadErrorShown = true;
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'DriverHomeNearbyRides',
+          ),
+        );
+      }
     }
   }
 
@@ -237,21 +300,34 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   Future<void> _basculer() async {
     final info = _info;
-    if (info == null) return;
+    if (info == null || !_availabilityGuard.tryAcquire()) return;
     final passeHorsLigne = info.disponible;
     setState(() => _toggling = true);
     try {
-      await _driver.definirDisponibilite(!info.disponible);
+      await _driver
+          .definirDisponibilite(!info.disponible)
+          .timeout(appRequestTimeout);
       await _charger();
       // Fin de service : résumé clair de la journée (courses + gains),
       // sans formulaire ni divertissement — la pause prime sur tout.
       if (passeHorsLigne && mounted) await _resumerJournee();
-    } catch (e) {
+    } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Erreur : $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              messageErreurUtilisateur(
+                context,
+                error,
+                source: 'DriverHome',
+                ecriture: true,
+              ),
+            ),
+          ),
+        );
       }
     } finally {
+      _availabilityGuard.release();
       if (mounted) setState(() => _toggling = false);
     }
   }
@@ -306,6 +382,16 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_loadError != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Espace conducteur')),
+        body: Center(
+          child: SingleChildScrollView(
+            child: ErrorState(message: _loadError!, onRetry: _charger),
+          ),
+        ),
+      );
     }
     if (_info == null || !_info!.conducteur) {
       return Scaffold(

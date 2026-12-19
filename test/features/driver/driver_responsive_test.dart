@@ -87,31 +87,21 @@ void main() {
     expect(find.byType(DriverHomeScreen), findsOneWidget);
   });
 
-  testWidgets('zones tactiles principales restent visibles', (tester) async {
+  testWidgets('le vrai bouton d’inscription garde une cible de 48 dp', (
+    tester,
+  ) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: IconButton(
-                tooltip: 'Recentrer',
-                onPressed: null,
-                icon: Icon(Icons.my_location_rounded),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    await tester.pumpWidget(_app(const DriverHomeScreen()));
+    await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    final size = tester.getSize(find.byType(IconButton));
+    final button = find.widgetWithText(FilledButton, 'Devenir conducteur');
+    expect(button, findsOneWidget);
+    final size = tester.getSize(button);
     expect(size.width, greaterThanOrEqualTo(48));
     expect(size.height, greaterThanOrEqualTo(48));
   });

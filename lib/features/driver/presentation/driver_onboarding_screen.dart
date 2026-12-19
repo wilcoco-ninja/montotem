@@ -7,6 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/app_theme.dart';
+import 'package:montotem/core/utils/action_guard.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/auth_layout.dart' show AuthInfoBanner;
@@ -47,6 +50,7 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
   };
 
   final _auth = AuthService();
+  final ActionGuard _submitGuard = ActionGuard();
   final _keys = [GlobalKey<FormState>(), GlobalKey<FormState>()];
 
   int _etape = 0;
@@ -143,37 +147,44 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
   }
 
   Future<void> _soumettre() async {
+    if (!_submitGuard.tryAcquire()) return;
     setState(() => _envoi = true);
     try {
-      final profilUrl = await _auth.uploaderDocument(
-        _photoProfil!,
-        'profil.jpg',
-        kind: UploadKind.avatar,
-        folder: 'providers',
-      );
-      final cniUrl = await _auth.uploaderDocument(
-        _photoCni!,
-        'cni.jpg',
-        kind: UploadKind.identity,
-        folder: 'providers',
-      );
+      final profilUrl = await _auth
+          .uploaderDocument(
+            _photoProfil!,
+            'profil.jpg',
+            kind: UploadKind.avatar,
+            folder: 'providers',
+          )
+          .timeout(appRequestTimeout);
+      final cniUrl = await _auth
+          .uploaderDocument(
+            _photoCni!,
+            'cni.jpg',
+            kind: UploadKind.identity,
+            folder: 'providers',
+          )
+          .timeout(appRequestTimeout);
 
-      await Supabase.instance.client.rpc(
-        'register_driver',
-        params: {
-          'p_kind': _kind!,
-          'p_first_name': _prenom.text.trim(),
-          'p_last_name': _nom.text.trim(),
-          'p_business_name': _nomAffiche.text.trim().isEmpty
-              ? null
-              : _nomAffiche.text.trim(),
-          'p_ville': _ville.text.trim().isEmpty ? null : _ville.text.trim(),
-          'p_photo_profil_url': profilUrl,
-          'p_photo_cni_url': cniUrl,
-          'p_latitude': _lat,
-          'p_longitude': _lng,
-        },
-      );
+      await Supabase.instance.client
+          .rpc(
+            'register_driver',
+            params: {
+              'p_kind': _kind!,
+              'p_first_name': _prenom.text.trim(),
+              'p_last_name': _nom.text.trim(),
+              'p_business_name': _nomAffiche.text.trim().isEmpty
+                  ? null
+                  : _nomAffiche.text.trim(),
+              'p_ville': _ville.text.trim().isEmpty ? null : _ville.text.trim(),
+              'p_photo_profil_url': profilUrl,
+              'p_photo_cni_url': cniUrl,
+              'p_latitude': _lat,
+              'p_longitude': _lng,
+            },
+          )
+          .timeout(appRequestTimeout);
 
       if (!mounted) return;
       // Étape suivante obligatoire : le dossier d'identité (pièce, visage,
@@ -189,11 +200,28 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
       } else if (m.contains('KIND_INVALIDE')) {
         _msg('Type de conduite invalide.');
       } else {
-        _msg('Erreur : ${e.message}');
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            e,
+            source: 'DriverOnboarding',
+            ecriture: true,
+          ),
+        );
       }
-    } catch (e) {
-      if (mounted) _msg('Erreur inattendue. Réessayez.');
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'DriverOnboarding',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
+      _submitGuard.release();
       if (mounted) setState(() => _envoi = false);
     }
   }

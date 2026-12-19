@@ -13,9 +13,10 @@ import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/features/admin/data/admin_ride_service.dart';
+import 'package:montotem/features/admin/presentation/widgets/admin_style.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 
-/// Ã‰cran de production de supervision et gestion des courses (ZÃ©midjan / Tricycle Fret).
+/// Écran de production de supervision et gestion des courses (Zémidjan / Tricycle Fret).
 class AdminRidesScreen extends StatefulWidget {
   const AdminRidesScreen({super.key});
 
@@ -25,7 +26,7 @@ class AdminRidesScreen extends StatefulWidget {
 
 class _AdminRidesScreenState extends State<AdminRidesScreen> {
   final AdminRideService _service = AdminRideService();
-  final DateFormat _format = DateFormat('dd/MM/yyyy Ã  HH:mm');
+  final DateFormat _format = DateFormat('dd/MM/yyyy à HH:mm');
 
   RealtimeChannel? _canal;
   Timer? _antiRebond;
@@ -152,7 +153,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(ctx).colorScheme.error,
             ),
-            child: const Text('Confirmer lâ€™annulation'),
+            child: const Text('Confirmer l’annulation'),
           ),
         ],
       ),
@@ -168,7 +169,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
     setState(() => _busyId = r.id);
     try {
       await _service.annuler(r.id, motif);
-      _afficherMessage('Course annulÃ©e avec succÃ¨s. Participants notifiÃ©s.');
+      _afficherMessage('Course annulée avec succès. Participants notifiés.');
       await _chargerDonnees(silencieux: true);
     } on AdminRideException catch (e) {
       _afficherMessage(e.message, erreur: true);
@@ -179,12 +180,12 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
 
   void _ouvrirDetailCourse(Ride r) {
     final chronologie = <(String, DateTime?)>[
-      ('CrÃ©ation de la demande', r.createdAt),
-      ('AcceptÃ©e par le conducteur', r.acceptedAt),
-      ('Conducteur arrivÃ© au point', r.arrivedAt),
+      ('Création de la demande', r.createdAt),
+      ('Acceptée par le conducteur', r.acceptedAt),
+      ('Conducteur arrivé au point', r.arrivedAt),
       ('Course en route', r.startedAt),
-      ('Course terminÃ©e', r.completedAt),
-      ('AnnulÃ©e', r.cancelledAt),
+      ('Course terminée', r.completedAt),
+      ('Annulée', r.cancelledAt),
     ].where((e) => e.$2 != null).toList();
 
     showModalBottomSheet<void>(
@@ -203,7 +204,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '${r.kind.libelle} â€¢ ${TravelFee.fcfa(r.prixFcfa)}',
+                    '${r.kind.libelle} • ${TravelFee.fcfa(r.prixFcfa)}',
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
@@ -236,7 +237,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
             InfoRow(
               icon: Icons.two_wheeler_rounded,
               label: 'Conducteur',
-              value: r.providerName ?? 'En cours dâ€™attribution',
+              value: r.providerName ?? 'En cours d’attribution',
               trailing: (r.providerPhone ?? '').isEmpty
                   ? null
                   : IconButton.filledTonal(
@@ -246,7 +247,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
             ),
             InfoRow(
               icon: Icons.trip_origin_rounded,
-              label: 'Point de dÃ©part',
+              label: 'Point de départ',
               value: (r.pickupAddress ?? '').isEmpty
                   ? '${r.pickup.latitude.toStringAsFixed(5)}, ${r.pickup.longitude.toStringAsFixed(5)}'
                   : r.pickupAddress!,
@@ -260,7 +261,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
             ),
             InfoRow(
               icon: Icons.route_rounded,
-              label: 'Distance estimÃ©e',
+              label: 'Distance estimée',
               value: r.distanceLibelle,
             ),
             InfoRow(
@@ -279,10 +280,10 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
             if ((r.cancelReason ?? '').isNotEmpty)
               InfoRow(
                 icon: Icons.cancel_outlined,
-                label: 'Motif dâ€™annulation',
+                label: 'Motif d’annulation',
                 value: r.cancelReason!,
               ),
-            const SectionTitle('Chronologie de lâ€™Ã©vÃ©nement'),
+            const SectionTitle('Chronologie de l’événement'),
             for (final e in chronologie)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
@@ -292,7 +293,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        '${_format.format(e.$2!)} â€” ${e.$1}',
+                        '${_format.format(e.$2!)} — ${e.$1}',
                         style: const TextStyle(fontSize: 14.5),
                       ),
                     ),
@@ -375,7 +376,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
                     child: EmptyState(
                       icon: Icons.two_wheeler_rounded,
                       title: 'Aucune course correspondante',
-                      message: 'Les courses en temps rÃ©el apparaÃ®tront ici instantanÃ©ment.',
+                      message: 'Les courses en temps réel apparaîtront ici instantanément.',
                     ),
                   )
                 : RefreshIndicator(
@@ -408,7 +409,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '${r.kind.libelle} â€¢ ${TravelFee.fcfa(r.prixFcfa)}',
+                  '${r.kind.libelle} • ${TravelFee.fcfa(r.prixFcfa)}',
                   style: const TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.w800,
@@ -436,7 +437,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
           ),
           const SizedBox(height: 3),
           Text(
-            '${_format.format(r.createdAt)} â€¢ ${r.distanceLibelle} â€¢ ${r.payment.libelle}',
+            '${_format.format(r.createdAt)} • ${r.distanceLibelle} • ${r.payment.libelle}',
             style: TextStyle(fontSize: 13, color: context.textSecondary),
           ),
         ],
@@ -461,10 +462,13 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
       markers.add(
         Marker(
           point: r.pickup,
-          width: 40,
-          height: 40,
+          width: 48,
+          height: 48,
           alignment: Alignment.topCenter,
-          child: GestureDetector(
+          child: McAccessibleMarker(
+            label:
+                'Départ de la course, ${r.clientName}, '
+                '${r.status.libelle}',
             onTap: () => _ouvrirDetailCourse(r),
             child: Icon(
               Icons.location_on_rounded,
@@ -479,9 +483,10 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
         markers.add(
           Marker(
             point: prov,
-            width: 44,
-            height: 44,
-            child: GestureDetector(
+            width: 48,
+            height: 48,
+            child: McAccessibleMarker(
+              label: 'Conducteur de ${r.clientName}, ${r.status.libelle}',
               onTap: () => _ouvrirDetailCourse(r),
               child: Container(
                 decoration: BoxDecoration(
@@ -517,7 +522,7 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
             MarkerLayer(markers: markers),
             const RichAttributionWidget(
               attributions: [
-                TextSourceAttribution('Â© OpenStreetMap contributors'),
+                TextSourceAttribution('© OpenStreetMap contributors'),
               ],
             ),
           ],

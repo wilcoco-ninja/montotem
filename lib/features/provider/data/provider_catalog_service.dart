@@ -16,8 +16,13 @@ class ProviderCatalogService {
   String? get idConnecte => _sb.auth.currentUser?.id;
 
   /// La RPC est réservée aux sessions authentifiées.
-  Future<ProviderPublicCatalog?> obtenirFiche(String providerId) =>
-      PublicProviderCatalogService().obtenirFiche(providerId);
+  Future<ProviderPublicCatalog?> obtenirFiche(
+    String providerId, {
+    bool propagerErreur = false,
+  }) => PublicProviderCatalogService().obtenirFiche(
+    providerId,
+    propagerErreur: propagerErreur,
+  );
 
   /// RPC `set_provider_catalog` : véhicules, prestations à prix fixe, frais
   /// kilométriques et rayon. Les prestations déjà existantes gardent leur

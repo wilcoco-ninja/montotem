@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 
 export 'package:montotem/core/widgets/app_button.dart';
@@ -356,7 +357,10 @@ class _StateView extends StatelessWidget {
               const SizedBox(height: 22),
               SizedBox(
                 width: double.infinity,
-                child: AppButton(label: actionLabel!, onPressed: onAction),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: AppButton(label: actionLabel!, onPressed: onAction),
+                ),
               ),
             ],
           ],
@@ -406,9 +410,9 @@ class ErrorState extends StatelessWidget {
     return _StateView(
       icon: Icons.cloud_off_outlined,
       tint: Theme.of(context).colorScheme.error,
-      title: 'Une erreur est survenue',
+      title: context.tr('errorGenericTitle'),
       message: message,
-      actionLabel: onRetry == null ? null : 'Réessayer',
+      actionLabel: onRetry == null ? null : context.tr('retry'),
       onAction: onRetry,
     );
   }

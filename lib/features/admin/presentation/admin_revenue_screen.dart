@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/travel_fee.dart';
+import '../../../core/utils/user_error_message.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../data/admin_revenue_service.dart';
 
@@ -56,9 +57,15 @@ class _AdminRevenuePanelState extends State<AdminRevenuePanel>
     try {
       final r = await _service.resume(_jours);
       if (mounted) setState(() => _r = r);
-    } catch (e) {
+    } catch (error) {
       if (mounted) {
-        setState(() => _error = '$e'.replaceFirst('Exception: ', ''));
+        setState(
+          () => _error = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'AdminRevenue',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);

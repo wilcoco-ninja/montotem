@@ -56,9 +56,7 @@ class _AdminDesktopLayoutState extends State<AdminDesktopLayout> {
             child: Container(
               decoration: const BoxDecoration(
                 color: AdminStyle.panel,
-                border: Border(
-                  right: BorderSide(color: AdminStyle.line),
-                ),
+                border: Border(right: BorderSide(color: AdminStyle.line)),
               ),
               child: SafeArea(
                 child: Column(
@@ -122,13 +120,17 @@ class _AdminDesktopLayoutState extends State<AdminDesktopLayout> {
                                         : AdminStyle.inkDim,
                                   ),
                                   const SizedBox(width: 10),
-                                  Text(
-                                    _nav[i].$1,
-                                    style: TextStyle(
-                                      color: i == _selected
-                                          ? AdminStyle.ink
-                                          : AdminStyle.inkDim,
-                                      fontWeight: FontWeight.w700,
+                                  Expanded(
+                                    child: Text(
+                                      _nav[i].$1,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: i == _selected
+                                            ? AdminStyle.ink
+                                            : AdminStyle.inkDim,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -177,9 +179,7 @@ class _AdminDesktopLayoutState extends State<AdminDesktopLayout> {
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   decoration: const BoxDecoration(
                     color: AdminStyle.bg,
-                    border: Border(
-                      bottom: BorderSide(color: AdminStyle.line),
-                    ),
+                    border: Border(bottom: BorderSide(color: AdminStyle.line)),
                   ),
                   child: Row(
                     children: [
@@ -343,8 +343,9 @@ class _DashboardGrid extends StatelessWidget {
                                             color: success
                                                 ? AdminStyle.live
                                                 : AdminStyle.warn,
-                                            borderRadius:
-                                                BorderRadius.circular(99),
+                                            borderRadius: BorderRadius.circular(
+                                              99,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 10),
@@ -476,10 +477,9 @@ class _FinancialRegistry extends StatelessWidget {
                                 ? 'VALIDÉ'
                                 : 'EN ATTENTE',
                             style: TextStyle(
-                              color:
-                                  '${mission['status'] ?? ''}' == 'completed'
-                                      ? AdminStyle.live
-                                      : AdminStyle.danger,
+                              color: '${mission['status'] ?? ''}' == 'completed'
+                                  ? AdminStyle.live
+                                  : AdminStyle.danger,
                               fontSize: 10,
                               fontWeight: FontWeight.w900,
                             ),

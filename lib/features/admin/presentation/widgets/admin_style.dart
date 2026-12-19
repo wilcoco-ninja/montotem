@@ -353,12 +353,16 @@ class McErrorPanel extends StatelessWidget {
                 size: 22,
               ),
               const SizedBox(width: 10),
-              Text(
-                title.toUpperCase(),
-                style: AdminStyle.label(
-                  13,
-                  color: AdminStyle.danger,
-                  letterSpacing: 1.6,
+              Expanded(
+                child: Text(
+                  title.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AdminStyle.label(
+                    13,
+                    color: AdminStyle.danger,
+                    letterSpacing: 1.6,
+                  ),
                 ),
               ),
             ],
@@ -384,7 +388,7 @@ class McErrorPanel extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(6),
                 ),
-                minimumSize: const Size(0, 44),
+                minimumSize: const Size(0, 48),
               ),
               label: Text(
                 'RETRY LINK',
@@ -400,6 +404,32 @@ class McErrorPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+class McAccessibleMarker extends StatelessWidget {
+  const McAccessibleMarker({
+    super.key,
+    required this.label,
+    required this.onTap,
+    required this.child,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    onTap: onTap,
+    excludeSemantics: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(width: 48, height: 48, child: Center(child: child)),
+    ),
+  );
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

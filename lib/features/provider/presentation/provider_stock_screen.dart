@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:montotem/core/localization/app_localizations.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
 import 'package:montotem/features/provider/data/pro_stock_service.dart';
@@ -81,11 +85,15 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
       _erreur = null;
     });
     try {
-      final etat = await _service.chargerEtat();
+      final etat = await _service.chargerEtat().timeout(appRequestTimeout);
       if (!mounted) return;
       setState(() => _etat = etat);
     } on ProStockException catch (e) {
+      AppLog.erreur('ProviderStock', 'Chargement du stock impossible', e);
       if (mounted) setState(() => _erreur = e.message);
+    } catch (error) {
+      AppLog.erreur('ProviderStock', 'Chargement du stock impossible', error);
+      if (mounted) setState(() => _erreur = context.tr('loadError'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -99,11 +107,24 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final res = await _service.definirStock(pieceCode, etat, quantite);
+      final res = await _service
+          .definirStock(pieceCode, etat, quantite)
+          .timeout(appRequestTimeout);
       await _charger();
       if (mounted && res.message.isNotEmpty) _msg(res.message);
     } on ProStockException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderStockWrite',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -165,6 +186,7 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
 
   /// Retrait d'une ligne d'étagère (possible uniquement à quantité 0).
   Future<void> _retirer(String pieceCode, String etat) async {
+    if (_busy) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -186,13 +208,27 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
       ),
     );
     if (ok != true || !mounted) return;
+    if (_busy) return;
     setState(() => _busy = true);
     try {
-      final res = await _service.retirerStock(pieceCode, etat);
+      final res = await _service
+          .retirerStock(pieceCode, etat)
+          .timeout(appRequestTimeout);
       await _charger();
       if (mounted) _msg(res.message);
     } on ProStockException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderStockDelete',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -218,6 +254,12 @@ class _ProviderStockScreenState extends State<ProviderStockScreen> {
       appBar: AppBar(title: const Text('Mon stock de pièces')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _erreur != null && _etat.catalogue.isEmpty
+          ? Center(
+              child: SingleChildScrollView(
+                child: ErrorState(message: _erreur!, onRetry: _charger),
+              ),
+            )
           : ContentWidth(
               maxWidth: 720,
               child: Column(

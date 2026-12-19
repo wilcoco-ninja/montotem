@@ -77,7 +77,7 @@ class DriverService {
   String? get currentUserId => _sb.auth.currentUser?.id;
 
   /// Charge l'état du conducteur connecté.
-  Future<DriverInfo?> charger() async {
+  Future<DriverInfo?> charger({bool propagerErreur = false}) async {
     final uid = currentUserId;
     if (uid == null) return null;
     try {
@@ -108,6 +108,7 @@ class DriverService {
       );
     } catch (e) {
       developer.log('Chargement conducteur', error: e, name: 'DriverService');
+      if (propagerErreur) rethrow;
       return null;
     }
   }

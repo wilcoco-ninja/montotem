@@ -34,7 +34,7 @@ Widget _iconeMode(RideKind? kind, Color couleur) {
   );
 }
 
-/// Profil conducteur : infos, indicateurs, wallet, dÃ©connexion.
+/// Profil conducteur : infos, indicateurs, wallet, déconnexion.
 class DriverProfileScreen extends StatefulWidget {
   const DriverProfileScreen({super.key});
 
@@ -94,7 +94,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
       if (mounted) {
         setState(
           () => _error =
-              'Impossible de charger votre profil. VÃ©rifiez la connexion.',
+              'Impossible de charger votre profil. Vérifiez la connexion.',
         );
       }
     } finally {
@@ -109,7 +109,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
     await _charger();
   }
 
-  /// Dossier d'identitÃ© : photos prises Ã  la camÃ©ra, vÃ©rifiÃ©es par l'admin.
+  /// Dossier d'identité : photos prises à la caméra, vérifiées par l'admin.
   Widget _carteDossierIdentite(ColorScheme scheme, DriverInfo info) {
     final id = _identite;
     final soumis = id?.soumis ?? false;
@@ -119,31 +119,31 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
         ? (
             Icons.photo_camera_rounded,
             scheme.error,
-            'Dossier obligatoire â€” Ã  envoyer',
-            'Prenez en photo votre piÃ¨ce d\'identitÃ©, votre visage et votre '
-                'vÃ©hicule. Sans ce dossier, votre compte ne peut pas Ãªtre '
-                'validÃ©.',
+            'Dossier obligatoire — à envoyer',
+            'Prenez en photo votre pièce d\'identité, votre visage et votre '
+                'véhicule. Sans ce dossier, votre compte ne peut pas être '
+                'validé.',
           )
         : switch (statut) {
             'approved' => (
               Icons.verified_rounded,
               AppColors.success,
-              'Dossier validÃ©',
-              'Votre identitÃ© est vÃ©rifiÃ©e. Vous Ãªtes visible des clients.',
+              'Dossier validé',
+              'Votre identité est vérifiée. Vous êtes visible des clients.',
             ),
             'rejected' => (
               Icons.error_outline_rounded,
               scheme.error,
-              'Dossier refusÃ©',
+              'Dossier refusé',
               'Corrigez et renvoyez vos photos : '
-                  '${id?.motifRefus ?? 'motif communiquÃ© par l\'administration'}.',
+                  '${id?.motifRefus ?? 'motif communiqué par l\'administration'}.',
             ),
             _ => (
               Icons.hourglass_top_rounded,
               AppColors.amber,
-              'En cours de vÃ©rification',
+              'En cours de vérification',
               'L\'administration MonTotem examine vos photos. '
-                  'Vous serez notifiÃ© dÃ¨s la dÃ©cision.',
+                  'Vous serez notifié dès la décision.',
             ),
           };
 
@@ -196,8 +196,8 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Se dÃ©connecter ?'),
-        content: const Text('Vous pourrez vous reconnecter Ã  tout moment.'),
+        title: const Text('Se déconnecter ?'),
+        content: const Text('Vous pourrez vous reconnecter à tout moment.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -208,7 +208,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
             style: TextButton.styleFrom(
               foregroundColor: Theme.of(ctx).colorScheme.error,
             ),
-            child: const Text('Se dÃ©connecter'),
+            child: const Text('Se déconnecter'),
           ),
         ],
       ),
@@ -221,7 +221,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // En-tÃªte d'identitÃ© de l'univers conducteur en remplacement de
+    // En-tête d'identité de l'univers conducteur en remplacement de
     // l'AppBar plate.
     return Scaffold(
       body: SafeArea(
@@ -231,7 +231,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: EnteteUnivers(
                 titre: 'Mon profil conducteur',
-                sousTitre: 'IdentitÃ©, vÃ©hicule et wallet',
+                sousTitre: 'Identité, véhicule et wallet',
                 onRetour: () {
                   if (context.canPop()) {
                     context.pop();
@@ -256,7 +256,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                       child: EmptyState(
                         icon: Icons.person_off_rounded,
                         title: 'Profil introuvable',
-                        message: 'Reconnectez-vous ou vÃ©rifiez votre inscription conducteur.',
+                        message: 'Reconnectez-vous ou vérifiez votre inscription conducteur.',
                       ),
                     )
                   : _contenu(_info!),
@@ -302,7 +302,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                       ),
                       Text(
                         info.ville?.isNotEmpty == true
-                            ? '${info.rideKind?.libelle ?? 'Conducteur'} Â· ${info.ville}'
+                            ? '${info.rideKind?.libelle ?? 'Conducteur'} · ${info.ville}'
                             : (info.rideKind?.description ?? 'Conducteur'),
                         style: TextStyle(
                           fontSize: 14,
@@ -329,7 +329,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
               ],
             ),
           ),
-          const SectionTitle('Mon dossier d\'identitÃ©'),
+          const SectionTitle('Mon dossier d\'identité'),
           _carteDossierIdentite(scheme, info),
           if (!info.valide) ...[
             const SizedBox(height: 12),
@@ -346,7 +346,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Dossier refusÃ©${info.rejectionReason == null ? '' : ' : ${info.rejectionReason}'}\n'
+                        'Dossier refusé${info.rejectionReason == null ? '' : ' : ${info.rejectionReason}'}\n'
                         'Reprenez votre inscription pour corriger votre dossier.',
                         style: TextStyle(
                           fontSize: 14,
@@ -373,7 +373,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                       child: Text(
                         'Votre dossier est en attente de validation par '
                         'l\'administration MonTotem. Vous recevrez une '
-                        'notification dÃ¨s validation.',
+                        'notification dès validation.',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -403,7 +403,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      Text('Courses terminÃ©es, en cours et annulÃ©es'),
+                      Text('Courses terminées, en cours et annulées'),
                     ],
                   ),
                 ),
@@ -423,7 +423,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                 ),
                 InfoRow(
                   icon: Icons.task_alt_rounded,
-                  label: 'Courses terminÃ©es',
+                  label: 'Courses terminées',
                   value: '${info.missionsCompletees}',
                 ),
                 InfoRow(
@@ -455,7 +455,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                     children: [
                       Text(
                         info.momoConfigure
-                            ? 'Compte configurÃ©'
+                            ? 'Compte configuré'
                             : 'Configurer mon compte',
                         style: const TextStyle(
                           fontSize: 16,
@@ -465,8 +465,8 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                       Text(
                         info.momoConfigure
                             ? '${PayMethod.fromCode(info.momoOperateur).libelle}'
-                                  ' Â· ${info.momoNumero ?? ''}'
-                            : 'NÃ©cessaire pour recevoir les paiements '
+                                  ' · ${info.momoNumero ?? ''}'
+                            : 'Nécessaire pour recevoir les paiements '
                                   'Mobile Money des clients.',
                         style: TextStyle(
                           fontSize: 14,
@@ -506,7 +506,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
                       ),
                       Text(
                         blocked
-                            ? 'Portefeuille bloquÃ© Â· Rechargez-le'
+                            ? 'Portefeuille bloqué · Rechargez-le'
                             : 'Mon solde',
                         style: TextStyle(
                           fontSize: 14,
@@ -522,7 +522,7 @@ class _DriverProfileScreenState extends State<DriverProfileScreen> {
           ),
           const SizedBox(height: 24),
           AppButton(
-            label: 'Se dÃ©connecter',
+            label: 'Se déconnecter',
             icon: Icons.logout_rounded,
             variant: AppButtonVariant.secondary,
             onPressed: _deconnecter,

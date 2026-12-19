@@ -117,7 +117,7 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Annuler la demande ?'),
         content: const Text(
-          'Le dÃ©panneur sera prÃ©venu.',
+          'Le dépanneur sera prévenu.',
           style: TextStyle(fontSize: 16),
         ),
         actions: [
@@ -137,14 +137,14 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
     );
     if (ok != true) return;
     try {
-      await _service.annuler(widget.requestId, motif: 'AnnulÃ©e par le client');
+      await _service.annuler(widget.requestId, motif: 'Annulée par le client');
       await _charger(silencieux: true);
     } on MissionException catch (e) {
       if (mounted) _msg(e.message);
     }
   }
 
-  // âœ… CORRECTION 1 : `final scheme` SUPPRIMÃ‰ (inutilisÃ© dans build())
+  // âœ… CORRECTION 1 : `final scheme` SUPPRIMÉ (inutilisé dans build())
   @override
   Widget build(BuildContext context) {
     final m = _m;
@@ -194,7 +194,7 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Hors ligne â€” derniÃ¨res donnÃ©es connues',
+                'Hors ligne — dernières données connues',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -289,7 +289,7 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
                   ),
                   if (m.status == MissionStatus.accepted && eta != null)
                     Text(
-                      'ArrivÃ©e estimÃ©e : environ $eta min',
+                      'Arrivée estimée : environ $eta min',
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -365,39 +365,39 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
           ),
         ),
       ],
-      // Attente d'un rÃ©parateur express / service de prestation : mÃ©tÃ©o
-      // rÃ©elle + blagues/devinettes gratuites, Ã  cÃ´tÃ© de l'ETA.
+      // Attente d'un réparateur express / service de prestation : météo
+      // réelle + blagues/devinettes gratuites, à côté de l'ETA.
       if (m.status.actif || m.status == MissionStatus.pending) ...[
         const SizedBox(height: 12),
         PanneauAttente(position: m.clientPoint),
       ],
-      const SectionTitle('DÃ©roulement'),
+      const SectionTitle('Déroulement'),
       _Etapes(status: m.status),
     ];
   }
 
-  // âœ… CORRECTION 2 : `final scheme` AJOUTÃ‰ en premiÃ¨re ligne
+  // âœ… CORRECTION 2 : `final scheme` AJOUTÉ en première ligne
   List<Widget> _blocActions(Mission m) {
     final scheme = Theme.of(context).colorScheme;
     return [
-      const SectionTitle('DÃ©tails'),
+      const SectionTitle('Détails'),
       SoftCard(
         child: Column(
           children: [
             InfoRow(
               icon: Icons.build_outlined,
-              label: 'ProblÃ¨me',
+              label: 'Problème',
               value: m.problem,
             ),
             InfoRow(
               icon: Icons.payments_outlined,
-              label: 'Frais de dÃ©placement',
+              label: 'Frais de déplacement',
               value: TravelFee.fcfa(m.travelFeeFcfa),
             ),
             if (m.status == MissionStatus.completed)
               InfoRow(
                 icon: Icons.receipt_long_outlined,
-                label: 'Total Ã  rÃ©gler',
+                label: 'Total à régler',
                 value: TravelFee.fcfa(m.totalFcfa),
               ),
           ],
@@ -408,8 +408,8 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
         MissionPaymentsCard(mission: m, asClient: true),
       ],
       AtelierMissionPiecesSection(missionId: m.id),
-      // R6 (F) : lignes de facture Â« piÃ¨ces Â» (neuf/occasion + quantitÃ©),
-      // affichage uniquement, flag-gated â€” AUCUN stock visible.
+      // R6 (F) : lignes de facture « pièces » (neuf/occasion + quantité),
+      // affichage uniquement, flag-gated — AUCUN stock visible.
       ProPiecesFactureSection(missionId: m.id),
       const SizedBox(height: 14),
       if (m.status == MissionStatus.pending ||
@@ -424,7 +424,7 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
       ],
       if (m.status.actif) ...[
         AppButton(
-          label: 'Ã‰crire un message',
+          label: 'Écrire un message',
           icon: Icons.chat_bubble_outline_rounded,
           variant: AppButtonVariant.secondary,
           onPressed: () => showMissionChatSheet(context, m.id),
@@ -442,9 +442,9 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
           !_avisPasse) ...[
         const SectionTitle('Votre avis'),
         SectionAvis(
-          titre: 'Donnez une note et gagnez des points d\'Ã©toiles.',
+          titre: 'Donnez une note et gagnez des points d\'étoiles.',
           sousTitre: 'Ton avis aide les prochains clients.',
-          labelCommentaire: 'Commentaire (20 caractÃ¨res = 5 points bonus)',
+          labelCommentaire: 'Commentaire (20 caractères = 5 points bonus)',
           onEnvoyer: (etoiles, commentaire) async {
             try {
               final pts = await _service.laisserAvis(
@@ -467,7 +467,7 @@ class _ClientRequestDetailScreenState extends State<ClientRequestDetailScreen> {
           padding: const EdgeInsets.only(top: 16),
           child: Center(
             child: StatusPill(
-              label: 'Avis envoyÃ©, merci !',
+              label: 'Avis envoyé, merci !',
               color: scheme.secondary,
               icon: Icons.stars_rounded,
             ),
@@ -492,16 +492,16 @@ class _Etapes extends StatelessWidget {
   const _Etapes({required this.status});
   final MissionStatus status;
 
-  // âœ… CORRECTION 3 : 2áµ‰ `final scheme` SUPPRIMÃ‰ (doublon)
+  // âœ… CORRECTION 3 : 2áµ‰ `final scheme` SUPPRIMÉ (doublon)
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     const labels = [
-      'Demande envoyÃ©e',
-      'DÃ©panneur en route',
-      'DÃ©panneur arrivÃ©',
-      'RÃ©paration en cours',
-      'TerminÃ©',
+      'Demande envoyée',
+      'Dépanneur en route',
+      'Dépanneur arrivé',
+      'Réparation en cours',
+      'Terminé',
     ];
     final current = EtatMission.depuisMission(status.name).etapeMission;
 

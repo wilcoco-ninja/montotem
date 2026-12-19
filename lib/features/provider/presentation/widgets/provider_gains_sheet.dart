@@ -6,8 +6,8 @@ import '../../../../core/widgets/app_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../wallet/domain/wallet_model.dart';
 
-/// Feuille Â« Mes gains Â» : encaissÃ©, graphique 7 jours, commissions MonTotem
-/// et net estimÃ©.
+/// Feuille « Mes gains » : encaissé, graphique 7 jours, commissions MonTotem
+/// et net estimé.
 class ProviderGainsSheet extends StatelessWidget {
   const ProviderGainsSheet({
     super.key,
@@ -41,8 +41,8 @@ class ProviderGainsSheet extends StatelessWidget {
   }
 
   static String _taux(WalletConfig c) =>
-      'Taux : ${c.commissionCashPct} % (espÃ¨ces), ${c.commissionMomoPct} % '
-      '(Mobile Money), ${c.commissionTravelPct} % (dÃ©placement).';
+      'Taux : ${c.commissionCashPct} % (espèces), ${c.commissionMomoPct} % '
+      '(Mobile Money), ${c.commissionTravelPct} % (déplacement).';
 
   @override
   Widget build(BuildContext context) {
@@ -140,17 +140,17 @@ class ProviderGainsSheet extends StatelessWidget {
           const SizedBox(height: 14),
           InfoRow(
             icon: Icons.date_range_rounded,
-            label: 'EncaissÃ© cette semaine',
+            label: 'Encaissé cette semaine',
             value: TravelFee.fcfa(semaine),
           ),
           InfoRow(
             icon: Icons.calendar_month_rounded,
-            label: 'EncaissÃ© ce mois-ci',
+            label: 'Encaissé ce mois-ci',
             value: TravelFee.fcfa(mois),
           ),
           InfoRow(
             icon: Icons.task_alt_rounded,
-            label: 'Interventions terminÃ©es',
+            label: 'Interventions terminées',
             value: '$termineesMois',
           ),
           const SectionTitle('Commission MonTotem'),
@@ -170,12 +170,12 @@ class ProviderGainsSheet extends StatelessWidget {
                 ),
                 InfoRow(
                   icon: Icons.savings_rounded,
-                  label: 'Net estimÃ© sur 7 jours',
+                  label: 'Net estimé sur 7 jours',
                   value: TravelFee.fcfa(net),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Estimation d\'aprÃ¨s vos derniers mouvements de portefeuille.'
+                  'Estimation d\'après vos derniers mouvements de portefeuille.'
                   '${c == null ? '' : ' ${_taux(c)}'}',
                   style: TextStyle(
                     fontSize: 14,

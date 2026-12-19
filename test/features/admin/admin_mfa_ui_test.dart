@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:montotem/features/admin/data/admin_mfa_service.dart';
 import 'package:montotem/features/admin/data/admin_partenaires_service.dart';
 import 'package:montotem/features/admin/presentation/admin_mfa_enrolement_screen.dart';
+import 'package:montotem/features/admin/presentation/admin_mfa_step_up_dialog.dart';
 import 'package:montotem/features/admin/presentation/admin_pieces_screen.dart';
 
 // =============================================================================
@@ -222,6 +223,49 @@ void main() {
       expect(find.byType(QrImageView), findsNothing);
       expect(find.text('Nouvelle vérification requise'), findsOneWidget);
       expect(find.text('Vérifier et continuer'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'dialog step-up défilable avec clavier, hauteur réduite et texte agrandi',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(390, 480);
+      addTearDown(tester.view.reset);
+      final mfa = _FakeMfaService(facteurVerifie: true);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () =>
+                      AdminMfaStepUpDialog.show(context, mfaService: mfa),
+                  child: const Text('Ouvrir'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Ouvrir'));
+      await tester.pumpAndSettle();
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await tester.showKeyboard(find.byType(TextField));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AdminMfaStepUpDialog), findsOneWidget);
+      expect(find.byType(SingleChildScrollView), findsWidgets);
+      expect(find.text('Vérifier'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 

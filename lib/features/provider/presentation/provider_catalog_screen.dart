@@ -1,15 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
+import 'package:montotem/core/utils/action_guard.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/quick_auth_service.dart'
     show QuickAuthException;
 import 'package:montotem/features/provider/data/provider_catalog_service.dart';
 
-/// Â« Mes prestations et prix Â» : le prestataire modifie son catalogue aprÃ¨s
+/// « Mes prestations et prix » : le prestataire modifie son catalogue après
 /// l'inscription. Un prix fixe par prestation, jamais de devis.
-/// Route suggÃ©rÃ©e : /provider/catalog[cite: 27]
+/// Route suggérée : /provider/catalog[cite: 27]
 class ProviderCatalogScreen extends StatefulWidget {
   const ProviderCatalogScreen({super.key});
 
@@ -33,10 +37,12 @@ class _Ligne {
 
 class _ProviderCatalogScreenState extends State<ProviderCatalogScreen> {
   final _service = ProviderCatalogService();
+  final ActionGuard _saveGuard = ActionGuard();
   final List<_Ligne> _lignes = [];
   ProviderPublicCatalog? _fiche;
   bool _loading = true;
   bool _saving = false;
+  String? _loadError;
 
   @override
   void initState() {
@@ -56,22 +62,41 @@ class _ProviderCatalogScreenState extends State<ProviderCatalogScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   Future<void> _charger() async {
-    setState(() => _loading = true);
-    final fiche = await _service.obtenirFiche(_service.idConnecte ?? '');
-    final services = fiche?.services ?? const <ServiceTarif>[];
-    if (!mounted) return;
-    for (final l in _lignes) {
-      l.dispose();
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
     }
-    _lignes
-      ..clear()
-      ..addAll(
-        services.map((s) => _Ligne(s.nom, s.categorieVehicule, s.prixFcfa)),
-      );
-    setState(() {
-      _fiche = fiche;
-      _loading = false;
-    });
+    try {
+      final fiche = await _service
+          .obtenirFiche(_service.idConnecte ?? '', propagerErreur: true)
+          .timeout(appRequestTimeout);
+      if (!mounted) return;
+      for (final l in _lignes) {
+        l.dispose();
+      }
+      _lignes
+        ..clear()
+        ..addAll(
+          (fiche?.services ?? const <ServiceTarif>[]).map(
+            (s) => _Ligne(s.nom, s.categorieVehicule, s.prixFcfa),
+          ),
+        );
+      setState(() => _fiche = fiche);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _loadError = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderCatalog',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _enregistrer() async {
@@ -86,7 +111,7 @@ class _ProviderCatalogScreenState extends State<ProviderCatalogScreen> {
         return;
       }
       if (prix == null || prix <= 0) {
-        _msg('Â« $nom Â» : indiquez un prix fixe supÃ©rieur Ã  0.');
+        _msg('« $nom » : indiquez un prix fixe supérieur à 0.');
         return;
       }
       services.add(
@@ -97,21 +122,36 @@ class _ProviderCatalogScreenState extends State<ProviderCatalogScreen> {
       _msg('Gardez au moins une prestation.');
       return;
     }
+    if (!_saveGuard.tryAcquire()) return;
     setState(() => _saving = true);
     try {
-      await _service.enregistrer(
-        vehicleTypes: f.vehicleTypes,
-        services: services,
-        tarifKmFcfa: f.tarifKmFcfa,
-        fraisMinFcfa: f.fraisMinFcfa,
-        rayonKm: f.rayonMaxKm,
-      );
+      await _service
+          .enregistrer(
+            vehicleTypes: f.vehicleTypes,
+            services: services,
+            tarifKmFcfa: f.tarifKmFcfa,
+            fraisMinFcfa: f.fraisMinFcfa,
+            rayonKm: f.rayonMaxKm,
+          )
+          .timeout(appRequestTimeout);
       if (!mounted) return;
-      _msg('Catalogue enregistrÃ©.');
+      _msg('Catalogue enregistré.');
       await _charger();
     } on QuickAuthException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderCatalogWrite',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
+      _saveGuard.release();
       if (mounted) setState(() => _saving = false);
     }
   }
@@ -123,11 +163,17 @@ class _ProviderCatalogScreenState extends State<ProviderCatalogScreen> {
       appBar: AppBar(title: const Text('Mes prestations et prix')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadError != null
+          ? Center(
+              child: SingleChildScrollView(
+                child: ErrorState(message: _loadError!, onRetry: _charger),
+              ),
+            )
           : f == null
           ? Center(
-              child: ErrorState(
-                message: 'Catalogue indisponible.',
-                onRetry: _charger,
+              child: EmptyState(
+                icon: Icons.menu_book_outlined,
+                title: context.tr('emptyCatalog'),
               ),
             )
           : ContentWidth(
@@ -146,8 +192,8 @@ class _ProviderCatalogScreenState extends State<ProviderCatalogScreen> {
                     ),
                     child: Text(
                       'Un prix fixe par prestation. Les clients commandent '
-                      'exactement ce que vous affichez, sans nÃ©gociation.\n\n'
-                      'DÃ©placement : ${TravelFee.fcfa(f.tarifKmFcfa)}/km, '
+                      'exactement ce que vous affichez, sans négociation.\n\n'
+                      'Déplacement : ${TravelFee.fcfa(f.tarifKmFcfa)}/km, '
                       'minimum ${TravelFee.fcfa(f.fraisMinFcfa)}.',
                       style: const TextStyle(fontSize: 14.5, height: 1.45),
                     ),

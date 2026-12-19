@@ -1,4 +1,3 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
@@ -6,9 +5,12 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import 'package:montotem/core/constants/app_constants.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
+import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/requests/domain/report_motifs.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
@@ -47,8 +49,15 @@ class _MC {
 // ÉCRAN PRINCIPAL
 // ═══════════════════════════════════════════════════════════════════════════
 class AdminControlTowerScreen extends StatefulWidget {
-  const AdminControlTowerScreen({super.key, this.initialTab = 0});
+  const AdminControlTowerScreen({
+    super.key,
+    this.initialTab = 0,
+    this.service,
+    this.enableRealtime = true,
+  });
   final int initialTab;
+  final AdminControlService? service;
+  final bool enableRealtime;
 
   @override
   State<AdminControlTowerScreen> createState() =>
@@ -56,7 +65,8 @@ class AdminControlTowerScreen extends StatefulWidget {
 }
 
 class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
-  final AdminControlService _service = AdminControlService();
+  late final AdminControlService _service =
+      widget.service ?? AdminControlService();
   RealtimeChannel? _canal;
 
   List<Map<String, dynamic>> _missions = [];
@@ -68,12 +78,14 @@ class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
   void initState() {
     super.initState();
     _chargerDonnees();
-    try {
-      _canal = _service.ecouter('missions', () {
-        if (mounted) _chargerDonnees(silencieux: true);
-      }, nom: 'mc-tower-missions');
-    } catch (e) {
-      AppLog.erreur('ControlTower', 'Realtime Tour de contrôle', e);
+    if (widget.enableRealtime) {
+      try {
+        _canal = _service.ecouter('missions', () {
+          if (mounted) _chargerDonnees(silencieux: true);
+        }, nom: 'mc-tower-missions');
+      } catch (e) {
+        AppLog.erreur('ControlTower', 'Realtime Tour de contrôle', e);
+      }
     }
   }
 
@@ -102,11 +114,15 @@ class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
         _isRefreshing = false;
         _error = null;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       if (_missions.isEmpty) {
         setState(() {
-          _error = '$e'.replaceFirst('Exception: ', '');
+          _error = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'AdminControlTower',
+          );
           _loading = false;
           _isRefreshing = false;
         });
@@ -163,7 +179,10 @@ class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
                 child: _FinanceTab(service: _service),
               ),
               reports: AdminReportView(
-                child: _ReportsTab(service: _service),
+                child: _ReportsTab(
+                  service: _service,
+                  enableRealtime: widget.enableRealtime,
+                ),
               ),
               onMissionTap: _ouvrirDetailMission,
             );
@@ -215,7 +234,7 @@ class _AdminControlTowerScreenState extends State<AdminControlTowerScreen> {
         ),
         _MapTab(missions: _missions, onTap: _ouvrirDetailMission),
         _FinanceTab(service: _service),
-        _ReportsTab(service: _service),
+        _ReportsTab(service: _service, enableRealtime: widget.enableRealtime),
       ],
     );
   }
@@ -240,6 +259,7 @@ class _McAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 600;
     return AppBar(
       backgroundColor: _MC.bg,
       surfaceTintColor: Colors.transparent,
@@ -259,19 +279,25 @@ class _McAppBar extends StatelessWidget implements PreferredSizeWidget {
         children: [
           const McPulseDot(color: _MC.live, size: 9),
           const SizedBox(width: 10),
-          Text(
-            'TOUR DE CONTRÔLE',
-            style: _MC.mono.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: _MC.ink,
-              letterSpacing: 2.4,
+          Flexible(
+            child: Text(
+              'TOUR DE CONTRÔLE',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _MC.mono.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: _MC.ink,
+                letterSpacing: 2.4,
+              ),
             ),
           ),
-          const SizedBox(width: 14),
-          _McStat(label: 'TOTAL', value: '$missionCount'),
-          const SizedBox(width: 10),
-          _McStat(label: 'EN DIRECT', value: '$activeCount', color: _MC.live),
+          if (!compact) ...[
+            const SizedBox(width: 14),
+            _McStat(label: 'TOTAL', value: '$missionCount'),
+            const SizedBox(width: 10),
+            _McStat(label: 'EN DIRECT', value: '$activeCount', color: _MC.live),
+          ],
         ],
       ),
       actions: [
@@ -453,13 +479,15 @@ class _LiveTabState extends State<_LiveTab> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: Row(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 6,
             children: [
               _McSegmented(
                 selected: _seulementActives,
                 onChange: (v) => setState(() => _seulementActives = v),
               ),
-              const Spacer(),
               Text(
                 '${liste.length} UNITÉ${liste.length > 1 ? 'S' : ''}',
                 style: AdminStyle.label(
@@ -694,10 +722,11 @@ class _MapTab extends StatelessWidget {
       markers.add(
         Marker(
           point: client,
-          width: 32,
-          height: 32,
+          width: 48,
+          height: 48,
           alignment: Alignment.topCenter,
-          child: GestureDetector(
+          child: McAccessibleMarker(
+            label: 'Point client, ${s.libelle}',
             onTap: () => onTap(m),
             child: Container(
               decoration: BoxDecoration(
@@ -735,9 +764,10 @@ class _MapTab extends StatelessWidget {
         markers.add(
           Marker(
             point: p,
-            width: 32,
-            height: 32,
-            child: GestureDetector(
+            width: 48,
+            height: 48,
+            child: McAccessibleMarker(
+              label: 'Prestataire, ${s.libelle}',
               onTap: () => onTap(m),
               child: Container(
                 decoration: BoxDecoration(
@@ -854,9 +884,15 @@ class _FinanceTabState extends State<_FinanceTab>
     try {
       final d = await widget.service.finances(_jours);
       if (mounted) setState(() => _d = d);
-    } catch (e) {
+    } catch (error) {
       if (mounted) {
-        setState(() => _error = '$e'.replaceFirst('Exception: ', ''));
+        setState(
+          () => _error = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'AdminControlTowerFinance',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -1087,8 +1123,9 @@ class _KpiCard extends StatelessWidget {
 // ONGLET 4 : INCIDENTS
 // ═══════════════════════════════════════════════════════════════════════════
 class _ReportsTab extends StatefulWidget {
-  const _ReportsTab({required this.service});
+  const _ReportsTab({required this.service, required this.enableRealtime});
   final AdminControlService service;
+  final bool enableRealtime;
   @override
   State<_ReportsTab> createState() => _ReportsTabState();
 }
@@ -1108,11 +1145,13 @@ class _ReportsTabState extends State<_ReportsTab>
   void initState() {
     super.initState();
     _charger();
-    try {
-      _canal = widget.service.ecouter('provider_reports', () {
-        if (mounted) _charger(silencieux: true);
-      }, nom: 'mc-tower-reports');
-    } catch (_) {}
+    if (widget.enableRealtime) {
+      try {
+        _canal = widget.service.ecouter('provider_reports', () {
+          if (mounted) _charger(silencieux: true);
+        }, nom: 'mc-tower-reports');
+      } catch (_) {}
+    }
   }
 
   @override
@@ -1132,10 +1171,14 @@ class _ReportsTabState extends State<_ReportsTab>
           _loading = false;
         });
       }
-    } catch (e) {
+    } catch (error) {
       if (mounted && _items.isEmpty) {
         setState(() {
-          _error = '$e'.replaceFirst('Exception: ', '');
+          _error = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'AdminControlTowerReports',
+          );
           _loading = false;
         });
       } else {
@@ -1211,10 +1254,20 @@ class _ReportsTabState extends State<_ReportsTab>
         suspendre: suspendre,
       );
       await _charger(silencieux: true);
-    } catch (e) {
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e'), backgroundColor: _MC.danger),
+          SnackBar(
+            content: Text(
+              messageErreurUtilisateur(
+                context,
+                error,
+                source: 'AdminControlTowerReportAction',
+                ecriture: true,
+              ),
+            ),
+            backgroundColor: _MC.danger,
+          ),
         );
       }
     } finally {
@@ -1412,10 +1465,19 @@ class _ReportsTabState extends State<_ReportsTab>
 // ═══════════════════════════════════════════════════════════════════════════
 // FEUILLE DE DÉTAIL MISSION
 // ═══════════════════════════════════════════════════════════════════════════
-class _MissionDetailSheet extends StatelessWidget {
+class _MissionDetailSheet extends StatefulWidget {
   const _MissionDetailSheet({required this.mission, required this.service});
   final Map<String, dynamic> mission;
   final AdminControlService service;
+
+  @override
+  State<_MissionDetailSheet> createState() => _MissionDetailSheetState();
+}
+
+class _MissionDetailSheetState extends State<_MissionDetailSheet> {
+  late Future<List<Map<String, dynamic>>> _evenementsFuture;
+  late Future<List<Map<String, dynamic>>> _messagesFuture;
+  late Future<List<Map<String, dynamic>>> _paiementsFuture;
 
   static const _events = {
     'created': 'DEMANDE CRÉÉE',
@@ -1430,207 +1492,282 @@ class _MissionDetailSheet extends StatelessWidget {
   };
 
   @override
+  void initState() {
+    super.initState();
+    _rechargerSections();
+  }
+
+  void _rechargerSections() {
+    _evenementsFuture = _nouveauFuture('journal', widget.service.evenements);
+    _messagesFuture = _nouveauFuture('messages', widget.service.messages);
+    _paiementsFuture = _nouveauFuture('paiements', widget.service.paiements);
+  }
+
+  Future<List<Map<String, dynamic>>> _nouveauFuture(
+    String section,
+    Future<List<Map<String, dynamic>>> Function(String) charger,
+  ) => _chargerSection(section, () => charger('${widget.mission['id']}'));
+
+  void _rechargerEvenements() {
+    setState(
+      () => _evenementsFuture = _nouveauFuture(
+        'journal',
+        widget.service.evenements,
+      ),
+    );
+  }
+
+  void _rechargerMessages() {
+    setState(
+      () =>
+          _messagesFuture = _nouveauFuture('messages', widget.service.messages),
+    );
+  }
+
+  void _rechargerPaiements() {
+    setState(
+      () => _paiementsFuture = _nouveauFuture(
+        'paiements',
+        widget.service.paiements,
+      ),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _chargerSection(
+    String section,
+    Future<List<Map<String, dynamic>>> Function() charger,
+  ) async {
+    try {
+      return await charger();
+    } catch (error) {
+      AppLog.erreur(
+        'AdminControlTower',
+        'Chargement de la section $section impossible',
+        error,
+      );
+      rethrow;
+    }
+  }
+
+  Widget _contenuSection(
+    Future<List<Map<String, dynamic>>> future,
+    VoidCallback onRetry,
+    Widget Function(List<Map<String, dynamic>>) contenu,
+  ) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox(
+            height: 56,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError) {
+          return ErrorState(message: context.tr('loadError'), onRetry: onRetry);
+        }
+        return contenu(snapshot.data ?? const []);
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final id = '${mission['id']}';
+    final mission = widget.mission;
     final s = _statutMission(mission);
     final total =
         _int(mission['travel_fee_fcfa']) + _int(mission['repair_fee_fcfa']);
 
     return Container(
       color: _MC.bg,
-      child: FutureBuilder<List<List<Map<String, dynamic>>>>(
-        future: Future.wait([
-          service.evenements(id).catchError((_) => <Map<String, dynamic>>[]),
-          service.messages(id).catchError((_) => <Map<String, dynamic>>[]),
-          service.paiements(id).catchError((_) => <Map<String, dynamic>>[]),
-        ]),
-        builder: (context, snap) {
-          final events = snap.data?[0] ?? const [];
-          final msgs = snap.data?[1] ?? const [];
-          final pays = snap.data?[2] ?? const [];
-
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  McPulseDot(color: _mcStatusColor(s), size: 10),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '${mission['problem'] ?? 'MISSION'}'.toUpperCase(),
-                      style: _MC.mono.copyWith(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: _MC.ink,
-                        letterSpacing: 1.4,
-                      ),
-                    ),
+              McPulseDot(color: _mcStatusColor(s), size: 10),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  '${mission['problem'] ?? 'MISSION'}'.toUpperCase(),
+                  style: _MC.mono.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: _MC.ink,
+                    letterSpacing: 1.4,
                   ),
-                  McBadge(label: s.libelle, color: _mcStatusColor(s)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              McPanel(
-                title: 'TÉLÉMÉTRIE',
-                child: Column(
-                  children: [
-                    McRow(
-                      label: 'CLIENT',
-                      value: _nomClient(mission['client']),
-                    ),
-                    const SizedBox(height: 6),
-                    McRow(
-                      label: 'PRESTATAIRE',
-                      value: _nomGarage(mission['provider']),
-                    ),
-                    const SizedBox(height: 6),
-                    McRow(
-                      label: 'FRAIS',
-                      value: TravelFee.fcfa(total),
-                      valueColor: _MC.info,
-                    ),
-                    const SizedBox(height: 6),
-                    McRow(
-                      label: 'PAYÉ',
-                      value: TravelFee.fcfa(_int(mission['paid_fcfa'])),
-                      valueColor: _MC.live,
-                    ),
-                  ],
                 ),
               ),
-              const SizedBox(height: 16),
-              McPanel(
-                title: 'JOURNAL · ${events.length}',
-                child: events.isEmpty
-                    ? const Text(
-                        '—',
-                        style: TextStyle(color: _MC.inkFaint, fontSize: 12),
-                      )
-                    : Column(
-                        children: [
-                          for (final e in events)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    margin: const EdgeInsets.only(
-                                      top: 5,
-                                      right: 10,
-                                    ),
-                                    decoration: const BoxDecoration(
-                                      color: _MC.info,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      '${_heureFormat(e['created_at'])} · '
-                                      '${_events['${e['kind']}'] ?? e['kind']}',
-                                      style: _MC.mono.copyWith(
-                                        fontSize: 11.5,
-                                        color: _MC.inkDim,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 16),
-              McPanel(
-                title: 'PAIEMENTS · ${pays.length}',
-                child: pays.isEmpty
-                    ? const Text(
-                        '—',
-                        style: TextStyle(color: _MC.inkFaint, fontSize: 12),
-                      )
-                    : Column(
-                        children: [
-                          for (final p in pays)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.payments_outlined,
-                                    size: 12,
-                                    color: _MC.live,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      '${_heureFormat(p['created_at'])} · '
-                                      '${TravelFee.fcfa(_int(p['amount_fcfa']))} · '
-                                      '${'${p['operateur']}'.toUpperCase()}',
-                                      style: _MC.mono.copyWith(
-                                        fontSize: 11.5,
-                                        color: _MC.inkDim,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 16),
-              McPanel(
-                title: 'MESSAGES · ${msgs.length}',
-                child: msgs.isEmpty
-                    ? const Text(
-                        '—',
-                        style: TextStyle(color: _MC.inkFaint, fontSize: 12),
-                      )
-                    : Column(
-                        children: [
-                          for (final msg in msgs)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    msg['sender_id'] == mission['client_id']
-                                        ? 'C'
-                                        : 'P',
-                                    style: _MC.mono.copyWith(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color:
-                                          msg['sender_id'] ==
-                                              mission['client_id']
-                                          ? _MC.info
-                                          : _MC.warn,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      '${msg['body'] ?? ''}',
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        color: _MC.inkDim,
-                                        height: 1.4,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-              ),
+              McBadge(label: s.libelle, color: _mcStatusColor(s)),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 16),
+          McPanel(
+            title: 'TÉLÉMÉTRIE',
+            child: Column(
+              children: [
+                McRow(label: 'CLIENT', value: _nomClient(mission['client'])),
+                const SizedBox(height: 6),
+                McRow(
+                  label: 'PRESTATAIRE',
+                  value: _nomGarage(mission['provider']),
+                ),
+                const SizedBox(height: 6),
+                McRow(
+                  label: 'FRAIS',
+                  value: TravelFee.fcfa(total),
+                  valueColor: _MC.info,
+                ),
+                const SizedBox(height: 6),
+                McRow(
+                  label: 'PAYÉ',
+                  value: TravelFee.fcfa(_int(mission['paid_fcfa'])),
+                  valueColor: _MC.live,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          McPanel(
+            title: 'JOURNAL',
+            child: _contenuSection(
+              _evenementsFuture,
+              _rechargerEvenements,
+              (events) => events.isEmpty
+                  ? const Text(
+                      '—',
+                      style: TextStyle(color: _MC.inkFaint, fontSize: 12),
+                    )
+                  : Column(
+                      children: [
+                        for (final e in events)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  margin: const EdgeInsets.only(
+                                    top: 5,
+                                    right: 10,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    color: _MC.info,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    '${_heureFormat(e['created_at'])} · '
+                                    '${_events['${e['kind']}'] ?? e['kind']}',
+                                    style: _MC.mono.copyWith(
+                                      fontSize: 11.5,
+                                      color: _MC.inkDim,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          McPanel(
+            title: 'PAIEMENTS',
+            child: _contenuSection(
+              _paiementsFuture,
+              _rechargerPaiements,
+              (pays) => pays.isEmpty
+                  ? const Text(
+                      '—',
+                      style: TextStyle(color: _MC.inkFaint, fontSize: 12),
+                    )
+                  : Column(
+                      children: [
+                        for (final p in pays)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.payments_outlined,
+                                  size: 12,
+                                  color: _MC.live,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${_heureFormat(p['created_at'])} · '
+                                    '${TravelFee.fcfa(_int(p['amount_fcfa']))} · '
+                                    '${'${p['operateur']}'.toUpperCase()}',
+                                    style: _MC.mono.copyWith(
+                                      fontSize: 11.5,
+                                      color: _MC.inkDim,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          McPanel(
+            title: 'MESSAGES',
+            child: _contenuSection(
+              _messagesFuture,
+              _rechargerMessages,
+              (msgs) => msgs.isEmpty
+                  ? const Text(
+                      '—',
+                      style: TextStyle(color: _MC.inkFaint, fontSize: 12),
+                    )
+                  : Column(
+                      children: [
+                        for (final msg in msgs)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  msg['sender_id'] == mission['client_id']
+                                      ? 'C'
+                                      : 'P',
+                                  style: _MC.mono.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color:
+                                        msg['sender_id'] == mission['client_id']
+                                        ? _MC.info
+                                        : _MC.warn,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${msg['body'] ?? ''}',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: _MC.inkDim,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }

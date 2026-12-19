@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/widgets/app_text_field.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
+import 'package:montotem/core/utils/action_guard.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 
@@ -111,6 +113,7 @@ class _AdminTariffsScreenState extends State<AdminTariffsScreen> {
   bool _chargement = true;
   bool _enregistrement = false;
   String? _erreur;
+  final ActionGuard _saveGuard = ActionGuard();
 
   @override
   void initState() {
@@ -151,16 +154,21 @@ class _AdminTariffsScreenState extends State<AdminTariffsScreen> {
         }
         _chargement = false;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _erreur = 'Impossible de charger les tarifs : $e';
+        _erreur = messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminTariffs',
+        );
         _chargement = false;
       });
     }
   }
 
   Future<void> _enregistrer() async {
+    if (!_saveGuard.tryAcquire()) return;
     setState(() {
       _enregistrement = true;
       _erreur = null;
@@ -191,25 +199,43 @@ class _AdminTariffsScreenState extends State<AdminTariffsScreen> {
           content: Text('Tarifs enregistrés. Appliqués immédiatement.'),
         ),
       );
-    } on PostgrestException catch (e) {
+    } on PostgrestException catch (error) {
       if (!mounted) return;
       setState(() => _enregistrement = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            e.message.contains('row-level security') ||
-                    e.message.contains('permission')
+            error.message.contains('row-level security') ||
+                    error.message.contains('permission')
                 ? 'Enregistrement refusé : seul le super_admin peut modifier '
                       'les tarifs.'
-                : 'Erreur : ${e.message}',
+                : messageErreurUtilisateur(
+                    context,
+                    error,
+                    source: 'AdminTariffsWrite',
+                    ecriture: true,
+                  ),
           ),
         ),
       );
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() => _enregistrement = false);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Erreur : $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            messageErreurUtilisateur(
+              context,
+              error,
+              source: 'AdminTariffsWrite',
+              ecriture: true,
+            ),
+          ),
+        ),
+      );
+    } finally {
+      _saveGuard.release();
+      if (mounted) setState(() => _enregistrement = false);
     }
   }
 

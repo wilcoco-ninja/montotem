@@ -5,6 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/security/protection_ecran.dart';
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/app_logger.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/auth/data/quick_auth_service.dart';
 import 'package:montotem/features/provider/data/pro_compte_service.dart';
@@ -79,17 +82,21 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
       _erreur = null;
     });
     try {
-      final etat = await _service.chargerEtat();
-      final delai = await _service.delaiTraitementHeures();
+      final etat = await _service.chargerEtat().timeout(appRequestTimeout);
+      final delai = await _service.delaiTraitementHeures().timeout(
+        appRequestTimeout,
+      );
       ProVisibiliteEtat? visibilite;
       try {
-        visibilite = await _service.visibiliteEtat(
-          niveauPanne: _niveauVisibilite,
+        visibilite = await _service
+            .visibiliteEtat(niveauPanne: _niveauVisibilite)
+            .timeout(appRequestTimeout);
+      } catch (error) {
+        AppLog.erreur(
+          'ProviderDossier',
+          'Chargement de la visibilité SOS indisponible',
+          error,
         );
-      } on ProCompteException catch (_) {
-        // Flag R7 fermé ou RPC indisponible : carte masquée, l'écran
-        // de dossier reste pleinement utilisable.
-        visibilite = null;
       }
       if (!mounted) return;
       setState(() {
@@ -97,8 +104,16 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
         _delaiHeures = delai;
         _visibilite = visibilite;
       });
-    } on ProCompteException catch (e) {
-      if (mounted) setState(() => _erreur = e.message);
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _erreur = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderDossier',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -109,11 +124,21 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
   Future<void> _changerNiveau(int niveau) async {
     setState(() => _niveauVisibilite = niveau);
     try {
-      final v = await _service.visibiliteEtat(niveauPanne: niveau);
+      final v = await _service
+          .visibiliteEtat(niveauPanne: niveau)
+          .timeout(appRequestTimeout);
       if (!mounted) return;
       setState(() => _visibilite = v);
-    } on ProCompteException catch (e) {
-      if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderDossierVisibility',
+          ),
+        );
+      }
     }
   }
 
@@ -165,12 +190,14 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await envoyer();
+      await envoyer().timeout(appRequestTimeout);
       if (!mounted) return;
       final code = await _demanderCode(titre, consigne);
       if (code == null || code.trim().isEmpty) return;
-      await verifier(code.trim());
-      final res = await _service.confirmerContact(canal);
+      await verifier(code.trim()).timeout(appRequestTimeout);
+      final res = await _service
+          .confirmerContact(canal)
+          .timeout(appRequestTimeout);
       if (!mounted) return;
       _msg(res.message);
       await _charger();
@@ -178,6 +205,17 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
       if (mounted) _msg(e.message);
     } on ProCompteException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderDossierContact',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -228,12 +266,23 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final res = await _service.soumettreDossier();
+      final res = await _service.soumettreDossier().timeout(appRequestTimeout);
       if (!mounted) return;
       _msg(res.message);
       await _charger();
     } on ProCompteException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderDossierWrite',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -248,18 +297,19 @@ class _ProviderDossierEtatScreenState extends State<ProviderDossierEtatScreen> {
       appBar: AppBar(title: const Text('Mon dossier d\'inscription')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _erreur != null
+          ? Center(
+              child: SingleChildScrollView(
+                child: ErrorState(message: _erreur!, onRetry: _charger),
+              ),
+            )
           : ContentWidth(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_erreur != null)
-                      SoftCard(
-                        color: scheme.surfaceContainerHighest,
-                        child: Text(_erreur!),
-                      )
-                    else if (!_etat.active)
+                    if (!_etat.active)
                       SoftCard(
                         child: Column(
                           children: [

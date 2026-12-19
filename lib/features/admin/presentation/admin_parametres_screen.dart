@@ -1,32 +1,33 @@
 // lib/features/admin/presentation/admin_parametres_screen.dart
 //
-// ParamÃ¨tres opÃ©rationnels (contrÃ´le backoffice) : rÃ¨gles du protocole
-// nuit et contenus de divertissement lÃ©ger (mini-sondages communautaires).
+// Paramètres opérationnels (contrôle backoffice) : règles du protocole
+// nuit et contenus de divertissement léger (mini-sondages communautaires).
 //
-// - Mode nuit : les heures vivent dans `app_config` (clÃ©s
+// - Mode nuit : les heures vivent dans `app_config` (clés
 //   `nuit_debut_heure` / `nuit_fin_heure`, migration 20261203000002) et
-//   s'Ã©crivent via le RPC admin `admin_set_config` (migration 063, audit
+//   s'écrivent via le RPC admin `admin_set_config` (migration 063, audit
 //   trail automatique CONFIG_MODIFIEE). L'application les charge au
-//   dÃ©marrage et `ModeNuit.regler` les applique Ã  tout le protocole.
-// - Sondages : crÃ©ation via `admin_sondage_creer` (dÃ©sactive l'actif),
-//   clÃ´ture via `admin_sondage_clore` ; le sondage visible cÃ´tÃ© client
+//   démarrage et `ModeNuit.regler` les applique à tout le protocole.
+// - Sondages : création via `admin_sondage_creer` (désactive l'actif),
+//   clôture via `admin_sondage_clore` ; le sondage visible côté client
 //   provient du RPC `sondage_actuel` (F-32).
 //
 // Les blagues et devinettes restent volontairement hors ligne (contenu
-// statique embarquÃ©, zÃ©ro octet rÃ©seau en attente) : elles ne se gÃ¨rent
-// pas depuis la console â€” ce choix est documentÃ© dans l'Ã©cran.
-
-import 'dart:developer' as developer;
+// statique embarqué, zéro octet réseau en attente) : elles ne se gèrent
+// pas depuis la console — ce choix est documenté dans l'écran.
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/state/machine_etats.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
+import 'package:montotem/core/utils/action_guard.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
-import 'package:montotem/features/admin/data/admin_request_timeout.dart';
 
 class AdminParametresScreen extends StatefulWidget {
   const AdminParametresScreen({super.key});
@@ -37,17 +38,23 @@ class AdminParametresScreen extends StatefulWidget {
 
 class _AdminParametresScreenState extends State<AdminParametresScreen> {
   final SupabaseClient _sb = Supabase.instance.client;
+  final ActionGuard _nightSaveGuard = ActionGuard();
+  final ActionGuard _pollCreateGuard = ActionGuard();
+  final ActionGuard _pollCloseGuard = ActionGuard();
 
-  // Mode nuit : valeurs chargÃ©es depuis app_config (dÃ©faut 21 â€“ 5).
+  // Mode nuit : valeurs chargées depuis app_config (défaut 21 – 5).
   int _debut = ModeNuit.debut;
   int _fin = ModeNuit.fin;
   bool _sauvegardeNuit = false;
+  bool _chargementNuit = true;
+  String? _erreurNuit;
 
   // Sondage actif (null = aucun).
   String? _sondageQuestion;
   List<String> _sondageOptions = const [];
   String? _sondageId;
   bool _chargementSondage = true;
+  String? _erreurSondage;
 
   final TextEditingController _question = TextEditingController();
   final List<TextEditingController> _options = [
@@ -81,35 +88,51 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
     ),
   );
 
-  // â€” Mode nuit ---------------------------------------------------------------
+  // — Mode nuit ---------------------------------------------------------------
 
   Future<void> _chargerNuit() async {
+    if (mounted) {
+      setState(() {
+        _chargementNuit = true;
+        _erreurNuit = null;
+      });
+    }
     try {
       final lignes = await _sb
           .from('app_config')
           .select('key, value_int')
           .inFilter('key', ['nuit_debut_heure', 'nuit_fin_heure'])
-          .timeout(adminRequestTimeout);
+          .timeout(appRequestTimeout);
       if (!mounted) return;
+      var debut = ModeNuit.debut;
+      var fin = ModeNuit.fin;
       for (final l in lignes) {
         final v = (l['value_int'] as num?)?.toInt();
         if (v == null) continue;
-        if (l['key'] == 'nuit_debut_heure') _debut = v;
-        if (l['key'] == 'nuit_fin_heure') _fin = v;
+        if (l['key'] == 'nuit_debut_heure') debut = v;
+        if (l['key'] == 'nuit_fin_heure') fin = v;
       }
-      if (mounted) setState(() {});
-    } catch (e, stackTrace) {
-      // Silencieux : les dÃ©fauts s'affichent.
-      developer.log(
-        'Lecture des paramÃ¨tres du protocole nuit impossible',
-        error: e,
-        stackTrace: stackTrace,
-        name: 'AdminParametresScreen',
-      );
+      if (mounted) {
+        setState(() {
+          _debut = debut;
+          _fin = fin;
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _erreurNuit =
+              '${context.tr('adminDefaultsNotLoaded')}\n'
+              '${messageErreurUtilisateur(context, error, source: 'AdminParametresNuit')}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _chargementNuit = false);
     }
   }
 
   Future<void> _enregistrerNuit() async {
+    if (!_nightSaveGuard.tryAcquire()) return;
     setState(() => _sauvegardeNuit = true);
     try {
       await _sb
@@ -118,10 +141,10 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
             params: {
               'p_key': 'nuit_debut_heure',
               'p_value_int': _debut,
-              'p_note': 'Protocole nuit : heure de dÃ©but (0-23)',
+              'p_note': 'Protocole nuit : heure de début (0-23)',
             },
           )
-          .timeout(adminRequestTimeout);
+          .timeout(appRequestTimeout);
       await _sb
           .rpc(
             'admin_set_config',
@@ -131,31 +154,46 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
               'p_note': 'Protocole nuit : heure de fin (0-23)',
             },
           )
-          .timeout(adminRequestTimeout);
+          .timeout(appRequestTimeout);
       ModeNuit.regler(_debut, _fin);
       if (!mounted) return;
       _msg(
-        'Mode nuit enregistrÃ© ($_debut h â€“ $_fin h). '
-        'AppliquÃ© aux applications au prochain dÃ©marrage.',
+        'Mode nuit enregistré ($_debut h – $_fin h). '
+        'Appliqué aux applications au prochain démarrage.',
       );
-    } catch (e) {
-      if (mounted) _msg('Enregistrement impossible : $e');
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'AdminParametresNuit',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
+      _nightSaveGuard.release();
       if (mounted) setState(() => _sauvegardeNuit = false);
     }
   }
 
-  // â€” Sondages ----------------------------------------------------------------
+  // — Sondages ----------------------------------------------------------------
 
   Future<void> _chargerSondage() async {
-    setState(() => _chargementSondage = true);
+    if (mounted) {
+      setState(() {
+        _chargementSondage = true;
+        _erreurSondage = null;
+      });
+    }
     try {
       final lignes = await _sb
           .from('fun_sondage')
           .select('id, question, actif, options:fun_sondage_option(libelle)')
           .order('created_at', ascending: false)
           .limit(1)
-          .timeout(adminRequestTimeout);
+          .timeout(appRequestTimeout);
       if (!mounted) return;
       if (lignes.isEmpty) {
         setState(() {
@@ -163,6 +201,7 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
           _sondageOptions = const [];
           _sondageId = null;
           _chargementSondage = false;
+          _erreurSondage = null;
         });
         return;
       }
@@ -176,15 +215,19 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
         _sondageOptions = opts;
         _sondageId = l['id'] == null ? null : '${l['id']}';
         _chargementSondage = false;
+        _erreurSondage = null;
       });
-    } catch (e, stackTrace) {
-      if (mounted) setState(() => _chargementSondage = false);
-      developer.log(
-        'Lecture du sondage admin impossible',
-        error: e,
-        stackTrace: stackTrace,
-        name: 'AdminParametresScreen',
-      );
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _chargementSondage = false;
+          _erreurSondage = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'AdminParametresSondage',
+          );
+        });
+      }
     }
   }
 
@@ -195,13 +238,14 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
         .where((s) => s.isNotEmpty)
         .toList();
     if (q.length < 6) {
-      _msg('La question doit faire au moins 6 caractÃ¨res.');
+      _msg('La question doit faire au moins 6 caractères.');
       return;
     }
     if (opts.length < 2) {
       _msg('Renseignez au moins deux options.');
       return;
     }
+    if (!_pollCreateGuard.tryAcquire()) return;
     setState(() => _creationSondage = true);
     try {
       await _sb
@@ -209,42 +253,63 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
             'admin_sondage_creer',
             params: {'p_question': q, 'p_options': opts},
           )
-          .timeout(adminRequestTimeout);
+          .timeout(appRequestTimeout);
       _question.clear();
       for (final c in _options) {
         c.clear();
       }
       if (!mounted) return;
-      _msg('Sondage publiÃ© : il s\'affiche chez les utilisateurs connectÃ©s.');
+      _msg('Sondage publié : il s\'affiche chez les utilisateurs connectés.');
       await _chargerSondage();
-    } catch (e) {
-      if (mounted) _msg('Publication impossible : $e');
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'AdminParametresSondage',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
+      _pollCreateGuard.release();
       if (mounted) setState(() => _creationSondage = false);
     }
   }
 
   Future<void> _cloreSondage() async {
     final id = _sondageId;
-    if (id == null) return;
+    if (id == null || !_pollCloseGuard.tryAcquire()) return;
     try {
       await _sb
           .rpc('admin_sondage_clore', params: {'p_id': id})
-          .timeout(adminRequestTimeout);
+          .timeout(appRequestTimeout);
       if (!mounted) return;
-      _msg('Sondage clÃ´turÃ©.');
+      _msg('Sondage clôturé.');
       await _chargerSondage();
-    } catch (e) {
-      if (mounted) _msg('ClÃ´ture impossible : $e');
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'AdminParametresCloture',
+            ecriture: true,
+          ),
+        );
+      }
+    } finally {
+      _pollCloseGuard.release();
     }
   }
 
-  // â€” UI ----------------------------------------------------------------------
+  // — UI ----------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('ParamÃ¨tres opÃ©rationnels')),
+      appBar: AppBar(title: const Text('Paramètres opérationnels')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
@@ -265,9 +330,9 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Blagues et devinettes sont embarquÃ©es dans l\'application '
+                    'Blagues et devinettes sont embarquées dans l\'application '
                     'et fonctionnent hors ligne : elles ne se modifient pas '
-                    'ici. Chaque changement de paramÃ¨tre est consignÃ© dans le '
+                    'ici. Chaque changement de paramètre est consigné dans le '
                     'journal d\'audit (admin_audit_log).',
                     style: TextStyle(
                       fontSize: 13.5,
@@ -289,45 +354,52 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(Icons.dark_mode_rounded, color: AppTheme.primaryColor),
-              const SizedBox(width: 10),
-              const Expanded(
+              Icon(Icons.dark_mode_rounded, color: AppTheme.primaryColor),
+              SizedBox(width: 10),
+              Expanded(
                 child: Text(
                   'Protocole nuit',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                 ),
               ),
-              Text(
-                'actuel : ${ModeNuit.debut} h â€“ ${ModeNuit.fin} h',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: context.textSecondary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            'FenÃªtre active (elle couvre normalement minuit) : pendant ces '
-            'heures, la position peut Ãªtre partagÃ©e en direct, le SOS '
-            'dÃ©marre d\'un geste et seuls les dÃ©panneurs vÃ©rifiÃ©s sont '
-            'proposÃ©s.',
-            style: TextStyle(fontSize: 14, color: context.textSecondary),
-          ),
-          const SizedBox(height: 14),
-          _selecteurHeure('Heure de dÃ©but', _debut, (v) => _debut = v),
-          const SizedBox(height: 10),
-          _selecteurHeure('Heure de fin', _fin, (v) => _fin = v),
-          const SizedBox(height: 14),
-          AppButton(
-            label: 'Enregistrer les rÃ¨gles du mode nuit',
-            icon: Icons.save_outlined,
-            loading: _sauvegardeNuit,
-            onPressed: _enregistrerNuit,
-          ),
+          if (_chargementNuit)
+            const Center(child: CircularProgressIndicator())
+          else if (_erreurNuit != null)
+            ErrorState(message: _erreurNuit!, onRetry: _chargerNuit)
+          else ...[
+            Text(
+              'actuel : $_debut h – $_fin h',
+              style: TextStyle(
+                fontSize: 13,
+                color: context.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Fenêtre active (elle couvre normalement minuit) : pendant ces '
+              'heures, la position peut être partagée en direct, le SOS '
+              'démarre d\'un geste et seuls les dépanneurs vérifiés sont '
+              'proposés.',
+              style: TextStyle(fontSize: 14, color: context.textSecondary),
+            ),
+            const SizedBox(height: 14),
+            _selecteurHeure('Heure de début', _debut, (v) => _debut = v),
+            const SizedBox(height: 10),
+            _selecteurHeure('Heure de fin', _fin, (v) => _fin = v),
+            const SizedBox(height: 14),
+            AppButton(
+              label: 'Enregistrer les règles du mode nuit',
+              icon: Icons.save_outlined,
+              loading: _sauvegardeNuit,
+              onPressed: _enregistrerNuit,
+            ),
+          ],
         ],
       ),
     );
@@ -338,7 +410,7 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
       children: [
         Expanded(child: Text(libelle, style: const TextStyle(fontSize: 15))),
         IconButton(
-          tooltip: 'Une heure plus tÃ´t',
+          tooltip: 'Une heure plus tôt',
           icon: const Icon(Icons.remove_circle_outline_rounded),
           onPressed: valeur <= 0
               ? null
@@ -387,6 +459,8 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
               padding: EdgeInsets.all(8),
               child: Center(child: CircularProgressIndicator()),
             )
+          else if (_erreurSondage != null)
+            ErrorState(message: _erreurSondage!, onRetry: _chargerSondage)
           else if (_sondageQuestion == null)
             Text(
               'Aucun sondage pour le moment.',
@@ -415,7 +489,7 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
             ),
             const SizedBox(height: 10),
             AppButton(
-              label: 'ClÃ´turer ce sondage',
+              label: 'Clôturer ce sondage',
               icon: Icons.lock_outline_rounded,
               variant: AppButtonVariant.secondary,
               onPressed: _cloreSondage,
@@ -428,7 +502,7 @@ class _AdminParametresScreenState extends State<AdminParametresScreen> {
           ),
           const SizedBox(height: 10),
           AppTextField(
-            label: 'Question (6 Ã  200 caractÃ¨res)',
+            label: 'Question (6 à 200 caractères)',
             icon: Icons.help_outline_rounded,
             controller: _question,
             maxLength: 200,

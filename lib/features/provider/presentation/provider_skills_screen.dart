@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/features/provider/data/provider_skills_service.dart';
 
 /// Compétences libres : le prestataire écrit lui-même ses spécialités,
@@ -33,6 +37,7 @@ class _ProviderSkillsScreenState extends State<ProviderSkillsScreen> {
   List<ProviderSkill> _skills = [];
   bool _loading = true;
   bool _busy = false;
+  String? _loadError;
 
   @override
   void initState() {
@@ -50,12 +55,30 @@ class _ProviderSkillsScreenState extends State<ProviderSkillsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   Future<void> _charger() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
     try {
-      final data = await _service.lister();
+      final data = await _service.lister().timeout(appRequestTimeout);
       if (!mounted) return;
       setState(() => _skills = data);
     } on SkillException catch (e) {
-      if (mounted) _msg(e.message);
+      AppLog.erreur(
+        'ProviderSkills',
+        'Chargement des compétences impossible',
+        e,
+      );
+      if (mounted) setState(() => _loadError = e.message);
+    } catch (error) {
+      AppLog.erreur(
+        'ProviderSkills',
+        'Chargement des compétences impossible',
+        error,
+      );
+      if (mounted) setState(() => _loadError = context.tr('loadError'));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -69,22 +92,48 @@ class _ProviderSkillsScreenState extends State<ProviderSkillsScreen> {
     }
     setState(() => _busy = true);
     try {
-      await _service.ajouter(texte);
+      await _service.ajouter(texte).timeout(appRequestTimeout);
       _controller.clear();
       await _charger();
     } on SkillException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderSkillsWrite',
+            ecriture: true,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _supprimer(ProviderSkill s) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      await _service.supprimer(s.id);
+      await _service.supprimer(s.id).timeout(appRequestTimeout);
       await _charger();
     } on SkillException catch (e) {
       if (mounted) _msg(e.message);
+    } catch (error) {
+      if (mounted) {
+        _msg(
+          messageErreurUtilisateur(
+            context,
+            error,
+            source: 'ProviderSkillsDelete',
+            ecriture: true,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -98,6 +147,12 @@ class _ProviderSkillsScreenState extends State<ProviderSkillsScreen> {
       appBar: AppBar(title: const Text('Mes compétences')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
+          : _loadError != null
+          ? Center(
+              child: SingleChildScrollView(
+                child: ErrorState(message: _loadError!, onRetry: _charger),
+              ),
+            )
           : ContentWidth(
               maxWidth: 640,
               child: ListView(

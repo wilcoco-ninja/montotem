@@ -7,12 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/features/provider/data/provider_identity_service.dart'
     show libelleDocument;
 import 'package:montotem/features/admin/data/admin_service.dart';
 
-/// Ã‰cran de production pour la validation et l'audit des dossiers prestataires.
+/// Écran de production pour la validation et l'audit des dossiers prestataires.
 class AdminProvidersScreen extends StatefulWidget {
   const AdminProvidersScreen({super.key});
 
@@ -71,10 +72,14 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
         _isRefreshing = false;
         _errorMessage = null;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Ã‰chec du chargement des prestataires : $e';
+        _errorMessage = messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminProviders',
+        );
         _isLoading = false;
         _isRefreshing = false;
       });
@@ -109,10 +114,19 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
     setState(() => _actionEnCoursId = id);
     try {
       await _adminService.approuverPrestataire(id);
-      _afficherMessage('Dossier de $nom approuvÃ© avec succÃ¨s.');
+      _afficherMessage('Dossier de $nom approuvé avec succès.');
       await _chargerDonnees(silencieux: true);
-    } catch (e) {
-      _afficherMessage('Erreur lors de lâ€™approbation : $e', erreur: true);
+    } catch (error) {
+      if (!mounted) return;
+      _afficherMessage(
+        messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminProvidersApproval',
+          ecriture: true,
+        ),
+        erreur: true,
+      );
     } finally {
       if (mounted) setState(() => _actionEnCoursId = null);
     }
@@ -143,7 +157,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
               maxLines: 3,
               decoration: const InputDecoration(
                 labelText: 'Motif obligatoire',
-                hintText: 'Ex. : identitÃ© ou justificatif non conforme',
+                hintText: 'Ex. : identité ou justificatif non conforme',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -167,7 +181,9 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
     controller.dispose();
 
     if (motif == null || motif.isEmpty) {
-      if (mounted) _afficherMessage('Indiquez un motif de rejet.', erreur: true);
+      if (mounted) {
+        _afficherMessage('Indiquez un motif de rejet.', erreur: true);
+      }
       return;
     }
     if (!mounted) return;
@@ -175,10 +191,19 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
     setState(() => _actionEnCoursId = id);
     try {
       await _adminService.rejeterPrestataire(id, motif: motif);
-      _afficherMessage('Dossier de $nom rejetÃ©.', erreur: true);
+      _afficherMessage('Dossier de $nom rejeté.', erreur: true);
       await _chargerDonnees(silencieux: true);
-    } catch (e) {
-      _afficherMessage('Erreur : $e', erreur: true);
+    } catch (error) {
+      if (!mounted) return;
+      _afficherMessage(
+        messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminProvidersAction',
+          ecriture: true,
+        ),
+        erreur: true,
+      );
     } finally {
       if (mounted) setState(() => _actionEnCoursId = null);
     }
@@ -199,23 +224,23 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
       appBar: AppBar(
         title: const Text('Gestion des Prestataires'),
         actions: [
-          // Poste Â« Responsable Partenaires Â» (phase R5) : piÃ¨ces
-          // justificatives et propositions de rÃ©fÃ©rentiel.
+          // Poste « Responsable Partenaires » (phase R5) : pièces
+          // justificatives et propositions de référentiel.
           IconButton(
             icon: const Icon(Icons.badge_outlined),
-            tooltip: 'PiÃ¨ces Ã  vÃ©rifier',
+            tooltip: 'Pièces à vérifier',
             onPressed: () => context.push('/admin/partenaires/pieces'),
           ),
           IconButton(
             icon: const Icon(Icons.rule_rounded),
-            tooltip: 'Propositions de rÃ©fÃ©rentiel',
+            tooltip: 'Propositions de référentiel',
             onPressed: () => context.push('/admin/partenaires/propositions'),
           ),
-          // R6 (G) : lieux de travail Ã  vÃ©rifier (mÃªmes filtres/audit que
-          // les piÃ¨ces).
+          // R6 (G) : lieux de travail à vérifier (mêmes filtres/audit que
+          // les pièces).
           IconButton(
             icon: const Icon(Icons.place_outlined),
-            tooltip: 'Lieux de travail Ã  vÃ©rifier',
+            tooltip: 'Lieux de travail à vérifier',
             onPressed: () => context.push('/admin/partenaires/lieux'),
           ),
           const SizedBox(width: 8),
@@ -278,8 +303,8 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
               icon: Icons.verified_user_outlined,
               title: _pendingOnly
                   ? 'Aucun dossier en attente'
-                  : 'Aucun prestataire enregistrÃ©',
-              message: 'Les inscriptions de prestataires sâ€™afficheront ici en temps rÃ©el.',
+                  : 'Aucun prestataire enregistré',
+              message: 'Les inscriptions de prestataires s’afficheront ici en temps réel.',
             ),
           ],
         ),
@@ -374,7 +399,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  metier.isNotEmpty ? metier : 'MÃ©tier non spÃ©cifiÃ©',
+                  metier.isNotEmpty ? metier : 'Métier non spécifié',
                   style: TextStyle(
                     color: onSurface.withValues(alpha: 0.7),
                     fontSize: 13.5,
@@ -392,7 +417,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                   ),
                 const SizedBox(height: 8),
                 StatusPill(
-                  label: isApproved ? 'ApprouvÃ©' : 'En attente de validation',
+                  label: isApproved ? 'Approuvé' : 'En attente de validation',
                   color: isApproved ? scheme.secondary : scheme.error,
                   icon: isApproved
                       ? Icons.verified_rounded
@@ -471,8 +496,8 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
     if (checks is! Map || checks.isEmpty) return '';
     const noms = {
       'selfie': 'Visage',
-      'recto': 'PiÃ¨ce dâ€™identitÃ© (recto)',
-      'verso': 'PiÃ¨ce dâ€™identitÃ© (verso)',
+      'recto': 'Pièce d’identité (recto)',
+      'verso': 'Pièce d’identité (verso)',
       'garage': 'Garage / Atelier',
     };
     final lignes = <String>[];
@@ -481,8 +506,8 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
       if (c is! Map) continue;
       final visages = c['faces'] == null ? '' : ', visages : ${c['faces']}';
       lignes.add(
-        '${e.value} : nettetÃ© ${c['sharpness'] ?? '-'}, '
-        'luminositÃ© ${c['brightness'] ?? '-'}$visages',
+        '${e.value} : netteté ${c['sharpness'] ?? '-'}, '
+        'luminosité ${c['brightness'] ?? '-'}$visages',
       );
     }
     return lignes.join('\n');
@@ -519,9 +544,9 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
         kind == 'tricycle_passenger' ||
         kind == 'tricycle_fret';
     final libelleLieu = switch (kind) {
-      'zemidjan' => 'VÃ©hicule (moto)',
-      'tricycle_passenger' => 'VÃ©hicule (cloboto)',
-      'tricycle_fret' => 'VÃ©hicule (kloboto)',
+      'zemidjan' => 'Véhicule (moto)',
+      'tricycle_passenger' => 'Véhicule (cloboto)',
+      'tricycle_fret' => 'Véhicule (kloboto)',
       'station' => 'Station-service',
       'garage' => 'Garage',
       _ => 'Atelier',
@@ -559,7 +584,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: StatusPill(
-                    label: isApproved ? 'ApprouvÃ©' : 'En attente',
+                    label: isApproved ? 'Approuvé' : 'En attente',
                     color: isApproved ? scheme.secondary : scheme.error,
                     icon: isApproved
                         ? Icons.verified_rounded
@@ -572,12 +597,12 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                   const SectionTitle('Visage (selfie du dossier)'),
                   _blocImage(photoSelfie, 200, 'Selfie introuvable'),
                 ],
-                const SectionTitle('PiÃ¨ce dâ€™identitÃ© officielle'),
+                const SectionTitle('Pièce d’identité officielle'),
                 if (!identiteComplete)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Attention : Le dossier dâ€™identitÃ© nâ€™est pas complÃ¨tement soumis.',
+                      'Attention : Le dossier d’identité n’est pas complètement soumis.',
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
@@ -587,12 +612,12 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                   ),
                 InfoRow(
                   icon: Icons.badge_outlined,
-                  label: 'Type de piÃ¨ce',
+                  label: 'Type de pièce',
                   value: docType == null ? '' : libelleDocument(docType),
                 ),
                 InfoRow(
                   icon: Icons.pin_outlined,
-                  label: 'NumÃ©ro',
+                  label: 'Numéro',
                   value: docNumero,
                 ),
                 const SizedBox(height: 8),
@@ -602,16 +627,16 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                   _blocImage(photoCniVerso, 200, 'Verso introuvable'),
                 ],
                 SectionTitle(
-                  estConducteur ? 'Photo du vÃ©hicule' : 'Lieu de travail',
+                  estConducteur ? 'Photo du véhicule' : 'Lieu de travail',
                 ),
                 _blocImage(
                   photoGarage,
                   180,
-                  'Photo du vÃ©hicule ou de l\'atelier indisponible',
+                  'Photo du véhicule ou de l\'atelier indisponible',
                 ),
                 InfoRow(
                   icon: Icons.travel_explore_outlined,
-                  label: 'Lieu photographiÃ©',
+                  label: 'Lieu photographié',
                   value: libelleLieu,
                 ),
                 InfoRow(
@@ -626,7 +651,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                     style: const TextStyle(fontSize: 14, height: 1.45),
                   ),
                 ],
-                const SectionTitle('Informations gÃ©nÃ©rales'),
+                const SectionTitle('Informations générales'),
                 InfoRow(
                   icon: Icons.person_outline,
                   label: 'Nom complet',
@@ -634,7 +659,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                 ),
                 InfoRow(
                   icon: Icons.phone_outlined,
-                  label: 'TÃ©lÃ©phone',
+                  label: 'Téléphone',
                   value: phone,
                 ),
                 InfoRow(
@@ -644,7 +669,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                 ),
                 InfoRow(
                   icon: Icons.build_outlined,
-                  label: 'MÃ©tier',
+                  label: 'Métier',
                   value: metier,
                 ),
                 if (kind != null)
@@ -652,12 +677,12 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                     icon: Icons.category_outlined,
                     label: 'Type de profil',
                     value: switch (kind) {
-                      'zemidjan' => 'ZÃ©midjan (moto-taxi)',
+                      'zemidjan' => 'Zémidjan (moto-taxi)',
                       'tricycle_passenger' => 'Cloboto (tricycle passagers)',
                       'tricycle_fret' => 'Kloboto (tricycle colis)',
-                      'mecanicien' => 'MÃ©canicien',
+                      'mecanicien' => 'Mécanicien',
                       'vulcanisateur' => 'Vulcanisateur',
-                      'electricien' => 'Ã‰lectricien',
+                      'electricien' => 'Électricien',
                       'garage' => 'Garage',
                       'station' => 'Station-service',
                       _ => kind,
@@ -665,7 +690,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                   ),
                 InfoRow(
                   icon: Icons.store_outlined,
-                  label: 'Nom affichÃ©',
+                  label: 'Nom affiché',
                   value: businessName,
                 ),
                 InfoRow(
@@ -675,13 +700,13 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                 ),
                 InfoRow(
                   icon: Icons.badge_outlined,
-                  label: 'NumÃ©ro IFU',
+                  label: 'Numéro IFU',
                   value: ifu,
                 ),
                 if (lat != null && lng != null)
                   InfoRow(
                     icon: Icons.place_outlined,
-                    label: 'CoordonnÃ©es GPS',
+                    label: 'Coordonnées GPS',
                     value:
                         '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
                   ),
@@ -715,7 +740,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                   )
                 else
                   AppButton(
-                    label: 'RÃ©voquer lâ€™approbation',
+                    label: 'Révoquer l’approbation',
                     icon: Icons.block_rounded,
                     variant: AppButtonVariant.danger,
                     onPressed: () async {
@@ -725,7 +750,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                   ),
                 const SizedBox(height: 8),
                 AppButton(
-                  label: 'Voir le stock de piÃ¨ces',
+                  label: 'Voir le stock de pièces',
                   icon: Icons.inventory_2_outlined,
                   variant: AppButtonVariant.text,
                   onPressed: () {
@@ -738,7 +763,7 @@ class _AdminProvidersScreenState extends State<AdminProvidersScreen> {
                 ),
                 AppButton(
                   label: phone.isEmpty
-                      ? 'TÃ©lÃ©phone indisponible'
+                      ? 'Téléphone indisponible'
                       : 'Appeler $phone',
                   icon: Icons.call_outlined,
                   variant: AppButtonVariant.text,

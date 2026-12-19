@@ -10,7 +10,7 @@ import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/explication_permission.dart';
 import 'package:montotem/features/provider/data/image_quality_service.dart';
 
-/// Photo avec contrÃ´le de qualitÃ© immÃ©diat et consignes en gros caractÃ¨res.
+/// Photo avec contrôle de qualité immédiat et consignes en gros caractères.
 class VerifiedPhotoField extends StatefulWidget {
   const VerifiedPhotoField({
     super.key,
@@ -31,7 +31,7 @@ class VerifiedPhotoField extends StatefulWidget {
   final Future<PhotoCheck> Function(Uint8List bytes) analyser;
   final ValueChanged<VerifiedPhoto?> onChanged;
 
-  /// Pas de galerie (photo du visage) : Ã©vite l'envoi d'une photo d'un tiers.
+  /// Pas de galerie (photo du visage) : évite l'envoi d'une photo d'un tiers.
   final bool cameraOnly;
   final bool frontCamera;
 
@@ -44,9 +44,9 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
 
   Future<bool> _expliquerPermission() => afficherExplicationPermission(
     context,
-    'MonTotem photographie votre visage et vos piÃ¨ces pour vÃ©rifier votre '
-    'identitÃ© de prestataire. Autorisez la camÃ©ra pour continuer ; les '
-    'photos ne sont visibles que par vous et notre Ã©quipe de vÃ©rification.',
+    'MonTotem photographie votre visage et vos pièces pour vérifier votre '
+    'identité de prestataire. Autorisez la caméra pour continuer ; les '
+    'photos ne sont visibles que par vous et notre équipe de vérification.',
   );
 
   Future<void> _prendre(SourcePhoto source) async {
@@ -69,15 +69,15 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
       }
     } on PhotoPermissionException catch (e) {
       message = e.etat == EtatPermissionPhoto.refusDefinitif
-          ? "L'accÃ¨s Ã  la camÃ©ra est refusÃ© dÃ©finitivement. Autorisez-le dans "
-                'les rÃ©glages du tÃ©lÃ©phone pour continuer.'
-          : "L'accÃ¨s Ã  la camÃ©ra est nÃ©cessaire pour vÃ©rifier votre "
-                'identitÃ©. RÃ©essayez.';
+          ? "L'accès à la caméra est refusé définitivement. Autorisez-le dans "
+                'les réglages du téléphone pour continuer.'
+          : "L'accès à la caméra est nécessaire pour vérifier votre "
+                'identité. Réessayez.';
       reglages = e.etat == EtatPermissionPhoto.refusDefinitif;
     } on PhotoException catch (e) {
       message = e.message;
     } catch (e) {
-      message = 'Impossible de charger la photo. RÃ©essayez.';
+      message = 'Impossible de charger la photo. Réessayez.';
     } finally {
       if (mounted) setState(() => _analyse = false);
     }
@@ -88,7 +88,7 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
         duration: const Duration(seconds: 4),
         action: reglages
             ? SnackBarAction(
-                label: 'Ouvrir les rÃ©glages',
+                label: 'Ouvrir les réglages',
                 onPressed: () =>
                     unawaited(PhotoService.instance.ouvrirReglages()),
               )
@@ -140,7 +140,7 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
                         CircularProgressIndicator(),
                         SizedBox(height: 12),
                         Text(
-                          'Analyse de la photoâ€¦',
+                          'Analyse de la photo…',
                           style: TextStyle(fontSize: 16),
                         ),
                       ],
@@ -215,7 +215,7 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Photo de bonne qualitÃ©',
+                  'Photo de bonne qualité',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -229,7 +229,7 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
             const Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
-                'Le visage sera contrÃ´lÃ© par notre Ã©quipe.',
+                'Le visage sera contrôlé par notre équipe.',
                 style: TextStyle(fontSize: 15),
               ),
             ),
@@ -247,7 +247,7 @@ class _VerifiedPhotoFieldState extends State<VerifiedPhotoField> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Photo Ã  refaire',
+            'Photo à refaire',
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,

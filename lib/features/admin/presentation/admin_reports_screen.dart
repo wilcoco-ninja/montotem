@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/features/requests/domain/report_motifs.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
@@ -64,11 +65,15 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
         _isRefreshing = false;
         _error = null;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
       if (_items.isEmpty) {
         setState(() {
-          _error = '$e'.replaceFirst('Exception: ', '');
+          _error = messageErreurUtilisateur(
+            context,
+            error,
+            source: 'AdminReports',
+          );
           _loading = false;
         });
       } else {
@@ -137,10 +142,9 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
               ),
             ),
             FilledButton(
-              onPressed:
-                  suspendre && controller.text.trim().length < 5
-                      ? null
-                      : () => Navigator.pop(ctx, controller.text.trim()),
+              onPressed: suspendre && controller.text.trim().length < 5
+                  ? null
+                  : () => Navigator.pop(ctx, controller.text.trim()),
               style: FilledButton.styleFrom(
                 backgroundColor: suspendre
                     ? Theme.of(ctx).colorScheme.error
@@ -173,8 +177,17 @@ class _AdminReportsScreenState extends State<AdminReportsScreen>
             : 'Statut du signalement mis à jour.',
       );
       await _chargerDonnees(silencieux: true);
-    } catch (e) {
-      _afficherMessage('$e'.replaceFirst('Exception: ', ''), erreur: true);
+    } catch (error) {
+      if (!mounted) return;
+      _afficherMessage(
+        messageErreurUtilisateur(
+          context,
+          error,
+          source: 'AdminReportsAction',
+          ecriture: true,
+        ),
+        erreur: true,
+      );
     } finally {
       if (mounted) setState(() => _busyId = null);
     }

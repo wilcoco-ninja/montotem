@@ -11,20 +11,20 @@ import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/explication_permission.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
 
-/// Ã‰cran Â« Ajouter un justificatif Â» (phase R3, point 2).
+/// Écran « Ajouter un justificatif » (phase R3, point 2).
 ///
 /// - Choisir le type dans la liste officielle (`justificatif_type`) ;
-/// - Prendre une photo (appareil photo) OU choisir dans la galerie â€” deux
-///   actions distinctes â€” ou joindre un fichier (image, PDF, Word, texte) ;
+/// - Prendre une photo (appareil photo) OU choisir dans la galerie — deux
+///   actions distinctes — ou joindre un fichier (image, PDF, Word, texte) ;
 /// - Progression pendant l'envoi ;
 /// - Hors-ligne : passage par l'outbox idempotente (client_request_id).
 ///
-/// Types interdits (SVG, HTML, exÃ©cutables...) refusÃ©s cÃ´tÃ© client AVANT
-/// l'envoi ; le serveur revÃ©rifie tout.
+/// Types interdits (SVG, HTML, exécutables...) refusés côté client AVANT
+/// l'envoi ; le serveur revérifie tout.
 class ProviderJustificatifAjoutScreen extends StatefulWidget {
   const ProviderJustificatifAjoutScreen({super.key, this.service});
 
-  /// InjectÃ© pour les tests (dÃ©faut : le vrai service Supabase).
+  /// Injecté pour les tests (défaut : le vrai service Supabase).
   final ProDocumentsService? service;
 
   @override
@@ -76,11 +76,11 @@ class _ProviderJustificatifAjoutScreenState
     }
   }
 
-  /// Prendre une photo avec l'appareil photo â€” compression et permissions
-  /// dÃ©lÃ©guÃ©es Ã  [PhotoService].
+  /// Prendre une photo avec l'appareil photo — compression et permissions
+  /// déléguées à [PhotoService].
   Future<void> _prendrePhoto() => _choisirPhoto(SourcePhoto.appareil);
 
-  /// Choisir une image dans la galerie â€” choix distinct de l'appareil photo.
+  /// Choisir une image dans la galerie — choix distinct de l'appareil photo.
   Future<void> _choisirGalerie() => _choisirPhoto(SourcePhoto.galerie);
 
   Future<void> _choisirPhoto(SourcePhoto source) async {
@@ -93,33 +93,33 @@ class _ProviderJustificatifAjoutScreenState
         source: source,
         confirmerDemande: () => afficherExplicationPermission(
           context,
-          'Votre justificatif est photographiÃ© avec la camÃ©ra ou choisi dans '
+          'Votre justificatif est photographié avec la caméra ou choisi dans '
           'votre galerie. MonTotem a besoin de votre autorisation pour y '
-          'accÃ©der ; le document n\'est visible que de vous et de notre '
-          'Ã©quipe de vÃ©rification.',
+          'accéder ; le document n\'est visible que de vous et de notre '
+          'équipe de vérification.',
         ),
       );
     } on PhotoPermissionException catch (e) {
       message = e.etat == EtatPermissionPhoto.refusDefinitif
-          ? "L'accÃ¨s est refusÃ© dÃ©finitivement. Autorisez-le dans les "
-                'rÃ©glages du tÃ©lÃ©phone pour continuer.'
-          : "L'accÃ¨s est nÃ©cessaire pour choisir une photo. RÃ©essayez.";
+          ? "L'accès est refusé définitivement. Autorisez-le dans les "
+                'réglages du téléphone pour continuer.'
+          : "L'accès est nécessaire pour choisir une photo. Réessayez.";
       reglages = e.etat == EtatPermissionPhoto.refusDefinitif;
     } on PhotoException catch (e) {
       message = e.message;
     } catch (_) {
-      message = 'Impossible de charger la photo. Veuillez rÃ©essayer.';
+      message = 'Impossible de charger la photo. Veuillez réessayer.';
     }
     if (!mounted) return;
     if (reglages) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
-            'Autorisez la camÃ©ra dans les rÃ©glages du tÃ©lÃ©phone pour '
+            'Autorisez la caméra dans les réglages du téléphone pour '
             'continuer.',
           ),
           action: SnackBarAction(
-            label: 'Ouvrir les rÃ©glages',
+            label: 'Ouvrir les réglages',
             onPressed: () => unawaited(PhotoService.instance.ouvrirReglages()),
           ),
         ),
@@ -138,7 +138,7 @@ class _ProviderJustificatifAjoutScreenState
   }
 
   /// Choisir un document (PDF, Word, texte ou image) dans le stockage du
-  /// tÃ©lÃ©phone â€” pour les diplÃ´mes et attestations numÃ©riques.
+  /// téléphone — pour les diplômes et attestations numériques.
   Future<void> _choisirDocument() async {
     if (_envoi) return;
     try {
@@ -155,13 +155,13 @@ class _ProviderJustificatifAjoutScreenState
           'webp',
         ],
       );
-      if (f == null) return; // sÃ©lection annulÃ©e
+      if (f == null) return; // sélection annulée
       final bytes = await f.readAsBytes();
       if (!mounted) return;
-      // Refus immÃ©diat des types interdits (le serveur revÃ©rifie).
+      // Refus immédiat des types interdits (le serveur revérifie).
       if (TypeFichierPro.depuisNom(f.name) == null) {
         _msg(
-          'Type de fichier non autorisÃ© : joignez une image (JPEG, PNG, '
+          'Type de fichier non autorisé : joignez une image (JPEG, PNG, '
           'WebP), un PDF, un document Word ou un fichier texte.',
         );
         return;
@@ -185,7 +185,7 @@ class _ProviderJustificatifAjoutScreenState
       return;
     }
     setState(() => _envoi = true);
-    // Progression indÃ©terminÃ©e rÃ©guliÃ¨re pendant l'envoi.
+    // Progression indéterminée régulière pendant l'envoi.
     const pas = Duration(milliseconds: 300);
     var tic = 0;
     Timer.periodic(pas, (t) {
@@ -230,8 +230,8 @@ class _ProviderJustificatifAjoutScreenState
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 children: [
                   Text(
-                    'Un diplÃ´me n\'est jamais obligatoire â€” mais il fait '
-                    'reconnaÃ®tre votre savoir-faire plus vite par les clients.',
+                    'Un diplôme n\'est jamais obligatoire — mais il fait '
+                    'reconnaître votre savoir-faire plus vite par les clients.',
                     style: TextStyle(fontSize: 16, height: 1.5, color: muted),
                   ),
                   const SizedBox(height: 16),
@@ -258,7 +258,7 @@ class _ProviderJustificatifAjoutScreenState
                   ),
                   const SizedBox(height: 20),
 
-                  // 2. Fichier : photo (camÃ©ra), galerie ou document â€” deux
+                  // 2. Fichier : photo (caméra), galerie ou document — deux
                   //    actions distinctes pour la photo et la galerie.
                   Row(
                     children: [
@@ -290,13 +290,13 @@ class _ProviderJustificatifAjoutScreenState
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Formats acceptÃ©s : images (JPEG, PNG, WebP), PDF, Word, '
-                    'texte â€” 10 Mo maximum.',
+                    'Formats acceptés : images (JPEG, PNG, WebP), PDF, Word, '
+                    'texte — 10 Mo maximum.',
                     style: TextStyle(fontSize: 14, height: 1.4, color: muted),
                   ),
                   const SizedBox(height: 16),
 
-                  // AperÃ§u + progression.
+                  // Aperçu + progression.
                   if (_bytes != null) ...[
                     Card(
                       child: Padding(
@@ -341,7 +341,7 @@ class _ProviderJustificatifAjoutScreenState
                                   height: 60,
                                   child: Center(
                                     child: Text(
-                                      'AperÃ§u indisponible (document)',
+                                      'Aperçu indisponible (document)',
                                     ),
                                   ),
                                 ),
@@ -357,7 +357,7 @@ class _ProviderJustificatifAjoutScreenState
                     LinearProgressIndicator(value: _progression),
                     const SizedBox(height: 6),
                     Text(
-                      'Envoi en coursâ€¦',
+                      'Envoi en cours…',
                       style: TextStyle(fontSize: 15, color: muted),
                     ),
                   ],

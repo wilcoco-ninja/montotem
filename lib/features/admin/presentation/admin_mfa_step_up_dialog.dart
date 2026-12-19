@@ -56,38 +56,41 @@ class _AdminMfaStepUpDialogState extends State<AdminMfaStepUpDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
     title: const Text('Vérification TOTP requise'),
-    content: SizedBox(
-      width: 420,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Confirmez votre identité avec le code actuel de votre application '
-            'd’authentification pour reprendre cette action.',
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _codeController,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            onSubmitted: (_) => _verifier(),
-            decoration: const InputDecoration(
-              labelText: 'Code TOTP à 6 chiffres',
-              counterText: '',
-              border: OutlineInputBorder(),
+    content: SingleChildScrollView(
+      child: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Confirmez votre identité avec le code actuel de votre application '
+              'd’authentification pour reprendre cette action.',
             ),
-          ),
-          if (_erreur != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _erreur!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _codeController,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              onSubmitted: (_) => _verifier(),
+              decoration: const InputDecoration(
+                labelText: 'Code TOTP à 6 chiffres',
+                counterText: '',
+                border: OutlineInputBorder(),
+              ),
             ),
+            if (_erreur != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _erreur!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     ),
     actions: [

@@ -15,8 +15,8 @@ const _libellesVehicules = {
   'camion': 'Camion',
 };
 
-/// Fiche dÃ©tail d'un prestataire (visiteurs inclus) : services, grille
-/// tarifaire, frais de dÃ©placement estimÃ©s, itinÃ©raire. Contacter et Prendre
+/// Fiche détail d'un prestataire (visiteurs inclus) : services, grille
+/// tarifaire, frais de déplacement estimés, itinéraire. Contacter et Prendre
 /// RDV passent par [requireAuth].
 class ProviderDetailSheet extends StatefulWidget {
   const ProviderDetailSheet({
@@ -28,7 +28,7 @@ class ProviderDetailSheet extends StatefulWidget {
 
   final Prestataire prestataire;
 
-  /// Distance Ã  vol d'oiseau entre le client et le prestataire.
+  /// Distance à vol d'oiseau entre le client et le prestataire.
   final double distanceKm;
   final VoidCallback onItineraire;
 
@@ -125,7 +125,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                         : context.textTertiary,
                   ),
                   StatusPill(
-                    label: 'â‰ˆ ${widget.distanceKm.toStringAsFixed(1)} km',
+                    label: '≈ ${widget.distanceKm.toStringAsFixed(1)} km',
                     color: scheme.primary,
                     icon: Icons.near_me_rounded,
                   ),
@@ -157,7 +157,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                             ),
                             TextButton(
                               onPressed: _recharger,
-                              child: const Text('RÃ©essayer'),
+                              child: const Text('Réessayer'),
                             ),
                           ],
                         ),
@@ -169,7 +169,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
               ),
               const SizedBox(height: 18),
               AppButton(
-                label: 'Voir l\'itinÃ©raire',
+                label: 'Voir l\'itinéraire',
                 icon: Icons.directions_outlined,
                 onPressed: () {
                   Navigator.pop(context);
@@ -213,7 +213,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (f.vehicleTypes.isNotEmpty) ...[
-          const SectionTitle('VÃ©hicules pris en charge'),
+          const SectionTitle('Véhicules pris en charge'),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -228,7 +228,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
           ),
         ],
         if (aFrais) ...[
-          const SectionTitle('DÃ©placement'),
+          const SectionTitle('Déplacement'),
           SoftCard(
             child: Row(
               children: [
@@ -247,8 +247,8 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${TravelFee.fcfa(f.tarifKmEffectif)}/km Â· minimum '
-                        '${TravelFee.fcfa(f.fraisMinFcfa)} Â· estimation pour '
+                        '${TravelFee.fcfa(f.tarifKmEffectif)}/km · minimum '
+                        '${TravelFee.fcfa(f.fraisMinFcfa)} · estimation pour '
                         '${kmRoute.toStringAsFixed(1)} km',
                         style: TextStyle(
                           fontSize: 12.5,
@@ -259,7 +259,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                            'Au-delÃ  de son rayon habituel (${f.rayonMaxKm} km).',
+                            'Au-delà de son rayon habituel (${f.rayonMaxKm} km).',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: scheme.tertiary,
@@ -277,7 +277,7 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
         const SectionTitle('Prestations et tarifs'),
         if (f.services.isEmpty)
           Text(
-            'Ce prestataire n\'a pas encore publiÃ© ses tarifs.',
+            'Ce prestataire n\'a pas encore publié ses tarifs.',
             style: TextStyle(color: onSurface.withValues(alpha: 0.65)),
           )
         else

@@ -13,6 +13,7 @@ import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
 import 'package:montotem/features/admin/data/admin_service.dart';
+import 'package:montotem/features/admin/presentation/widgets/admin_style.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 
 class AdminTrackingScreen extends StatefulWidget {
@@ -147,10 +148,13 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen>
       final point = live[p.id] ?? LatLng(p.latitude, p.longitude);
       return Marker(
         point: point,
-        width: 44,
-        height: 44,
+        width: 48,
+        height: 48,
         key: ValueKey('marker_${p.id}'),
-        child: GestureDetector(
+        child: McAccessibleMarker(
+          label:
+              'Prestataire ${p.nomAffiche}, '
+              '${_libelleStatut(p, etats[p.id])}',
           onTap: () {
             final courant = _prestataires[p.id];
             if (courant != null) _afficherDetail(courant);
