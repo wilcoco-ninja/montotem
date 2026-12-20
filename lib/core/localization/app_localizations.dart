@@ -77,6 +77,15 @@ class AppLocaleCatalog {
     'profile': {'fr': 'Mon compte', 'en': 'My account'},
     'rides': {'fr': 'Mes courses', 'en': 'My rides'},
     'requests': {'fr': 'Mes demandes', 'en': 'My requests'},
+    'sosElectricNoTechnician': {
+      'fr': 'Aucun technicien véhicules électriques n\'est disponible près de vous pour le moment.',
+      'en':
+          'No electric-vehicle technician is available near you at the moment.',
+    },
+    'sosElectricContactsWarning': {
+      'fr': 'Ces professionnels ne sont pas vérifiés pour les véhicules électriques. Avant toute intervention, demandez-leur s\'ils sont habilités.',
+      'en': 'These professionals are not verified for electric vehicles. Before any work, ask whether they are qualified.',
+    },
   };
 
   static bool hasKey(String key) => translations.containsKey(key);

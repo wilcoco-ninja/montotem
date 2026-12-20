@@ -14,6 +14,7 @@ import 'package:montotem/features/sos/data/providers_nearest_service.dart';
 import 'package:montotem/features/sos/data/sos_service.dart';
 import 'package:montotem/features/sos/domain/sos_constants.dart';
 import 'package:montotem/features/sos/presentation/sos_badge.dart';
+import 'package:montotem/features/sos/presentation/sos_electric_vehicle_messages.dart';
 
 /// Écran « SOS Je Suis En Panne » — parcours strict en 5 étapes :
 ///   1. Position exacte sur la route + niveau de sécurité de la chaussée ;
@@ -949,8 +950,19 @@ class _AssistantPanneScreenState extends State<AssistantPanneScreen> {
                   ),
                 ),
               ),
+            SosElectricVehicleMessages(
+              vehicleCode: _vehicule?.code,
+              resultCount: _resultats.length,
+              hasSearchError: _resultatsErreur != null,
+            ),
             if (_contactsSecteur.isNotEmpty) ...[
               const SizedBox(height: 8),
+              SosElectricVehicleMessages(
+                vehicleCode: _vehicule?.code,
+                resultCount: _resultats.length,
+                hasSearchError: _resultatsErreur != null,
+                showSectorContactsWarning: true,
+              ),
               Text(
                 'Professionnels du secteur',
                 style: Theme.of(context).textTheme.titleMedium,
