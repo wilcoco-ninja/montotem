@@ -22,7 +22,8 @@ import 'package:montotem/features/auth/presentation/widgets/photo_picker_field.d
 import 'package:montotem/features/provider/data/provider_catalog_service.dart';
 import 'package:montotem/features/provider/data/provider_skills_service.dart';
 import 'package:montotem/features/provider/domain/provider_trades.dart';
-import 'package:montotem/features/provider/presentation/widgets/metier_icon.dart';
+import 'package:montotem/core/widgets/metier_icon.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/onboarding/presentation/widgets/position_picker_screen.dart';
 
 class _Svc {
@@ -518,7 +519,9 @@ class _ProviderRegistrationScreenState
           children: [
             for (final m in metiers)
               ChoiceChip(
-                avatar: MetierIcon(m, size: 21),
+                avatar: kMetiersTransport.contains(m)
+                    ? TransportAssetImage(label: m, semanticLabel: m, size: 21)
+                    : MetierIcon(m, size: 21),
                 label: Text(m),
                 selected: _metier == m,
                 onSelected: (_) => setState(() => _metier = m),

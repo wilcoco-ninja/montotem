@@ -2,11 +2,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:montotem/core/theme/totem_icons.dart';
+import 'package:montotem/core/widgets/totem_asset_image.dart';
 import 'package:montotem/features/provider/domain/provider_trades.dart';
-import 'package:montotem/features/provider/presentation/widgets/metier_icon.dart';
+import 'package:montotem/core/widgets/metier_icon.dart';
 
 void main() {
-  group('kTotemsMetier — pictogrammes dédiés par métier', () {
+  group('kTotemsMetier — compatibilité des libellés historiques', () {
+    test('le spécialiste VE ne figure pas dans les listes codées en dur', () {
+      expect(kMetiersDepannage, isNot(contains('Spécialiste batteries VE')));
+      expect(kMetiersTransport, isNot(contains('Spécialiste batteries VE')));
+      expect(kTousMetiers, isNot(contains('Spécialiste batteries VE')));
+    });
+
     test(
       'les trois libellés transport serveur sont couverts, à l’identique',
       () {
@@ -27,7 +34,7 @@ void main() {
       }
     });
 
-    test('kIconesMetier reste la source de repli (non cassé)', () {
+    test('les tables Material historiques restent disponibles', () {
       expect(kIconesMetier['Zémidjan'], Icons.two_wheeler_rounded);
       expect(
         kIconesMetier['Tricycle Passagers'],
@@ -38,27 +45,60 @@ void main() {
   });
 
   group('MetierIcon', () {
-    testWidgets('rend un pictogramme Totem pour un métier couvert', (
+    testWidgets('sélectionne chaque PNG métier et spécialité attendu', (
       tester,
     ) async {
+      const expectedAssets = <String, String>{
+        'Mécanicien': 'assets/images/metiers/mecanicien.png',
+        'Vulcanisateur pneu': 'assets/images/metiers/vulcanisateur.png',
+        'Électricien auto & moto': 'assets/images/metiers/electricien.png',
+        'Service garage': 'assets/images/metiers/garage.png',
+        'Vendeur de carburant': 'assets/images/metiers/station.png',
+        'Dépanneuse / Remorquage': 'assets/images/metiers/remorqueur.png',
+        'Lavage auto & moto': 'assets/images/metiers/lavage.png',
+        'Soudeur / Châssis': 'assets/images/metiers/soudeur.png',
+        'Mécatronicien (diagnostic auto)':
+            'assets/images/metiers/mecatronicien.png',
+        'Diéséliste (injection)': 'assets/images/metiers/dieseliste.png',
+        'Tôlier-Peintre': 'assets/images/metiers/tolier_peintre.png',
+        'Hydraulicien PL': 'assets/images/metiers/hydraulicien_pl.png',
+        'Spécialiste batteries VE':
+            'assets/images/metiers/specialiste_batteries_ve.png',
+      };
+
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: MetierIcon('Zémidjan', size: 24)),
+        MaterialApp(
+          home: Scaffold(
+            body: Wrap(
+              children: [
+                for (final metier in expectedAssets.keys)
+                  MetierIcon(metier, size: 24),
+              ],
+            ),
+          ),
         ),
       );
-      expect(find.byType(TotemIcon), findsOneWidget);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widgetList<TotemAssetImage>(find.byType(TotemAssetImage))
+            .map((image) => image.assetPath)
+            .toList(),
+        expectedAssets.values.toList(),
+      );
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('retombe sur l’icône Material pour un métier sans totem', (
+    testWidgets('un libellé inconnu utilise le fallback métier', (
       tester,
     ) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(body: MetierIcon('Tôlier-Peintre', size: 24)),
-        ),
+        const MaterialApp(home: Scaffold(body: MetierIcon('Métier inconnu'))),
       );
-      expect(find.byType(TotemIcon), findsNothing);
-      expect(find.byIcon(kIconesMetier['Tôlier-Peintre']!), findsOneWidget);
+
+      expect(find.byType(TotemAssetImage), findsNothing);
+      expect(find.byIcon(Icons.build_outlined), findsOneWidget);
     });
   });
 }

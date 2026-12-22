@@ -1,24 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
-/// Icône représentative du métier — centralisée ici pour rester cohérente
-/// partout dans l'app (accueil carte, liste de recherche...).
-IconData iconePourMetier(String metier) {
-  final m = metier.toLowerCase();
-  if (m.contains('vulcanis') || m.contains('pneu')) {
-    return Icons.donut_large_outlined;
-  }
-  if (m.contains('électric') || m.contains('electric')) {
-    return Icons.electrical_services_outlined;
-  }
-  if (m.contains('essence') || m.contains('station')) {
-    return Icons.local_gas_station_outlined;
-  }
-  if (m.contains('garage')) {
-    return Icons.garage_outlined;
-  }
-  return Icons.build_outlined; // mécanicien par défaut
-}
-
 /// Représente un prestataire de service (dépanneur, plombier, électricien...).
 class Prestataire {
   final String id;

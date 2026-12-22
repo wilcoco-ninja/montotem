@@ -98,9 +98,17 @@ void main() {
         }
         for (final entry in TotemAssets.transportsByCode.entries) {
           expect(TotemAssets.transportPathForCode(entry.key), entry.value.path);
+          expect(TotemAssets.metierPathForCode(entry.key), isNull);
         }
         expect(TotemAssets.metierPathForCode('unknown'), isNull);
         expect(TotemAssets.transportPathForCode('UNKNOWN'), isNull);
+        for (final entry in TotemAssets.transportCodesByLabel.entries) {
+          expect(
+            TotemAssets.transportPathForLabel(entry.key),
+            TotemAssets.transportPathForCode(entry.value),
+          );
+          expect(TotemAssets.metierPathForLabel(entry.key), isNull);
+        }
       },
     );
   });

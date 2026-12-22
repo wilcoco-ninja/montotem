@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 
 class TotemAssetImage extends StatelessWidget {
   const TotemAssetImage({
@@ -10,6 +11,7 @@ class TotemAssetImage extends StatelessWidget {
     required this.height,
     required this.semanticLabel,
     required this.fallbackIcon,
+    this.fallbackColor,
     this.fit = BoxFit.contain,
   }) : assert(width > 0),
        assert(height > 0),
@@ -20,6 +22,7 @@ class TotemAssetImage extends StatelessWidget {
   final double height;
   final String semanticLabel;
   final IconData fallbackIcon;
+  final Color? fallbackColor;
   final BoxFit fit;
 
   @override
@@ -39,8 +42,18 @@ class TotemAssetImage extends StatelessWidget {
           cacheWidth: cacheWidth,
           gaplessPlayback: true,
           excludeFromSemantics: true,
-          errorBuilder: (context, error, stackTrace) =>
-              Icon(fallbackIcon, size: math.min(width, height)),
+          errorBuilder: (context, error, _) {
+            AppLog.erreur(
+              'TotemAssetImage',
+              'Échec de chargement de $assetPath',
+              error,
+            );
+            return Icon(
+              fallbackIcon,
+              size: math.min(width, height),
+              color: fallbackColor,
+            );
+          },
         ),
       ),
     );

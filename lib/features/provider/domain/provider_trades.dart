@@ -32,6 +32,8 @@ const List<String> kMetiersTransport = [
 
 const List<String> kTousMetiers = [...kMetiersDepannage, ...kMetiersTransport];
 
+/// Anciennes correspondances Material conservées pour compatibilité.
+/// L'interface doit utiliser MetierIcon et le registre TotemAssets.
 const Map<String, IconData> kIconesMetier = {
   'Mécanicien': Icons.build_outlined,
   'Vulcanisateur pneu': Icons.donut_large_outlined,
@@ -51,12 +53,7 @@ const Map<String, IconData> kIconesMetier = {
   'Tricycle Fret': Icons.local_shipping_rounded,
 };
 
-/// Pictogrammes Totem dédiés par métier (dessinés en code, aucune image).
-///
-/// ADDITIF : les métiers absents de cette map retombent sur [kIconesMetier]
-/// (voir MetierIcon). Les clés sont toujours des métiers de [kTousMetiers] —
-/// les libellés transport sont ceux du serveur (provider_kind), jamais
-/// renommés ici.
+/// Anciennes correspondances de glyphes conservées pour compatibilité.
 const Map<String, TotemGlyph> kTotemsMetier = {
   'Zémidjan': TotemGlyph.zemidjan,
   'Tricycle Passagers': TotemGlyph.clobotoPassager,
