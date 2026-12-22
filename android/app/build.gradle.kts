@@ -26,7 +26,7 @@ android {
     // compileSdk 37 : requis par permission_handler_android 14.x (symboles API
     // 37) ; AGP 9 résout la plateforme android-37.0 publiée par le SDK.
     compileSdk = 37
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "30.0.16248370"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

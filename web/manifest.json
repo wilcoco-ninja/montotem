@@ -1,6 +1,6 @@
 {
-    "name": "montotem",
-    "short_name": "montotem",
+    "name": "MonTotem",
+    "short_name": "MonTotem",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0B2545",
