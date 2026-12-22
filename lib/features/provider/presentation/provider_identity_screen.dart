@@ -20,7 +20,7 @@ import 'package:montotem/features/provider/data/provider_identity_service.dart';
 import 'package:montotem/features/provider/presentation/widgets/verified_photo_field.dart';
 
 /// Vérification d'identité : type de pièce, numéro, photos contrôlées,
-/// visage entier et garage (dépanneur) ou véhicule (Zémidjan, Tricycle Fret)[cite: 29].
+/// visage entier et garage (dépanneur) ou véhicule (Zémidjan, Tricycle Fret).
 class ProviderIdentityScreen extends StatefulWidget {
   const ProviderIdentityScreen({super.key});
 

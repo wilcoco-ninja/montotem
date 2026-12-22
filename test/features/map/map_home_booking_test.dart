@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/router/route_continuation.dart';
 import 'package:montotem/core/widgets/sos_button.dart';
+import 'package:montotem/core/theme/totem_assets.dart';
+import 'package:montotem/core/widgets/totem_asset_image.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/map/presentation/map_home_screen.dart';
 import 'package:montotem/features/weather/application/weather_provider.dart';
 import 'package:provider/provider.dart';
@@ -222,6 +225,53 @@ void main() {
       expect(RouteContinuation.validate(uri.toString()), uri.toString());
     });
   }
+
+  testWidgets(
+    'le QCM transport de l’accueil utilise les trois PNG à 360 dp / 1.3',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(360, 844);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final semantics = tester.ensureSemantics();
+
+      final router = _createRouter();
+      addTearDown(router.dispose);
+      try {
+        await tester.pumpWidget(_testApp(router));
+        await tester.pump();
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('intent_repair')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        await tester.ensureVisible(find.text('Démarrer une course'));
+        await tester.tap(find.text('Démarrer une course'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byType(TransportAssetImage), findsNWidgets(3));
+        expect(
+          tester
+              .widgetList<TotemAssetImage>(find.byType(TotemAssetImage))
+              .map((image) => image.assetPath)
+              .where((path) => path.startsWith(TotemAssets.transportDirectory))
+              .toList(),
+          [
+            'assets/images/transport/zemidjan.png',
+            'assets/images/transport/cloboto.png',
+            'assets/images/transport/kloboto.png',
+          ],
+        );
+        expect(tester.takeException(), isNull);
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 }
 
 GoRouter _createRouter() {

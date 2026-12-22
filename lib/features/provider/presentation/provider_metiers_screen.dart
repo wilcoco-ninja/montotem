@@ -7,7 +7,9 @@ import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/utils/app_request_timeout.dart';
 import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/metier_or_transport_icon.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
+import 'package:montotem/features/provider/domain/provider_trades.dart';
 
 import 'provider_proposition_form.dart';
 
@@ -255,7 +257,12 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
 
                     // Mes métiers.
                     SectionTitle('Mes métiers (${_etat.metiers.length})'),
-                    if (_etat.metiers.isEmpty)
+                    if (_etat.erreurMetiers != null)
+                      _sectionErreur(
+                        'Impossible de charger vos métiers déclarés.',
+                        _charger,
+                      )
+                    else if (_etat.metiers.isEmpty)
                       Text(
                         'Aucun métier déclaré pour le moment.',
                         style: TextStyle(fontSize: 16, color: muted),
@@ -264,7 +271,12 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                       ..._etat.metiers.map(_carteMetier),
 
                     // Métiers du référentiel encore à déclarer.
-                    if (_etat.metiersDisponibles.isNotEmpty) ...[
+                    if (_etat.erreurReferentielMetiers != null)
+                      _sectionErreur(
+                        'La liste des métiers n’est pas disponible.',
+                        _charger,
+                      )
+                    else if (_etat.metiersDisponibles.isNotEmpty) ...[
                       const SectionTitle('Déclarer un métier'),
                       Text(
                         'Choisissez dans la liste officielle : votre déclaration '
@@ -278,7 +290,7 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                         children: _etat.metiersDisponibles
                             .map(
                               (m) => ActionChip(
-                                avatar: const Icon(Icons.add, size: 18),
+                                avatar: _avatarMetier(m),
                                 label: Text(m.libelle),
                                 onPressed: _busy
                                     ? null
@@ -287,13 +299,24 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                             )
                             .toList(),
                       ),
+                    ] else ...[
+                      const SectionTitle('Déclarer un métier'),
+                      Text(
+                        'Aucun métier disponible pour le moment.',
+                        style: TextStyle(fontSize: 15, color: muted),
+                      ),
                     ],
 
                     // Mes compétences.
                     SectionTitle(
                       'Mes compétences (${_etat.competences.length})',
                     ),
-                    if (_etat.competences.isEmpty)
+                    if (_etat.erreurCompetences != null)
+                      _sectionErreur(
+                        'Impossible de charger vos compétences déclarées.',
+                        _charger,
+                      )
+                    else if (_etat.competences.isEmpty)
                       Text(
                         'Aucune compétence déclarée pour le moment.',
                         style: TextStyle(fontSize: 16, color: muted),
@@ -308,7 +331,12 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                       ),
 
                     // Compétences du référentiel encore à déclarer.
-                    if (_etat.competencesDisponibles.isNotEmpty) ...[
+                    if (_etat.erreurReferentielCompetences != null)
+                      _sectionErreur(
+                        'La liste des compétences n’est pas disponible.',
+                        _charger,
+                      )
+                    else if (_etat.competencesDisponibles.isNotEmpty) ...[
                       const SectionTitle('Ajouter une compétence'),
                       Wrap(
                         spacing: 8,
@@ -325,13 +353,24 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                             )
                             .toList(),
                       ),
+                    ] else ...[
+                      const SectionTitle('Ajouter une compétence'),
+                      Text(
+                        'Aucune compétence disponible pour le moment.',
+                        style: TextStyle(fontSize: 15, color: muted),
+                      ),
                     ],
 
                     // Mes justificatifs.
                     SectionTitle(
                       'Mes justificatifs (${_etat.documents.length})',
                     ),
-                    if (_etat.documents.isEmpty)
+                    if (_etat.erreurDocuments != null)
+                      _sectionErreur(
+                        'Impossible de charger vos justificatifs.',
+                        _charger,
+                      )
+                    else if (_etat.documents.isEmpty)
                       Text(
                         'Aucun justificatif envoyé. Un diplôme n\'est jamais '
                         'obligatoire : il prouve votre savoir-faire plus vite.',
@@ -366,6 +405,39 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _sectionErreur(String message, Future<void> Function() retry) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(message, style: const TextStyle(fontSize: 15)),
+            const SizedBox(height: 10),
+            AppButton(
+              label: 'Réessayer',
+              icon: Icons.refresh_rounded,
+              variant: AppButtonVariant.secondary,
+              onPressed: retry,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _avatarMetier(MetierDisponible metier) {
+    return MetierOrTransportIcon(
+      metier.libelle,
+      code: metier.code,
+      size: 24,
+      transportFallbackIcon: Icons.build_outlined,
+      transportGlyph: kTotemsMetier[metier.libelle],
+      assetKey: ValueKey('metier_asset_${metier.code}'),
     );
   }
 

@@ -77,6 +77,27 @@ class AppLocaleCatalog {
     'profile': {'fr': 'Mon compte', 'en': 'My account'},
     'rides': {'fr': 'Mes courses', 'en': 'My rides'},
     'requests': {'fr': 'Mes demandes', 'en': 'My requests'},
+    'addPhotoSemantics': {
+      'fr': 'Ajouter : {label}',
+      'en': 'Add: {label}',
+    },
+    'editPhotoSemantics': {
+      'fr': 'Modifier : {label}',
+      'en': 'Edit: {label}',
+    },
+    'removePhoto': {'fr': 'Supprimer la photo', 'en': 'Remove photo'},
+    'sosCallFailedManual': {
+      'fr': 'Impossible de lancer l\'appel. Composez le {number} à la main.',
+      'en': 'Unable to start the call. Dial {number} manually.',
+    },
+    'sosCallLaunched': {
+      'fr': 'Appel du {number} lancé. Si la communication est coupée, rappelez.',
+      'en': 'Call to {number} started. Call again if the connection drops.',
+    },
+    'sosNavigationFailed': {
+      'fr': 'Impossible d\'ouvrir l\'écran SOS. Réessayez.',
+      'en': 'Unable to open the SOS screen. Try again.',
+    },
     'sosElectricNoTechnician': {
       'fr': 'Aucun technicien véhicules électriques n\'est disponible près de vous pour le moment.',
       'en':

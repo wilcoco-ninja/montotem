@@ -1,24 +1,46 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/glissiere_confirmation.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/tracking/data/provider_catalog_service.dart';
 import 'package:montotem/features/tracking/domain/provider_catalog_model.dart';
-import 'package:montotem/features/tracking/domain/prestataire_model.dart'
-    hide iconePourMetier;
+import 'package:montotem/core/widgets/metier_or_transport_icon.dart';
+import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
+
+@visibleForTesting
+String messageEchecSoumissionMission(Object error) {
+  if (error is TimeoutException) {
+    return 'Résultat incertain : vérifiez si la demande existe avant de réessayer.';
+  }
+  if (error is LocationPermissionException) {
+    return error.message;
+  }
+  if (error is MissionException) {
+    return error.message;
+  }
+  return 'Impossible d’envoyer la demande. Vérifiez votre réseau puis réessayez.';
+}
 
 /// Commande à prix fixes : le client coche les prestations du catalogue du
 /// dépanneur, voit le total (prestations + déplacement) et envoie.
 /// Aucune négociation : les prix sont ceux du catalogue, figés par le serveur.
 class NouvelleDemandeScreen extends StatefulWidget {
-  const NouvelleDemandeScreen({super.key, required this.prestataire});
+  const NouvelleDemandeScreen({
+    super.key,
+    required this.prestataire,
+    this.service,
+  });
   final Prestataire prestataire;
+  final MissionService? service;
 
   @override
   State<NouvelleDemandeScreen> createState() => _NouvelleDemandeScreenState();
@@ -29,8 +51,9 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
   static const double _facteurRoute = 1.25;
   static const int _maxPrestations = 8;
 
-  final MissionService _service = MissionService();
-  final PublicProviderCatalogService _catalogue = PublicProviderCatalogService();
+  late final MissionService _service = widget.service ?? MissionService();
+  final PublicProviderCatalogService _catalogue =
+      PublicProviderCatalogService();
   final LocationService _location = LocationService();
   final TextEditingController _description = TextEditingController();
 
@@ -40,6 +63,8 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
   String? _vehicule;
   final Set<String> _choix = {}; // ids de prestations
   double? _distanceKm; // ligne droite client -> prestataire
+  String? _erreurSoumission;
+  String? _erreurTarifs;
 
   @override
   void initState() {
@@ -58,8 +83,23 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
   );
 
   Future<void> _charger() async {
-    setState(() => _chargement = true);
-    final fiche = await _catalogue.obtenirFiche(widget.prestataire.id);
+    setState(() {
+      _chargement = true;
+      _erreurTarifs = null;
+    });
+    ProviderPublicCatalog? fiche;
+    try {
+      fiche = await _catalogue
+          .obtenirFiche(widget.prestataire.id, propagerErreur: true)
+          .timeout(appRequestTimeout);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _erreurTarifs = 'Impossible de charger les tarifs de ce dépanneur. Vérifiez votre réseau.';
+        _chargement = false;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _fiche = fiche;
@@ -158,27 +198,44 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
       _msg('Vous êtes hors du rayon d\'intervention de ce dépanneur.');
       return;
     }
-    setState(() => _envoi = true);
+    setState(() {
+      _envoi = true;
+      _erreurSoumission = null;
+    });
     try {
-      final pos = await _location.getCurrentLocation();
-      final texte = _description.text.trim();
-      final id = await _service.creer(
-        providerId: widget.prestataire.id,
-        vehicle: v,
-        prestationIds: _choix.toList(),
-        description: texte.isEmpty ? null : texte,
-        lat: pos.latitude,
-        lng: pos.longitude,
+      final pos = await _location.getCurrentLocation().timeout(
+        appRequestTimeout,
       );
+      final texte = _description.text.trim();
+      final id = await _service
+          .creer(
+            providerId: widget.prestataire.id,
+            vehicle: v,
+            prestationIds: _choix.toList(),
+            description: texte.isEmpty ? null : texte,
+            lat: pos.latitude,
+            lng: pos.longitude,
+          )
+          .timeout(appRequestTimeout);
       if (!mounted) return;
       // L'écran de suivi affiche aussitôt « Payer le déplacement ».
       context.pushReplacement('/mes-demandes/$id');
     } on MissionException catch (e) {
-      if (mounted) _msg(e.message);
+      if (mounted) {
+        setState(() => _erreurSoumission = e.message);
+        _msg(e.message);
+      }
     } on LocationPermissionException catch (e) {
-      if (mounted) _msg(e.message);
-    } catch (_) {
-      if (mounted) _msg('Impossible de vous localiser. Activez le GPS.');
+      if (mounted) {
+        setState(() => _erreurSoumission = e.message);
+        _msg(e.message);
+      }
+    } catch (error) {
+      if (mounted) {
+        final message = messageEchecSoumissionMission(error);
+        setState(() => _erreurSoumission = message);
+        _msg(message);
+      }
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
@@ -203,8 +260,7 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
                 ? Center(
                     child: SingleChildScrollView(
                       child: ErrorState(
-                        message:
-                            'Impossible de charger les tarifs de ce dépanneur.',
+                        message: _erreurTarifs ?? 'Aucun tarif publié par ce dépanneur pour le moment.',
                         onRetry: _charger,
                       ),
                     ),
@@ -236,6 +292,26 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
                         const SizedBox(height: 8),
                         _recapitulatif(fiche, scheme),
                         const SizedBox(height: 16),
+                        if (_erreurSoumission != null) ...[
+                          SoftCard(
+                            child: Row(
+                              children: [
+                                const Icon(Icons.error_outline_rounded),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    _erreurSoumission!,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         if (_choix.isEmpty || _horsRayon)
                           AppButton(
                             label: 'Commander et payer le déplacement',
@@ -287,7 +363,12 @@ class _NouvelleDemandeScreenState extends State<NouvelleDemandeScreen> {
   Widget _entete(Prestataire p, ColorScheme scheme) => SoftCard(
     child: Row(
       children: [
-        Icon(iconePourMetier(p.metier), color: scheme.secondary, size: 32),
+        MetierOrTransportIcon(
+          p.metier,
+          size: 32,
+          color: scheme.secondary,
+          transportFallbackIcon: Icons.build_outlined,
+        ),
         const SizedBox(width: 14),
         Expanded(
           child: Column(

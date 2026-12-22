@@ -7,7 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
-import 'package:montotem/features/provider/presentation/widgets/metier_icon.dart';
+import 'package:montotem/core/widgets/metier_icon.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
@@ -21,8 +22,8 @@ import 'package:montotem/features/provider/domain/provider_trades.dart';
 import 'package:montotem/features/onboarding/presentation/widgets/position_picker_screen.dart';
 
 /// Onboarding prestataire optimisé et ultra-visuel.
-///  - Dépannage (4 étapes) : Identité · Atelier · Prestations · Déplacement[cite: 26].
-///  - Transport, Zémidjan / Tricycle Fret (2 étapes) : Identité · Activité[cite: 26].
+///  - Dépannage (4 étapes) : Identité · Atelier · Prestations · Déplacement.
+///  - Transport, Zémidjan / Tricycle Fret (2 étapes) : Identité · Activité.
 class ProviderOnboardingScreen extends StatefulWidget {
   const ProviderOnboardingScreen({super.key});
 
@@ -510,21 +511,35 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
         carteMetier(
           'Zémidjan',
           'Transport rapide de passagers à moto',
-          const MetierIcon('Zémidjan', size: 26, color: AppColors.amber),
+          const TransportAssetImage(
+            label: 'Zémidjan',
+            semanticLabel: 'Zémidjan',
+            size: 26,
+            color: AppColors.amber,
+            fallbackIcon: Icons.two_wheeler_rounded,
+          ),
         ),
         carteMetier(
           'Tricycle Passagers',
           'Tricycle de 2 à 3 passagers',
-          const MetierIcon(
-            'Tricycle Passagers',
+          const TransportAssetImage(
+            label: 'Tricycle Passagers',
+            semanticLabel: 'Tricycle Passagers',
             size: 26,
             color: AppColors.amber,
+            fallbackIcon: Icons.electric_rickshaw_rounded,
           ),
         ),
         carteMetier(
           'Tricycle Fret',
           'Transport de marchandises et bagages',
-          const MetierIcon('Tricycle Fret', size: 26, color: AppColors.amber),
+          const TransportAssetImage(
+            label: 'Tricycle Fret',
+            semanticLabel: 'Tricycle Fret',
+            size: 26,
+            color: AppColors.amber,
+            fallbackIcon: Icons.local_shipping_rounded,
+          ),
         ),
         const SizedBox(height: 14),
         Text(
@@ -1004,20 +1019,17 @@ class _StepHeader extends StatelessWidget {
                   const SizedBox(height: 6),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        titres[i],
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: i == current
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                          color: i == current
-                              ? scheme.onSurface
-                              : scheme.onSurface.withValues(alpha: 0.8),
-                        ),
+                    child: Text(
+                      titres[i],
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: i == current
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        color: i == current
+                            ? scheme.onSurface
+                            : scheme.onSurface.withValues(alpha: 0.8),
                       ),
                     ),
                   ),

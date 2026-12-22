@@ -13,7 +13,7 @@ import 'package:montotem/features/provider/data/provider_catalog_service.dart';
 
 /// « Mes prestations et prix » : le prestataire modifie son catalogue après
 /// l'inscription. Un prix fixe par prestation, jamais de devis.
-/// Route suggérée : /provider/catalog[cite: 27]
+/// Route : /provider/catalog
 class ProviderCatalogScreen extends StatefulWidget {
   const ProviderCatalogScreen({super.key});
 

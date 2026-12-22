@@ -37,7 +37,10 @@ class Totem {
   static const Color signalOrange = Color(0xFFFF8A1F);
 
   static const Color laterite = Color(0xFFD9542B); // décor uniquement
+  static const Color lateriteSombre = Color(0xFFC74724);
+  static const Color onLateriteSombre = Color(0xFFFFFFFF); // contraste 4,82:1
   static const Color sable = Color(0xFFFAF5EC);
+  static const Color iconPlate = Color(0xFFFAF7EF);
 
   // ── Dégradés de marque (Le futur n'est pas plat) ──────────────────────
   // Réservés aux aplats décoratifs, en-têtes et effets de lueur : JAMAIS
@@ -72,6 +75,7 @@ class Totem {
   // ── Urgence ─────────────────────────────────────────────────────────────
   static const Color urgence = Color(0xFFD32F2F); // gros texte blanc seulement
   static const Color urgenceProfond = Color(0xFFA31515); // blanc : 7,85:1
+  static const Color urgenceBordure = Color(0xFFFAF7EF);
   static const Color urgenceClair = Color(
     0xFFFF9C94,
   ); // sur fond sombre : 9,2:1

@@ -48,10 +48,12 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
   @override
   void initState() {
     super.initState();
-    _fiche = _service.obtenirFiche(_p.id);
+    _fiche = _service.obtenirFiche(_p.id, propagerErreur: true);
   }
 
-  void _recharger() => setState(() => _fiche = _service.obtenirFiche(_p.id));
+  void _recharger() => setState(
+    () => _fiche = _service.obtenirFiche(_p.id, propagerErreur: true),
+  );
 
   void _demander() {
     final router = GoRouter.of(context);
@@ -138,6 +140,29 @@ class _ProviderDetailSheetState extends State<ProviderDetailSheet> {
                     return const Padding(
                       padding: EdgeInsets.symmetric(vertical: 28),
                       child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  if (snap.hasError) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: SoftCard(
+                        child: Row(
+                          children: [
+                            const Icon(Icons.cloud_off_rounded),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Text(
+                                'Impossible de charger les tarifs. Vérifiez votre réseau.',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _recharger,
+                              child: const Text('Réessayer'),
+                            ),
+                          ],
+                        ),
+                      ),
                     );
                   }
                   final fiche = snap.data;

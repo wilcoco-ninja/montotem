@@ -79,7 +79,7 @@ class SpaceColors {
   static const Color proBg = Color(0xFF0E1217);
   static const Color proSurface = Color(0xFF171D26);
   static const Color proSurfaceAlt = Color(0xFF1F2733);
-  static const Color proFieldLine = Color(0xFF55657A);
+  static const Color proFieldLine = Color(0xFF71859C);
   static const Color proLine = Color(0xFF2C3746);
   static const Color proDanger = AppColors.emergencyTextDark;
   static const Color proTertiaryText = AppColors.orangeTextDark;
@@ -122,10 +122,7 @@ class AppSpaces {
 
   /// Les routes dédiées déterminent leur espace; les routes partagées héritent
   /// du flavor de l'application. Un paramètre d'URL ne peut pas forcer le thème.
-  static AppSpace fromUri(
-    Uri uri, {
-    AppSpace fallback = AppSpace.client,
-  }) {
+  static AppSpace fromUri(Uri uri, {AppSpace fallback = AppSpace.client}) {
     final p = uri.path;
     if (p == '/admin' || p.startsWith('/admin/')) return AppSpace.admin;
     if (p == '/driver' || p.startsWith('/driver/')) return AppSpace.driver;

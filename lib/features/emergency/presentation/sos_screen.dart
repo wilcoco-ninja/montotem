@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Position;
@@ -7,6 +9,8 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'package:montotem/core/map/gps_adaptatif.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
@@ -115,7 +119,14 @@ class _SosScreenState extends State<SosScreen> {
     unawaited(_partageGps?.arreter());
     try {
       WakelockPlus.disable();
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      developer.log(
+        'GPS SOS indisponible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'SosScreen',
+      );
+    }
     super.dispose();
   }
 
@@ -144,7 +155,14 @@ class _SosScreenState extends State<SosScreen> {
       _debutPartage = null;
       try {
         WakelockPlus.disable();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        developer.log(
+          'partage position SOS indisponible',
+          error: error,
+          stackTrace: stackTrace,
+          name: 'SosScreen',
+        );
+      }
       if (mounted) setState(() {});
       return;
     }
@@ -153,11 +171,30 @@ class _SosScreenState extends State<SosScreen> {
     _debutPartage = DateTime.now();
     try {
       WakelockPlus.enable();
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      developer.log(
+        'désactivation écran allumé impossible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'SosScreen',
+      );
+    }
     setState(() {});
-    _partageSub = gps.demarrer().listen((p) {
-      if (mounted) setState(() => _pos = p);
-    }, onError: (_) {});
+    _partageSub = gps.demarrer().listen(
+      (p) {
+        if (mounted) setState(() => _pos = p);
+      },
+      onError: (error, stackTrace) {
+        developer.log(
+          'flux GPS partage SOS',
+          error: error,
+          stackTrace: stackTrace is StackTrace
+              ? stackTrace
+              : StackTrace.current,
+          name: 'SosScreen',
+        );
+      },
+    );
     _chronoPartage = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -279,11 +316,11 @@ class _SosScreenState extends State<SosScreen> {
     if (!mounted) return;
     setState(
       () => _appelLance = lance
-          ? 'Appel du $numero lancé. Si la communication est coupée, rappelez.'
+          ? context.tr('sosCallLaunched').replaceAll('{number}', numero)
           : null,
     );
     if (!lance) {
-      _msg('Impossible de lancer l\'appel. Composez le $numero à la main.');
+      _msg(context.tr('sosCallFailedManual').replaceAll('{number}', numero));
     }
   }
 
@@ -662,7 +699,7 @@ class _SosScreenState extends State<SosScreen> {
         spacing: 12,
         children: [
           for (final t in EmergencyType.values)
-            _TuileUrgence(type: t, onTap: () => _choisir(t)),
+            EmergencyTypeTile(type: t, onTap: () => _choisir(t)),
         ],
       ),
       const SectionTitle('Vous connaissez déjà le numéro ?'),
@@ -671,13 +708,7 @@ class _SosScreenState extends State<SosScreen> {
         maxColumns: 3,
         spacing: 10,
         children: [
-          for (final k in ServiceKind.values)
-            AppButton(
-              label: '${k.libelle} : ${pays.numero(k)}',
-              icon: Icons.call_rounded,
-              variant: AppButtonVariant.secondary,
-              onPressed: () => _confirmerEtAppeler(k.libelle, pays.numero(k)),
-            ),
+          for (final k in ServiceKind.values) _boutonAppelDirect(k, pays),
         ],
       ),
       const SizedBox(height: 8),
@@ -691,6 +722,16 @@ class _SosScreenState extends State<SosScreen> {
         ),
       ),
     ];
+  }
+
+  Widget _boutonAppelDirect(ServiceKind kind, CountryNumbers pays) {
+    final button = AppButton(
+      label: '${kind.libelle} : ${pays.numero(kind)}',
+      icon: Icons.call_rounded,
+      variant: AppButtonVariant.secondary,
+      onPressed: () => _confirmerEtAppeler(kind.libelle, pays.numero(kind)),
+    );
+    return kIsWeb ? SelectionArea(child: button) : button;
   }
 
   List<Widget> _questions() {
@@ -1139,8 +1180,8 @@ class _SosScreenState extends State<SosScreen> {
   }
 }
 
-class _TuileUrgence extends StatelessWidget {
-  const _TuileUrgence({required this.type, required this.onTap});
+class EmergencyTypeTile extends StatelessWidget {
+  const EmergencyTypeTile({super.key, required this.type, required this.onTap});
 
   final EmergencyType type;
   final VoidCallback onTap;
@@ -1153,7 +1194,11 @@ class _TuileUrgence extends StatelessWidget {
       label: type.libelle,
       child: Material(
         color: type.couleur,
-        borderRadius: radius,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: const BorderSide(color: Totem.urgenceBordure, width: 1.5),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
@@ -1244,7 +1289,7 @@ class _CarteService extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
+                    SelectableText(
                       'Numéro : $numero',
                       style: TextStyle(
                         fontSize: 17,

@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'dart:async';
+import 'dart:developer' as developer;
+
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/utils/user_error_message.dart';
@@ -53,6 +56,13 @@ const List<(String, String)> _categoriesCommission = [
   ('mission_remorquage', 'Remorquage garage'),
 ];
 
+String messageEcritureFinanceIncertaine(Object error) {
+  if (error is TimeoutException) {
+    return 'Résultat incertain : vérifiez l’opération avant de réessayer.';
+  }
+  return 'L’opération n’a pas pu être confirmée. Vérifiez avant de réessayer.';
+}
+
 class AdminFinanceScreen extends StatefulWidget {
   const AdminFinanceScreen({super.key});
 
@@ -82,6 +92,8 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
   bool _configChargee = false;
   bool _loading = true;
   String? _error;
+  String? _erreurAnomalies;
+  String? _erreurSynthese;
 
   @override
   void initState() {
@@ -188,13 +200,31 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       Map<String, dynamic> anomalies = {};
       try {
         anomalies = await _service.chargerAnomaliesFinancieres();
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        developer.log(
+          'anomalies financières indisponibles',
+          error: error,
+          stackTrace: stackTrace,
+          name: 'AdminFinance',
+        );
+        _erreurAnomalies =
+            'Les anomalies financières sont momentanément indisponibles.';
+      }
       // Synthese financiere : chargement secondaire, sans jamais faire
       // echouer l'ecran si le RPC 041 n'est pas encore deploye.
       Map<String, dynamic> resumeFin = {};
       try {
         resumeFin = await _service.resumeFinancier(_joursFin);
-      } catch (_) {}
+      } catch (error, stackTrace) {
+        developer.log(
+          'synthèse financière indisponible',
+          error: error,
+          stackTrace: stackTrace,
+          name: 'AdminFinance',
+        );
+        _erreurSynthese =
+            'La synthèse financière est momentanément indisponible.';
+      }
       if (!mounted) return;
       setState(() {
         _devises = devises;
@@ -411,8 +441,26 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                     setState(() => _joursFin = j);
                     try {
                       final r = await _service.resumeFinancier(j);
-                      if (mounted) setState(() => _resumeFin = r);
-                    } catch (_) {}
+                      if (mounted) {
+                        setState(() {
+                          _resumeFin = r;
+                          _erreurSynthese = null;
+                        });
+                      }
+                    } catch (error, stackTrace) {
+                      developer.log(
+                        'période synthèse financière indisponible',
+                        error: error,
+                        stackTrace: stackTrace,
+                        name: 'AdminFinance',
+                      );
+                      if (mounted) {
+                        setState(() {
+                          _erreurSynthese =
+                              'Impossible de charger cette période.';
+                        });
+                      }
+                    }
                   },
                 ),
                 const SizedBox(width: 8),
@@ -425,6 +473,32 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
             ],
           ),
           const SizedBox(height: 14),
+          if (_erreurSynthese != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: McPanel(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      color: AdminStyle.danger,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _erreurSynthese!,
+                        style: AdminStyle.label(13, color: AdminStyle.ink),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _chargerTout,
+                      child: const Text('Réessayer'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
 
           if (series.isEmpty && _resumeFin.isEmpty)
             const Padding(
@@ -1090,24 +1164,30 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       return;
     }
     try {
-      await _service.enregistrerRegle(
-        id: estCreation ? null : (regleExistante['id'] as String?),
-        serviceCategory: categorie,
-        pct: pct,
-        actif: actif,
-        providerKind: estCreation
-            ? null
-            : (regleExistante['provider_kind'] as String?),
-        vehicleType: estCreation
-            ? null
-            : (regleExistante['vehicle_type'] as String?),
-        note: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
-      );
+      await _service
+          .enregistrerRegle(
+            id: estCreation ? null : (regleExistante['id'] as String?),
+            serviceCategory: categorie,
+            pct: pct,
+            actif: actif,
+            providerKind: estCreation
+                ? null
+                : (regleExistante['provider_kind'] as String?),
+            vehicleType: estCreation
+                ? null
+                : (regleExistante['vehicle_type'] as String?),
+            note: noteCtrl.text.trim().isEmpty ? null : noteCtrl.text.trim(),
+          )
+          .timeout(adminRequestTimeout);
       if (!mounted) return;
       _message('Regle de commission enregistree.');
       await _chargerTout(silencieux: true);
     } catch (error) {
       if (!mounted) return;
+      if (error is TimeoutException) {
+        _message(messageEcritureFinanceIncertaine(error), erreur: true);
+        return;
+      }
       _message(
         messageErreurUtilisateur(
           context,
@@ -1144,12 +1224,16 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     );
     if (ok != true || !mounted) return;
     try {
-      await _service.supprimerRegle(id);
+      await _service.supprimerRegle(id).timeout(adminRequestTimeout);
       if (!mounted) return;
       _message('Regle supprimee.');
       await _chargerTout(silencieux: true);
     } catch (error) {
       if (!mounted) return;
+      if (error is TimeoutException) {
+        _message(messageEcritureFinanceIncertaine(error), erreur: true);
+        return;
+      }
       _message(
         messageErreurUtilisateur(
           context,
@@ -1308,16 +1392,22 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       return;
     }
     try {
-      await _service.definirConfigInt(
-        cle,
-        valeur,
-        note: 'Mise a jour via console admin finance',
-      );
+      await _service
+          .definirConfigInt(
+            cle,
+            valeur,
+            note: 'Mise a jour via console admin finance',
+          )
+          .timeout(adminRequestTimeout);
       if (!mounted) return;
       _message('$cle = $valeur enregistre.');
       await _chargerTout(silencieux: true);
     } catch (error) {
       if (!mounted) return;
+      if (error is TimeoutException) {
+        _message(messageEcritureFinanceIncertaine(error), erreur: true);
+        return;
+      }
       _message(
         messageErreurUtilisateur(
           context,
@@ -1333,6 +1423,30 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
   // -- GRAND LIVRE ------------------------------------------------------------
 
   Widget _ongletAnomalies() {
+    if (_erreurAnomalies != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: McPanel(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _erreurAnomalies!,
+                  style: AdminStyle.label(13, color: AdminStyle.ink),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  onPressed: _chargerTout,
+                  child: const Text('Réessayer'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final refunds = Map<String, dynamic>.from(
       _anomalies['refunds'] as Map? ?? const <String, dynamic>{},
     );
@@ -1790,19 +1904,25 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     final signe = credit ? 1 : -1;
     final requestId = 'admin-${DateTime.now().millisecondsSinceEpoch}';
     try {
-      await _service.ajusterLedger(
-        providerId: prestataireSelectionne!['id'] as String,
-        deviseCode: devise.code,
-        montantMinor: minor * signe,
-        kind: genre,
-        note: motifSaisi,
-        clientRequestId: requestId,
-      );
+      await _service
+          .ajusterLedger(
+            providerId: prestataireSelectionne!['id'] as String,
+            deviseCode: devise.code,
+            montantMinor: minor * signe,
+            kind: genre,
+            note: motifSaisi,
+            clientRequestId: requestId,
+          )
+          .timeout(adminRequestTimeout);
       if (!mounted) return;
       _message('Ecriture $genre enregistree ($requestId).');
       await _chargerTout(silencieux: true);
     } catch (error) {
       if (!mounted) return;
+      if (error is TimeoutException) {
+        _message(messageEcritureFinanceIncertaine(error), erreur: true);
+        return;
+      }
       _message(
         messageErreurUtilisateur(
           context,

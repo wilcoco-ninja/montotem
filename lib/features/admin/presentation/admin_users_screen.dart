@@ -7,6 +7,7 @@ import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/console_palette.dart';
 import 'package:montotem/features/admin/data/admin_service.dart';
+import 'package:montotem/core/widgets/metier_or_transport_icon.dart';
 
 /// Module d'administration pour la consultation et la recherche d'utilisateurs.
 class AdminUsersScreen extends StatefulWidget {
@@ -272,7 +273,15 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                     icone: Icons.storefront_rounded,
                   ),
                 if ((u.metier ?? '').isNotEmpty)
-                  _ligneFiche('Métier', u.metier!, icone: Icons.build_rounded),
+                  _ligneFiche(
+                    'Métier',
+                    u.metier!,
+                    iconePersonnalisee: MetierOrTransportIcon(
+                      u.metier!,
+                      size: 18,
+                      transportFallbackIcon: Icons.build_rounded,
+                    ),
+                  ),
                 if ((u.ville ?? '').isNotEmpty)
                   _ligneFiche(
                     'Ville',
@@ -305,12 +314,20 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     );
   }
 
-  Widget _ligneFiche(String label, String valeur, {IconData? icone}) {
+  Widget _ligneFiche(
+    String label,
+    String valeur, {
+    IconData? icone,
+    Widget? iconePersonnalisee,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          if (icone != null) ...[
+          if (iconePersonnalisee != null) ...[
+            iconePersonnalisee,
+            const SizedBox(width: 8),
+          ] else if (icone != null) ...[
             Icon(icone, size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
           ],

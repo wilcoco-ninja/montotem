@@ -317,7 +317,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     }
   }
 
-  /// Saisie du coût de réparation et validation via la RPC Supabase[cite: 3].
+  /// Saisie du coût de réparation et validation via la RPC Supabase.
   Future<void> _finTravail(Mission m) async {
     final controller = TextEditingController(
       text: m.repairFeeFcfa > 0 ? '${m.repairFeeFcfa}' : '',
@@ -368,7 +368,7 @@ class _ProviderMissionScreenState extends State<ProviderMissionScreen> {
     if (montant != null) {
       try {
         setState(() => _busy = true);
-        // Appel de la RPC Supabase pour finaliser avec le montant validé[cite: 3]
+        // Appel de la RPC Supabase pour finaliser avec le montant validé.
         await Supabase.instance.client.rpc(
           'mission_provider_action',
           params: {

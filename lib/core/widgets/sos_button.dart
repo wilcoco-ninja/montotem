@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:montotem/core/flavor/app_flavor.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 
@@ -214,6 +216,7 @@ class _SosOverlayState extends State<SosOverlay> {
   final GlobalKey _overlayStackKey = GlobalKey();
   double _topOffset = 0;
   double? _sheetTop;
+  bool _navigationEnCours = false;
 
   static const double _size = 64;
   static const double _edgeGap = 12;
@@ -253,6 +256,62 @@ class _SosOverlayState extends State<SosOverlay> {
       (_sheetTop ?? double.infinity) - _size - _edgeGap,
     );
     return math.max(0, topLimit - safe.top - _edgeGap).toDouble();
+  }
+
+  void _ouvrirSos() {
+    if (_navigationEnCours) return;
+    _navigationEnCours = true;
+    try {
+      widget.onSos();
+    } catch (error, stackTrace) {
+      _signalerEchecNavigation(
+        'Ouverture de la route SOS impossible',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        final path = widget.currentPath();
+        if (path != '/sos' && !path.startsWith('/sos/')) {
+          _signalerEchecNavigation(
+            'La navigation SOS a abouti sur $path au lieu de /sos',
+          );
+          return;
+        }
+        _navigationEnCours = false;
+      } catch (error, stackTrace) {
+        _signalerEchecNavigation(
+          'Vérification de la navigation SOS impossible',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    });
+  }
+
+  void _signalerEchecNavigation(
+    String detail, {
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    _navigationEnCours = false;
+    developer.log(
+      detail,
+      error: error,
+      stackTrace: stackTrace,
+      name: 'SosOverlay',
+    );
+    if (!mounted) return;
+    final locale = Localizations.maybeLocaleOf(context) ?? const Locale('fr');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocaleCatalog.text(locale, 'sosNavigationFailed')),
+      ),
+    );
   }
 
   @override
@@ -300,7 +359,7 @@ class _SosOverlayState extends State<SosOverlay> {
                         right: 10,
                         top: top,
                         child: _SosFab(
-                          onTap: widget.onSos,
+                          onTap: _ouvrirSos,
                           onDrag: (dy) => setState(() {
                             _topOffset = (_topOffset + dy)
                                 .clamp(0, maxOffset)

@@ -8,11 +8,13 @@ import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_space.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/utils/action_guard.dart';
+import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/utils/app_request_timeout.dart';
 import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/auth_layout.dart' show AuthInfoBanner;
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/auth/data/auth_service.dart';
 import 'package:montotem/features/auth/presentation/widgets/photo_picker_field.dart';
 import 'package:montotem/features/onboarding/presentation/widgets/position_picker_screen.dart';
@@ -63,13 +65,20 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
   Uint8List? _photoProfil;
   Uint8List? _photoCni;
   bool _photosSignalees = false;
+  final Set<String> _codesInconnusSignales = {};
   double? _lat;
   double? _lng;
 
   @override
   void initState() {
     super.initState();
-    _kind = widget.kindInitial;
+    final initialKind = widget.kindInitial;
+    if (initialKind != null && !_types.containsKey(initialKind)) {
+      _signalerCodeInconnu(initialKind);
+      _kind = null;
+    } else {
+      _kind = initialKind;
+    }
     final user = Supabase.instance.client.auth.currentSession?.user;
     if (user == null) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -90,6 +99,12 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
   void _msg(String m) => ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(content: Text(m), duration: const Duration(seconds: 5)),
   );
+
+  void _signalerCodeInconnu(String code) {
+    if (_codesInconnusSignales.add(code)) {
+      AppLog.erreur('DriverOnboardingScreen', 'Code transport inconnu.');
+    }
+  }
 
   bool _valider() {
     if (!(_keys[_etape].currentState?.validate() ?? true)) return false;
@@ -287,7 +302,22 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
 
   Widget _etapeIdentite() {
     Widget carteKind(String code) {
-      final data = _types[code]!;
+      final data = _types[code];
+      if (data == null) {
+        _signalerCodeInconnu(code);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Semantics(
+            image: true,
+            label: 'Type de conduite',
+            child: const SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(Icons.directions_transit_rounded, size: 28),
+            ),
+          ),
+        );
+      }
       final selected = _kind == code;
       return Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -318,7 +348,12 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
                       color: AppColors.amber.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(data.$3, color: AppColors.amber, size: 24),
+                    child: TransportAssetImage(
+                      code: code,
+                      semanticLabel: data.$1,
+                      size: 28,
+                      fallbackIcon: data.$3,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -385,26 +420,37 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
         ),
         const SizedBox(height: 22),
         const SectionTitle('Vérification'),
-        Row(
-          children: [
-            Expanded(
-              child: _photo(
-                'Photo de profil',
-                Icons.person_outline,
-                _photoProfil,
-                (b) => setState(() => _photoProfil = b),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _photo(
-                'Pièce d\'identité',
-                Icons.badge_outlined,
-                _photoCni,
-                (b) => setState(() => _photoCni = b),
-              ),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final photoProfil = _photo(
+              'Photo de profil',
+              Icons.person_outline,
+              _photoProfil,
+              (b) => setState(() => _photoProfil = b),
+            );
+            final photoIdentite = _photo(
+              'Pièce d\'identité',
+              Icons.badge_outlined,
+              _photoCni,
+              (b) => setState(() => _photoCni = b),
+            );
+            if (constraints.maxWidth < 400) {
+              return Column(
+                children: [
+                  photoProfil,
+                  const SizedBox(height: 12),
+                  photoIdentite,
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: photoProfil),
+                const SizedBox(width: 12),
+                Expanded(child: photoIdentite),
+              ],
+            );
+          },
         ),
       ],
     );

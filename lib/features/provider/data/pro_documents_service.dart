@@ -218,6 +218,13 @@ class ProEtatComplet {
     required this.typesJustificatifs,
     required this.metiersDisponibles,
     required this.competencesDisponibles,
+    this.erreurMetiers,
+    this.erreurReferentielMetiers,
+    this.erreurCompetences,
+    this.erreurReferentielCompetences,
+    this.erreurDocuments,
+    this.erreurTypesJustificatifs,
+    this.erreurFonction,
   });
 
   final bool active;
@@ -227,6 +234,13 @@ class ProEtatComplet {
   final List<TypeJustificatif> typesJustificatifs;
   final List<MetierDisponible> metiersDisponibles;
   final List<CompetenceDisponible> competencesDisponibles;
+  final String? erreurMetiers;
+  final String? erreurReferentielMetiers;
+  final String? erreurCompetences;
+  final String? erreurReferentielCompetences;
+  final String? erreurDocuments;
+  final String? erreurTypesJustificatifs;
+  final String? erreurFonction;
 
   static const ProEtatComplet vide = ProEtatComplet(
     active: false,
@@ -348,135 +362,235 @@ class ProDocumentsService {
   // Lecture
   // ---------------------------------------------------------------------------
 
-  /// Charge tout l'état de l'écran en un appel.
-  Future<ProEtatComplet> chargerEtat() => _run(() async {
-    final uid = currentUserId;
-    if (uid == null) {
-      throw const ProDocumentsException('Session expirée. Reconnectez-vous.');
-    }
-
-    final res = await Future.wait([
-      // 0 : flag (affichage uniquement — le serveur reste l'autorité).
-      _sb
-          .from('app_config')
-          .select('value_int')
-          .eq('key', 'pro.documents.enabled')
-          .limit(1),
-      // 1 : mes métiers déclarés.
-      _sb
-          .from('pro_metier')
-          .select('metier_code, statut')
-          .eq('provider_id', uid),
-      // 2 : référentiel des métiers.
-      _sb.from('metier').select('code, libelle, actif'),
-      // 3 : mes compétences déclarées.
-      _sb
-          .from('pro_competence')
-          .select('competence_code, niveau_declare, niveau_valide, source')
-          .eq('provider_id', uid),
-      // 4 : référentiel des compétences.
-      _sb.from('sos_competences').select('code, libelle'),
-      // 5 : mes justificatifs.
-      _sb
-          .from('pro_document')
-          .select('id, type_code, statut, motif_refus, expire_le, created_at')
-          .eq('provider_id', uid)
-          .order('created_at', ascending: false),
-      // 6 : types de justificatifs actifs.
-      _sb.from('justificatif_type').select('code, libelle').eq('actif', true),
-    ]);
-
-    final active =
-        ((res[0] as List)
+  Future<bool> chargerFonctionActive() => _run(() async {
+    final res = await _sb
+        .from('app_config')
+        .select('value_int')
+        .eq('key', 'pro.documents.enabled')
+        .limit(1);
+    return ((res as List)
                     .whereType<Map<String, dynamic>>()
                     .firstOrNull?['value_int']
                 as num?)
             ?.toInt() ==
         1;
+  });
 
-    final metiersRefs = (res[2] as List)
-        .whereType<Map<String, dynamic>>()
-        .map((r) => Map<String, dynamic>.from(r))
-        .toList(growable: false);
-    final libellesMetiers = <String, String>{
-      for (final m in metiersRefs)
-        m['code'] as String: (m['libelle'] as String?) ?? '',
+  Future<List<ProMetierEtat>> chargerMesMetiers() => _run(() async {
+    final uid = currentUserId;
+    if (uid == null) {
+      throw const ProDocumentsException('Session expirée. Reconnectez-vous.');
+    }
+    final declares = await _sb
+        .from('pro_metier')
+        .select('metier_code, statut')
+        .eq('provider_id', uid);
+    final referentiel = await _sb.from('metier').select('code, libelle, actif');
+    final libelles = <String, String>{
+      for (final row in (referentiel as List).whereType<Map<String, dynamic>>())
+        row['code'] as String:
+            (row['libelle'] as String?) ?? row['code'] as String,
     };
-    final metiersActifs = metiersRefs
-        .where((m) => (m['actif'] as bool?) ?? true)
+    return (declares as List)
+        .whereType<Map<String, dynamic>>()
+        .map(
+          (row) => ProMetierEtat.fromJson({
+            ...row,
+            'libelle': libelles[row['metier_code']] ?? row['metier_code'],
+          }),
+        )
+        .toList(growable: false);
+  });
+
+  Future<List<MetierDisponible>> chargerMetiersDisponibles() => _run(() async {
+    final uid = currentUserId;
+    if (uid == null) {
+      throw const ProDocumentsException('Session expirée. Reconnectez-vous.');
+    }
+    final res = await Future.wait([
+      _sb.from('metier').select('code, libelle, actif'),
+      _sb.from('pro_metier').select('metier_code').eq('provider_id', uid),
+    ]);
+    final referentiel = (res[0] as List)
+        .whereType<Map<String, dynamic>>()
+        .where((row) => (row['actif'] as bool?) ?? true)
         .map(MetierDisponible.fromJson)
         .toList(growable: false);
-
-    final metiers = (res[1] as List)
+    final codesDeclares = (res[1] as List)
         .whereType<Map<String, dynamic>>()
-        .map((r) => Map<String, dynamic>.from(r))
-        .map(
-          (r) => ProMetierEtat.fromJson({
-            ...r,
-            'libelle': libellesMetiers[r['metier_code']] ?? r['metier_code'],
-          }),
-        )
+        .map((row) => row['metier_code'] as String)
+        .toSet();
+    return referentiel
+        .where((metier) => !codesDeclares.contains(metier.code))
         .toList(growable: false);
-    final codesMetiersDeclares = metiers.map((m) => m.code).toSet();
+  });
 
-    final competencesRefs = (res[4] as List)
-        .whereType<Map<String, dynamic>>()
-        .map((r) => Map<String, dynamic>.from(r))
-        .toList(growable: false);
-    final libellesCompetences = <String, String>{
-      for (final c in competencesRefs)
-        c['code'] as String: (c['libelle'] as String?) ?? '',
+  Future<List<ProCompetenceEtat>> chargerMesCompetences() => _run(() async {
+    final uid = currentUserId;
+    if (uid == null) {
+      throw const ProDocumentsException('Session expirée. Reconnectez-vous.');
+    }
+    final res = await Future.wait([
+      _sb
+          .from('pro_competence')
+          .select('competence_code, niveau_declare, niveau_valide, source')
+          .eq('provider_id', uid),
+      _sb.from('sos_competences').select('code, libelle'),
+    ]);
+    final libelles = <String, String>{
+      for (final row in (res[1] as List).whereType<Map<String, dynamic>>())
+        row['code'] as String:
+            (row['libelle'] as String?) ?? row['code'] as String,
     };
-
-    final competences = (res[3] as List)
+    return (res[0] as List)
         .whereType<Map<String, dynamic>>()
-        .map((r) => Map<String, dynamic>.from(r))
         .map(
-          (r) => ProCompetenceEtat.fromJson({
-            ...r,
+          (row) => ProCompetenceEtat.fromJson({
+            ...row,
             'libelle':
-                libellesCompetences[r['competence_code']] ??
-                r['competence_code'],
+                libelles[row['competence_code']] ?? row['competence_code'],
           }),
         )
         .toList(growable: false);
-    final codesCompetencesDeclarees = competences.map((c) => c.code).toSet();
+  });
 
-    final typesRefs = (res[6] as List)
+  Future<List<CompetenceDisponible>> chargerCompetencesDisponibles() => _run(
+    () async {
+      final uid = currentUserId;
+      if (uid == null) {
+        throw const ProDocumentsException('Session expirée. Reconnectez-vous.');
+      }
+      final res = await Future.wait([
+        _sb.from('sos_competences').select('code, libelle'),
+        _sb
+            .from('pro_competence')
+            .select('competence_code')
+            .eq('provider_id', uid),
+      ]);
+      final referentiel = (res[0] as List)
+          .whereType<Map<String, dynamic>>()
+          .map(CompetenceDisponible.fromJson)
+          .toList(growable: false);
+      final codesDeclares = (res[1] as List)
+          .whereType<Map<String, dynamic>>()
+          .map((row) => row['competence_code'] as String)
+          .toSet();
+      return referentiel
+          .where((competence) => !codesDeclares.contains(competence.code))
+          .toList(growable: false);
+    },
+  );
+
+  Future<List<ProDocumentEtat>> chargerDocuments() => _run(() async {
+    final uid = currentUserId;
+    if (uid == null) {
+      throw const ProDocumentsException('Session expirée. Reconnectez-vous.');
+    }
+    final res = await Future.wait([
+      _sb
+          .from('pro_document')
+          .select('id, type_code, statut, motif_refus, expire_le, created_at')
+          .eq('provider_id', uid)
+          .order('created_at', ascending: false),
+      _sb.from('justificatif_type').select('code, libelle').eq('actif', true),
+    ]);
+    final libellesTypes = <String, String>{
+      for (final row in (res[1] as List).whereType<Map<String, dynamic>>())
+        row['code'] as String:
+            (row['libelle'] as String?) ?? row['code'] as String,
+    };
+    return (res[0] as List)
         .whereType<Map<String, dynamic>>()
-        .map((r) => Map<String, dynamic>.from(r))
+        .map(
+          (row) => ProDocumentEtat.fromJson({
+            ...row,
+            'libelle': libellesTypes[row['type_code']] ?? row['type_code'],
+          }),
+        )
+        .toList(growable: false);
+  });
+
+  Future<List<TypeJustificatif>> chargerTypesJustificatifs() => _run(() async {
+    final res = await _sb
+        .from('justificatif_type')
+        .select('code, libelle')
+        .eq('actif', true);
+    return (res as List)
+        .whereType<Map<String, dynamic>>()
         .map(TypeJustificatif.fromJson)
         .toList(growable: false);
-    final libellesTypes = <String, String>{
-      for (final t in typesRefs) t.code: t.libelle,
-    };
+  });
 
-    final documents = (res[5] as List)
-        .whereType<Map<String, dynamic>>()
-        .map((r) => Map<String, dynamic>.from(r))
-        .map(
-          (r) => ProDocumentEtat.fromJson({
-            ...r,
-            'libelle': libellesTypes[r['type_code']] ?? r['type_code'],
-          }),
-        )
-        .toList(growable: false);
+  /// Charge tout l'état de l'écran en un appel.
+  Future<ProEtatComplet> chargerEtat() async {
+    var active = false;
+    var metiers = const <ProMetierEtat>[];
+    var metiersDisponibles = const <MetierDisponible>[];
+    var competences = const <ProCompetenceEtat>[];
+    var competencesDisponibles = const <CompetenceDisponible>[];
+    var documents = const <ProDocumentEtat>[];
+    var typesJustificatifs = const <TypeJustificatif>[];
+    String? erreurMetiers;
+    String? erreurReferentielMetiers;
+    String? erreurCompetences;
+    String? erreurReferentielCompetences;
+    String? erreurDocuments;
+    String? erreurTypesJustificatifs;
+    String? erreurFonction;
+
+    try {
+      active = await chargerFonctionActive();
+    } on ProDocumentsException catch (error) {
+      erreurFonction = error.message;
+    }
+    try {
+      metiers = await chargerMesMetiers();
+    } on ProDocumentsException catch (error) {
+      erreurMetiers = error.message;
+    }
+    try {
+      metiersDisponibles = await chargerMetiersDisponibles();
+    } on ProDocumentsException catch (error) {
+      erreurReferentielMetiers = error.message;
+    }
+    try {
+      competences = await chargerMesCompetences();
+    } on ProDocumentsException catch (error) {
+      erreurCompetences = error.message;
+    }
+    try {
+      competencesDisponibles = await chargerCompetencesDisponibles();
+    } on ProDocumentsException catch (error) {
+      erreurReferentielCompetences = error.message;
+    }
+    try {
+      documents = await chargerDocuments();
+    } on ProDocumentsException catch (error) {
+      erreurDocuments = error.message;
+    }
+    try {
+      typesJustificatifs = await chargerTypesJustificatifs();
+    } on ProDocumentsException catch (error) {
+      erreurTypesJustificatifs = error.message;
+    }
 
     return ProEtatComplet(
       active: active,
       metiers: metiers,
       competences: competences,
       documents: documents,
-      typesJustificatifs: typesRefs,
-      metiersDisponibles: metiersActifs
-          .where((m) => !codesMetiersDeclares.contains(m.code))
-          .toList(growable: false),
-      competencesDisponibles: competencesRefs
-          .map(CompetenceDisponible.fromJson)
-          .where((c) => !codesCompetencesDeclarees.contains(c.code))
-          .toList(growable: false),
+      typesJustificatifs: typesJustificatifs,
+      metiersDisponibles: metiersDisponibles,
+      competencesDisponibles: competencesDisponibles,
+      erreurMetiers: erreurMetiers,
+      erreurReferentielMetiers: erreurReferentielMetiers,
+      erreurCompetences: erreurCompetences,
+      erreurReferentielCompetences: erreurReferentielCompetences,
+      erreurDocuments: erreurDocuments,
+      erreurTypesJustificatifs: erreurTypesJustificatifs,
+      erreurFonction: erreurFonction,
     );
-  });
+  }
 
   // ---------------------------------------------------------------------------
   // Écritures (RPC _v1 — le serveur vérifie tout, y compris le flag)

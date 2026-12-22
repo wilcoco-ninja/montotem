@@ -834,21 +834,6 @@ class KpiHero extends StatelessWidget {
 // Divers
 // ─────────────────────────────────────────────────────────────────────────────
 
-IconData iconePourMetier(String metier) {
-  final m = metier.toLowerCase();
-  if (m.contains('vulcanis') || m.contains('pneu')) {
-    return Icons.tire_repair_rounded;
-  }
-  if (m.contains('électric') || m.contains('electric')) {
-    return Icons.electrical_services_outlined;
-  }
-  if (m.contains('essence') || m.contains('station')) {
-    return Icons.local_gas_station_outlined;
-  }
-  if (m.contains('garage')) return Icons.garage_outlined;
-  return Icons.build_outlined;
-}
-
 class InfoRow extends StatelessWidget {
   const InfoRow({
     super.key,

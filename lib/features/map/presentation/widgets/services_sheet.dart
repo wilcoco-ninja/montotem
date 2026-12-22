@@ -98,13 +98,14 @@ class ServicesSheet extends StatelessWidget {
                   icon: const TotemIcon(
                     TotemGlyph.depannage,
                     size: 30,
-                    color: Totem.onLaterite,
-                    accent: Totem.onLaterite,
+                    color: Totem.onLateriteSombre,
+                    accent: Totem.onLateriteSombre,
                   ),
                   title: 'DÉPANNER',
                   subtitle: 'Diagnostic, assistance ou SOS',
-                  background: Totem.laterite,
-                  foreground: Totem.onLaterite,
+                  background: Totem.lateriteSombre,
+                  foreground: Totem.onLateriteSombre,
+                  subtitleOpacity: 1,
                   onTap: onRepair,
                 ),
               ),
@@ -121,10 +122,14 @@ class ServicesSheet extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Material(
+            key: const Key('ride_location_fields'),
             color: isDark
                 ? scheme.surfaceContainerHighest
                 : AppColors.surfaceLight,
-            borderRadius: BorderRadius.circular(20),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: scheme.primary),
+            ),
             clipBehavior: Clip.antiAlias,
             elevation: 1,
             shadowColor: Totem.nuit.withValues(alpha: 0.10),
@@ -138,10 +143,11 @@ class ServicesSheet extends StatelessWidget {
                   onTap: onDepartureTap,
                 ),
                 Divider(
+                  key: const Key('ride_location_divider'),
                   height: 1,
                   indent: 16,
                   endIndent: 16,
-                  color: scheme.outlineVariant,
+                  color: scheme.primary,
                 ),
                 Row(
                   children: [
@@ -252,6 +258,7 @@ class _IntentCard extends StatelessWidget {
     required this.subtitle,
     required this.background,
     required this.foreground,
+    this.subtitleOpacity = 0.92,
     required this.onTap,
   });
 
@@ -260,6 +267,7 @@ class _IntentCard extends StatelessWidget {
   final String subtitle;
   final Color background;
   final Color foreground;
+  final double subtitleOpacity;
   final VoidCallback onTap;
 
   @override
@@ -317,7 +325,9 @@ class _IntentCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: foreground.withValues(alpha: 0.92),
+                            color: foreground.withValues(
+                              alpha: subtitleOpacity,
+                            ),
                             fontSize: 12,
                             height: 1.1,
                             fontWeight: FontWeight.w700,
@@ -363,7 +373,11 @@ class _LocationChoice extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               children: [
-                Icon(icon, size: 22, color: AppColors.inkLight),
+                Icon(
+                  icon,
+                  size: 22,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -372,8 +386,8 @@ class _LocationChoice extends StatelessWidget {
                     children: [
                       Text(
                         label,
-                        style: const TextStyle(
-                          color: AppColors.textSecondaryLight,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -382,8 +396,8 @@ class _LocationChoice extends StatelessWidget {
                         value,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.inkLight,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                         ),

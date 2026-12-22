@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/services/photo_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/app_logger.dart';
@@ -191,15 +192,20 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
     final theme = Theme.of(context);
 
     return Semantics(
+      container: true,
+      explicitChildNodes: true,
       button: true,
       label: bytes == null
-          ? 'Ajouter : ${widget.label}'
-          : 'Modifier : ${widget.label}',
+          ? context.tr('addPhotoSemantics').replaceAll('{label}', widget.label)
+          : context.tr('editPhotoSemantics').replaceAll(
+              '{label}',
+              widget.label,
+            ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: _isPicking ? null : _choisir,
         child: Container(
-          height: 140,
+          constraints: const BoxConstraints(minHeight: 140),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
@@ -215,85 +221,97 @@ class _PhotoPickerFieldState extends State<PhotoPickerField> {
                 : null,
           ),
           clipBehavior: Clip.antiAlias,
-          child: _isPicking
-              ? const Center(child: CircularProgressIndicator())
-              : bytes != null
-              ? Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Image.memory(
-                      bytes,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const Center(
-                        child: Icon(Icons.broken_image, size: 36),
-                      ),
-                    ),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: CircleAvatar(
-                        radius: 14,
-                        backgroundColor: theme.colorScheme.primary,
-                        child: const Icon(
-                          Icons.check,
-                          size: 16,
-                          color: AppColors.surfaceLight,
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: _isPicking
+                ? const Center(child: CircularProgressIndicator())
+                : bytes != null
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.memory(
+                        bytes,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                        errorBuilder: (_, _, _) => const Center(
+                          child: Icon(Icons.broken_image, size: 36),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      bottom: 8,
-                      right: 8,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: CircleAvatar(
+                          radius: 14,
+                          backgroundColor: theme.colorScheme.primary,
+                          child: const Icon(
+                            Icons.check,
+                            size: 16,
+                            color: AppColors.surfaceLight,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Semantics(
+                          container: true,
+                          button: true,
+                          label: context.tr('removePhoto'),
                           onTap: _supprimerPhoto,
-                          borderRadius: BorderRadius.circular(12),
-                          child: CircleAvatar(
-                            radius: 14,
-                            backgroundColor: theme.colorScheme.error.withValues(
-                              alpha: 0.9,
+                          excludeSemantics: true,
+                          child: IconButton(
+                            key: const Key('photo_remove_button'),
+                            tooltip: context.tr('removePhoto'),
+                            onPressed: _supprimerPhoto,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
-                            child: const Icon(
-                              Icons.close,
-                              size: 16,
-                              color: AppColors.surfaceLight,
+                            padding: EdgeInsets.zero,
+                            icon: CircleAvatar(
+                              radius: 14,
+                              backgroundColor: theme.colorScheme.error
+                                  .withValues(alpha: 0.9),
+                              child: const Icon(
+                                Icons.close,
+                                size: 16,
+                                color: AppColors.surfaceLight,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                )
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      widget.icon,
-                      size: 36,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      widget.label,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Appuyez pour ajouter',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
+                    ],
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        widget.icon,
+                        size: 36,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(height: 8),
+                      Text(
+                        widget.label,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurface,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Appuyez pour ajouter',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );

@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_phone_direct_caller/flutter_phone_direct_caller.dart';
 import 'package:geolocator/geolocator.dart';
@@ -13,11 +15,24 @@ Future<bool> appelerNumero(String numero) async {
     try {
       final ok = await FlutterPhoneDirectCaller.callNumber(n);
       if (ok == true) return true;
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      developer.log(
+        'appel direct impossible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'EmergencyActions',
+      );
+    }
   }
   try {
     return await launchUrl(Uri(scheme: 'tel', path: n));
-  } catch (_) {
+  } catch (error, stackTrace) {
+    developer.log(
+      'appel téléphonique impossible',
+      error: error,
+      stackTrace: stackTrace,
+      name: 'EmergencyActions',
+    );
     return false;
   }
 }
@@ -44,7 +59,13 @@ Future<bool> envoyerPositionSms({
     return await launchUrl(
       Uri.parse('sms:$tel?body=${Uri.encodeComponent(msg)}'),
     );
-  } catch (_) {
+  } catch (error, stackTrace) {
+    developer.log(
+      'ouverture SMS impossible',
+      error: error,
+      stackTrace: stackTrace,
+      name: 'EmergencyActions',
+    );
     return false;
   }
 }
@@ -66,7 +87,14 @@ Future<bool> ouvrirNavigation({
   for (final u in candidats) {
     try {
       if (await launchUrl(u, mode: LaunchMode.externalApplication)) return true;
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      developer.log(
+        'application de navigation indisponible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'EmergencyActions',
+      );
+    }
   }
   return false;
 }

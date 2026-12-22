@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -59,6 +60,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
   bool _cadre = false;
   bool _routeChargee = false;
   bool _routeReelle = false;
+  String? _erreurRoute;
   List<LatLng> _route = const [];
 
   EmergencyPlace get _lieu => widget.lieu;
@@ -98,7 +100,14 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
       final gps = GpsAdaptatif();
       _adaptatif = gps;
       _gps = gps.demarrer().listen(_surPosition, onError: (_) {});
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      developer.log(
+        'GPS adaptatif itinéraire indisponible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'EmergencyRoute',
+      );
+    }
   }
 
   void _surPosition(Position p) {
@@ -121,6 +130,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
       setState(() {
         _route = cache.points;
         _routeReelle = true;
+        _erreurRoute = null;
       });
     }
     if (await estHorsLigne()) return;
@@ -134,6 +144,7 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
       setState(() {
         _route = r.geometry;
         _routeReelle = true;
+        _erreurRoute = null;
       });
       unawaited(
         _lieux.memoriserRoute(
@@ -145,7 +156,19 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
           ),
         ),
       );
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      developer.log(
+        'chargement itinéraire urgence impossible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'EmergencyRoute',
+      );
+      if (mounted) {
+        setState(() {
+          _erreurRoute = 'L’itinéraire réseau est indisponible. Vous pouvez appeler les secours.';
+        });
+      }
+    }
   }
 
   void _ajusterCarte() {
@@ -402,6 +425,30 @@ class _EmergencyRouteScreenState extends State<EmergencyRouteScreen> {
                   color: context.textSecondary,
                 ),
               ),
+              if (_erreurRoute != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _erreurRoute!,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.35,
+                    color: context.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                AppButton(
+                  label: 'Réessayer l’itinéraire',
+                  icon: Icons.refresh_rounded,
+                  variant: AppButtonVariant.secondary,
+                  onPressed: () {
+                    setState(() {
+                      _routeChargee = false;
+                      _erreurRoute = null;
+                    });
+                    _chargerRoute();
+                  },
+                ),
+              ],
               const SizedBox(height: 14),
               AppButton(
                 label: 'Ouvrir dans une application de navigation',

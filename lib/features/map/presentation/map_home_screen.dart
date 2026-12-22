@@ -1,5 +1,6 @@
 // lib/features/map/presentation/map_home_screen.dart
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -30,13 +31,14 @@ import '../../../core/widgets/bandeau_hors_ligne.dart';
 import '../../../core/widgets/client_ui.dart';
 import '../../../core/theme/totem_icons.dart';
 import '../../../core/theme/totem_palette.dart';
+import '../../../core/widgets/transport_asset_image.dart';
 import '../domain/commande_vocale.dart';
 import '../../rides/data/ride_service.dart';
 import '../../rides/domain/ride_model.dart';
 import '../../rides/presentation/ride_point_picker_screen.dart';
 import '../../auth/data/location_service.dart';
 import '../../auth/data/matching_service.dart';
-import '../../tracking/domain/prestataire_model.dart' hide iconePourMetier;
+import '../../tracking/domain/prestataire_model.dart';
 import 'widgets/auth_gate_sheet.dart';
 import 'widgets/feuille_qcm.dart';
 import 'widgets/provider_detail_sheet.dart';
@@ -315,7 +317,13 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
               (row['vehicle_types'] as List?)?.map((e) => '$e').toList() ??
               const <String>[],
       };
-    } catch (_) {
+    } catch (error, stackTrace) {
+      developer.log(
+        'Chargement des types de véhicules indisponible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'MapHome',
+      );
       return const {};
     }
   }
@@ -635,10 +643,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             'sur la carte, sans taper un mot.',
         choix: [
           ChoixQcm(
-            icone: const TotemIcon(
-              TotemGlyph.zemidjan,
-              size: 28,
-              color: AppColors.amberText,
+            icone: const TransportAssetImage(
+              label: 'Zémidjan',
+              semanticLabel: 'Zémidjan',
+              size: 34,
+              fallbackIcon: Icons.two_wheeler_rounded,
             ),
             couleur: AppColors.amber,
             titre: 'Zémidjan · moto-taxi',
@@ -650,10 +659,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             },
           ),
           ChoixQcm(
-            icone: const TotemIcon(
-              TotemGlyph.clobotoPassager,
-              size: 28,
-              color: Totem.lagune,
+            icone: const TransportAssetImage(
+              label: 'Tricycle Passagers',
+              semanticLabel: 'Cloboto',
+              size: 34,
+              fallbackIcon: Icons.electric_rickshaw_rounded,
             ),
             couleur: Totem.lagune,
             titre: 'Cloboto · passagers',
@@ -666,10 +676,11 @@ class _MapHomeScreenState extends State<MapHomeScreen> {
             },
           ),
           ChoixQcm(
-            icone: const TotemIcon(
-              TotemGlyph.klobotoColis,
-              size: 28,
-              color: Totem.palmeFonce,
+            icone: const TransportAssetImage(
+              label: 'Tricycle Fret',
+              semanticLabel: 'Kloboto',
+              size: 34,
+              fallbackIcon: Icons.inventory_2_rounded,
             ),
             couleur: Totem.palmeFonce,
             titre: 'Kloboto · colis',

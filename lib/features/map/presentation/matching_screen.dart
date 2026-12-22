@@ -7,9 +7,9 @@ import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/metier_or_transport_icon.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
-import 'package:montotem/features/tracking/domain/prestataire_model.dart'
-    hide iconePourMetier;
+import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 import 'package:montotem/features/auth/data/matching_service.dart';
 
 class MatchingScreen extends StatefulWidget {
@@ -199,9 +199,11 @@ class _MatchingScreenState extends State<MatchingScreen> {
                     ? NetworkImage(p.photoUrl!)
                     : null,
                 child: p.photoUrl == null
-                    ? Icon(
-                        iconePourMetier(p.metier),
+                    ? MetierOrTransportIcon(
+                        p.metier,
+                        size: 26,
                         color: theme.colorScheme.secondary,
+                        transportFallbackIcon: Icons.build_outlined,
                       )
                     : null,
               ),
