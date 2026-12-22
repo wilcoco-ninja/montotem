@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import '../../../core/power/power_mode_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/totem_icons.dart';
+import '../../../core/utils/app_request_timeout.dart';
 import '../../auth/data/auth_service.dart';
 import '../../auth/data/quick_auth_service.dart';
 import '../../auth/presentation/widgets/photo_picker_field.dart';
@@ -48,6 +50,13 @@ class TransportRegisterScreen extends StatefulWidget {
   @override
   State<TransportRegisterScreen> createState() =>
       _TransportRegisterScreenState();
+}
+
+String messageEchecInscriptionTransport(Object error) {
+  if (error is TimeoutException) {
+    return 'Résultat incertain : vérifiez votre dossier avant de réessayer.';
+  }
+  return 'L’inscription n’a pas pu être confirmée. Vérifiez votre réseau puis réessayez.';
 }
 
 enum _Engin {
@@ -146,8 +155,13 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
         _lat = (j['lat'] as num?)?.toDouble();
         _lng = (j['lng'] as num?)?.toDouble();
       });
-    } catch (_) {
-      // Brouillon illisible : on repart de zéro, sans bruit.
+    } catch (error, stackTrace) {
+      developer.log(
+        'brouillon inscription transport illisible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'TransportRegister',
+      );
     }
   }
 
@@ -168,14 +182,28 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
           'lng': _lng,
         }),
       );
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      developer.log(
+        'sauvegarde brouillon transport impossible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'TransportRegister',
+      );
+    }
   }
 
   Future<void> _effacerBrouillon() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_cleBrouillon);
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      developer.log(
+        'effacement brouillon transport impossible',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'TransportRegister',
+      );
+    }
   }
 
   // ── Navigation entre étapes ─────────────────────────────────────────────
@@ -255,36 +283,43 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
   // ── Envoi ───────────────────────────────────────────────────────────────
 
   Future<void> _soumettre() async {
+    if (_envoi) return;
     setState(() => _envoi = true);
     try {
-      _profilUrl ??= await _auth.uploaderDocument(
-        _photoProfil!,
-        'profil.jpg',
-        kind: UploadKind.avatar,
-        folder: 'providers',
-      );
-      _cniUrl ??= await _auth.uploaderDocument(
-        _photoCni!,
-        'cni.jpg',
-        kind: UploadKind.identity,
-        folder: 'providers',
-      );
+      _profilUrl ??= await _auth
+          .uploaderDocument(
+            _photoProfil!,
+            'profil.jpg',
+            kind: UploadKind.avatar,
+            folder: 'providers',
+          )
+          .timeout(appRequestTimeout);
+      _cniUrl ??= await _auth
+          .uploaderDocument(
+            _photoCni!,
+            'cni.jpg',
+            kind: UploadKind.identity,
+            folder: 'providers',
+          )
+          .timeout(appRequestTimeout);
 
       final affiche = _nomAffiche.text.trim();
-      await _quick.registerProvider(
-        firstName: _prenom.text,
-        lastName: _nom.text,
-        businessName: affiche.isNotEmpty
-            ? affiche
-            : '${_prenom.text.trim()} ${_nom.text.trim()}'.trim(),
-        metier: _engin.metier,
-        ville: '',
-        ifu: _ifu.text,
-        photoProfilUrl: _profilUrl!,
-        photoCniUrl: _cniUrl!,
-        latitude: _lat!,
-        longitude: _lng!,
-      );
+      await _quick
+          .registerProvider(
+            firstName: _prenom.text,
+            lastName: _nom.text,
+            businessName: affiche.isNotEmpty
+                ? affiche
+                : '${_prenom.text.trim()} ${_nom.text.trim()}'.trim(),
+            metier: _engin.metier,
+            ville: '',
+            ifu: _ifu.text,
+            photoProfilUrl: _profilUrl!,
+            photoCniUrl: _cniUrl!,
+            latitude: _lat!,
+            longitude: _lng!,
+          )
+          .timeout(appRequestTimeout);
 
       await _verifierTypeConducteur();
       await _effacerBrouillon();
@@ -294,17 +329,25 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
       if (mounted) _msg(e.message);
     } on QuickAuthException catch (e) {
       if (mounted) _msg(e.message);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      developer.log(
+        'soumission inscription transport',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'TransportRegister',
+      );
       if (!mounted) return;
       final horsLigne = Provider.of<PowerModeController>(
         context,
         listen: false,
       ).horsLigne;
       _msg(
-        horsLigne
+        error is TimeoutException
+            ? messageEchecInscriptionTransport(error)
+            : horsLigne
             ? 'Pas de réseau. Votre dossier est gardé sur ce téléphone : '
                   'réessayez dès que le réseau revient.'
-            : 'Erreur réseau. Réessayez dans un instant.',
+            : 'L’inscription n’a pas pu être confirmée. Vérifiez votre réseau puis réessayez.',
       );
     } finally {
       if (mounted) setState(() => _envoi = false);
@@ -335,7 +378,14 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
             .update({'provider_kind': code})
             .eq('id', uid);
       }
-    } catch (_) {}
+    } catch (error, stackTrace) {
+      developer.log(
+        'vérification type conducteur transport',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'TransportRegister',
+      );
+    }
   }
 
   // ── Interface ───────────────────────────────────────────────────────────
