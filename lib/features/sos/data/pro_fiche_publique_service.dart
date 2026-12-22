@@ -15,6 +15,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Tout échec (flag désactivé, prestataire inconnu ou suspendu) renvoie
 /// `null` : la section s'efface silencieusement, le parcours client n'est
 /// JAMAIS bloqué par la fiche.
+class ProFichePubliqueException implements Exception {
+  const ProFichePubliqueException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 class ProFichePubliqueService {
   ProFichePubliqueService({this._client});
 
@@ -32,9 +39,12 @@ class ProFichePubliqueService {
       );
       if (data is! Map) return null;
       return ProFichePublique.fromJson(Map<String, dynamic>.from(data));
-    } catch (_) {
-      // Flag désactivé / prestataire inconnu / réseau : rien ne s'affiche.
-      return null;
+    } catch (error) {
+      throw ProFichePubliqueException(
+        error is Exception
+            ? 'Impossible de charger les lieux et métiers. Vérifiez votre connexion.'
+            : 'Impossible de charger les lieux et métiers.',
+      );
     }
   }
 }
