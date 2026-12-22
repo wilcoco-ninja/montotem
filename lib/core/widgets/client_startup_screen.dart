@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/bootstrap/bootstrap_contracts.dart';
@@ -77,6 +81,12 @@ class _ClientStartupScreenState extends State<ClientStartupScreen> {
     return MaterialApp(
       title: 'MonTotem',
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('fr'), Locale('en')],
       theme: AppTheme.darkTheme,
       home: Stack(
         fit: StackFit.expand,

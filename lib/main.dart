@@ -2,7 +2,11 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter/foundation.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart'; // ✅ corrigé
 
@@ -401,6 +405,11 @@ class MonTotemApp extends StatelessWidget {
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       localeResolutionCallback: appLocaleResolution,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       supportedLocales: const [Locale('fr'), Locale('en')],
       theme: theme ?? AppTheme.lightTheme,
       darkTheme: darkTheme ?? AppTheme.darkTheme,
@@ -523,6 +532,12 @@ class _StartupErrorApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('fr'), Locale('en')],
       home: Scaffold(
         backgroundColor: AppColors.erreurFond,
         body: Center(
