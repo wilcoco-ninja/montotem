@@ -1,20 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/theme/totem_icons.dart';
 
 class ServiceTile extends StatelessWidget {
   const ServiceTile({
     super.key,
     required this.title,
-    required this.glyph,
+    required this.icon,
     required this.color,
     required this.onTap,
     this.selected = false,
   });
 
   final String title;
-  final TotemGlyph glyph;
+  final Widget icon;
   final Color color;
   final VoidCallback onTap;
   final bool selected;
@@ -49,7 +48,7 @@ class ServiceTile extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TotemIcon(glyph, size: 26, color: color, accent: color),
+                  icon,
                   const SizedBox(width: 8),
                   MediaQuery.withClampedTextScaling(
                     minScaleFactor: 1,

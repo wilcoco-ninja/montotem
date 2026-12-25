@@ -17,7 +17,7 @@ import 'package:montotem/features/auth/data/auth_service.dart'
     show UploadException;
 import 'package:montotem/features/provider/data/image_quality_service.dart';
 import 'package:montotem/features/provider/data/provider_identity_service.dart';
-import 'package:montotem/features/provider/presentation/widgets/verified_photo_field.dart';
+import 'package:montotem/features/provider_account/presentation/widgets/verified_photo_field.dart';
 
 /// Vérification d'identité : type de pièce, numéro, photos contrôlées,
 /// visage entier et garage (dépanneur) ou véhicule (Zémidjan, Tricycle Fret).

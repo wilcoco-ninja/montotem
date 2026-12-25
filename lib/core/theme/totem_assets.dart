@@ -209,6 +209,7 @@ class TotemAssets {
     const sansAccents = 'aaaaaaceeeeiiiinooooouuuuyy';
     final resultat = StringBuffer();
     final libelleNormalise = label
+        .trim()
         .replaceAll(RegExp('[\u2018\u2019\u02bc]'), "'")
         .replaceAll(RegExp('[\u2010-\u2015\u2212]'), '-')
         .toLowerCase();

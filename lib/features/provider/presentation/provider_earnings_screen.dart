@@ -356,7 +356,7 @@ class _ProviderEarningsScreenState extends State<ProviderEarningsScreen> {
                         ),
                         if (_offset == 0 && r != null) ...[
                           InfoRow(
-                            icon: Icons.two_wheeler_rounded,
+                            icon: Icons.payments_outlined,
                             label: 'Courses en espèces (${r.ridesCashCount})',
                             value: TravelFee.fcfa(r.ridesCashFcfa),
                           ),

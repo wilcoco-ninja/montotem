@@ -9,6 +9,8 @@ import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/entete_univers.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/features/wallet/domain/montant_local.dart';
@@ -117,9 +119,12 @@ class _RidesHistoryScreenState extends State<RidesHistoryScreen> {
       );
     }
     if (_courses.isEmpty) {
-      return const Center(
+      return Center(
         child: EmptyState(
-          icon: Icons.two_wheeler_rounded,
+          icon: Icons.route_outlined,
+          iconWidget: TransportAssetGroupIcon(
+            semanticLabel: context.tr('rides'),
+          ),
           title: 'Aucune course pour le moment',
           message: 'Vos courses zémidjan, cloboto et kloboto apparaîtront ici.',
         ),
@@ -162,10 +167,11 @@ class _RidesHistoryScreenState extends State<RidesHistoryScreen> {
               color: couleur.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(
-              r.kind.icone,
-              color: context.readable(couleur),
+            child: TransportAssetImage(
+              code: r.kind.code,
+              semanticLabel: r.kind.libelle,
               size: 28,
+              color: context.readable(couleur),
             ),
           ),
           const SizedBox(width: 14),

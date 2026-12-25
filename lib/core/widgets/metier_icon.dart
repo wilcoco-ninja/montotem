@@ -27,9 +27,10 @@ class MetierIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final libelleAffiche = metier.trim();
     final assetPath = TotemAssets.metierPathFor(
       code: code,
-      label: metier,
+      label: libelleAffiche,
       specialiteCode: specialiteCode,
     );
     if (assetPath != null) {
@@ -39,7 +40,7 @@ class MetierIcon extends StatelessWidget {
           assetPath: assetPath,
           width: size,
           height: size,
-          semanticLabel: metier,
+          semanticLabel: libelleAffiche,
           fallbackIcon: fallbackIcon,
           fallbackColor: color,
         ),
@@ -48,7 +49,7 @@ class MetierIcon extends StatelessWidget {
 
     return Semantics(
       image: true,
-      label: metier,
+      label: libelleAffiche,
       child: TotemIconPlate(
         child: Icon(fallbackIcon, size: size, color: color),
       ),

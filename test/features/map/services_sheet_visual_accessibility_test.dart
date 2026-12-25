@@ -19,6 +19,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../support/fake_geolocator.dart';
+
 class _NoNetworkWeatherProvider extends WeatherProvider {
   @override
   void surveiller(double latitude, double longitude) {}
@@ -45,6 +47,11 @@ double _contrast(Color foreground, Color background) {
 }
 
 void main() {
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  setUp(() => FakeGeolocator.install(messenger));
+  tearDown(() => FakeGeolocator.uninstall(messenger));
+
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -58,7 +65,7 @@ void main() {
   for (final brightness in Brightness.values) {
     for (final locale in const [Locale('fr'), Locale('en')]) {
       testWidgets(
-        'accueil ${brightness.name}/${locale.languageCode}: champs lisibles et accessibles à 360 dp, texte 1.3',
+        'assistant ${brightness.name}/${locale.languageCode}: champs lisibles et accessibles à 360 dp, texte 1.3',
         (tester) async {
           final semantics = tester.ensureSemantics();
           tester.view
@@ -80,7 +87,7 @@ void main() {
 
           await HttpOverrides.runZoned(
             () async {
-              AppRouter.router.go('/');
+              AppRouter.router.go('/assistant');
               await tester.pumpWidget(_clientApp(brightness));
               await tester.pump();
               await tester.pump(const Duration(milliseconds: 400));
@@ -121,10 +128,13 @@ void main() {
               final label = tester.widget<Text>(
                 find.descendant(of: departure, matching: find.text('Départ')),
               );
+              final departureValue = locale.languageCode == 'fr'
+                  ? 'Position GPS actuelle détectée'
+                  : 'Current GPS location detected';
               final value = tester.widget<Text>(
                 find.descendant(
                   of: departure,
-                  matching: find.text('Ma position'),
+                  matching: find.text(departureValue),
                 ),
               );
               expect(label.style?.color, scheme.onSurfaceVariant);

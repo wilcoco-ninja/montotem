@@ -16,6 +16,7 @@ class AppTextField extends StatefulWidget {
     this.hint,
     this.helper,
     this.icon,
+    this.leadingWidget,
     this.suffix,
     this.obscure = false,
     this.enabled = true,
@@ -38,6 +39,7 @@ class AppTextField extends StatefulWidget {
   final String? hint;
   final String? helper;
   final IconData? icon;
+  final Widget? leadingWidget;
   final Widget? suffix;
   final bool obscure;
   final bool enabled;
@@ -138,9 +140,11 @@ class _AppTextFieldState extends State<AppTextField> {
                     hintText: widget.hint,
                     helperText: widget.helper,
                     counterText: '',
-                    prefixIcon: widget.icon != null
-                        ? Icon(widget.icon, size: 22)
-                        : null,
+                    prefixIcon:
+                        widget.leadingWidget ??
+                        (widget.icon != null
+                            ? Icon(widget.icon, size: 22)
+                            : null),
                     suffixIcon: suffix,
                     fillColor: rempli,
                   ),

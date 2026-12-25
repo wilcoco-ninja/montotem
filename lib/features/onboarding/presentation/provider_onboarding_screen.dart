@@ -680,6 +680,18 @@ class _ProviderOnboardingScreenState extends State<ProviderOnboardingScreen> {
               'Vous recevez les courses autour de vous en temps réel. '
               'Les paiements en espèces impliquent une commission sur votre wallet, '
               'tandis que les paiements Mobile Money sont sans commission.',
+          iconWidget: _metier == null
+              ? null
+              : TransportAssetImage(
+                  label: _metier,
+                  semanticLabel: _metier!,
+                  size: 24,
+                  fallbackIcon: switch (_metier) {
+                    'Tricycle Fret' => Icons.local_shipping_rounded,
+                    'Tricycle Passagers' => Icons.electric_rickshaw_rounded,
+                    _ => Icons.two_wheeler_rounded,
+                  },
+                ),
           icon: switch (_metier) {
             'Tricycle Fret' => Icons.local_shipping_rounded,
             'Tricycle Passagers' => Icons.electric_rickshaw_rounded,

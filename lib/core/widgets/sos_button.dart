@@ -160,6 +160,7 @@ class SosLink extends StatelessWidget {
 /// Pastille SOS flottante globale, montée uniquement pour client et driver.
 ///
 /// - se masque sur les parcours SOS et d'urgence ;
+/// - se masque sur l'accueil cartographique, où l'urgence est dans l'assistant ;
 /// - se masque quand le clavier est ouvert ;
 /// - se déplace verticalement au glisser (pour ne rien cacher d'important) ;
 /// - ne dépend PAS du contexte GoRouter (placée au-dessus du Navigator,
@@ -177,6 +178,7 @@ class SosOverlay extends StatefulWidget {
       '/survie',
       '/assistant/panne',
     ],
+    this.hiddenPaths = const ['/assistant'],
   });
 
   final Widget child;
@@ -191,6 +193,7 @@ class SosOverlay extends StatefulWidget {
   final VoidCallback onSos;
 
   final List<String> hiddenPrefixes;
+  final List<String> hiddenPaths;
 
   @override
   State<SosOverlay> createState() => _SosOverlayState();
@@ -222,6 +225,7 @@ class _SosOverlayState extends State<SosOverlay> {
   static const double _edgeGap = 12;
 
   bool _masque(String path) =>
+      widget.hiddenPaths.contains(path) ||
       widget.hiddenPrefixes.any((p) => path == p || path.startsWith('$p/'));
 
   bool _onSheetExtent(DraggableScrollableNotification notification) {

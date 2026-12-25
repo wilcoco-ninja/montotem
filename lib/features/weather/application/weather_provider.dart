@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
@@ -20,6 +21,7 @@ class WeatherProvider extends ChangeNotifier {
   final WeatherService _meteo;
 
   static const Duration _delaiRafraichissement = Duration(minutes: 10);
+  static const Duration _delaiLecture = Duration(seconds: 15);
   static const double _deplacementKm = 3;
 
   Timer? _timer;
@@ -42,6 +44,10 @@ class WeatherProvider extends ChangeNotifier {
   /// Vrai si aucune donnée réelle n'est disponible (hors ligne, service
   /// injoignable) : afficher « Météo indisponible », jamais une invention.
   bool get indisponible => _echec && _actuelle == null;
+
+  bool get erreur => _echec;
+
+  bool get donneesEnCache => _echec && _actuelle != null;
 
   /// Interprétation à 4 niveaux + conseil court, ou null sans donnée réelle.
   AlerteMeteo? get alerte {
@@ -80,31 +86,59 @@ class WeatherProvider extends ChangeNotifier {
 
   Future<void> charger({bool force = false}) async {
     final pos = _surveillee;
-    if (pos == null) return;
+    if (pos == null || _chargement || !_vivante) return;
     _chargement = true;
     notifyListeners();
-    final w = await _meteo.tryGetWeather(
-      latitude: pos.latitude,
-      longitude: pos.longitude,
-      forceRefresh: force,
-    );
-    final p = await _meteo.tryGetPrevisions(
-      latitude: pos.latitude,
-      longitude: pos.longitude,
-    );
-    if (!_vivante) return;
-    _chargement = false;
-    // Même en échec on mémorise la position demandée : les tentatives
-    // suivantes passent par le timer, on ne martèle pas le réseau.
-    _chargePour = pos;
-    if (w != null) {
-      _actuelle = w;
-      _echec = false;
-    } else if (_actuelle == null) {
+    try {
+      final resultats = await Future.wait<Object?>([
+        _meteo.tryGetWeather(
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+          forceRefresh: force,
+        ),
+        _meteo.tryGetPrevisions(
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+        ),
+      ]).timeout(_delaiLecture);
+      if (!_vivante) return;
+      final meteo = resultats[0] as WeatherData?;
+      final previsions = resultats[1] as PrevisionMeteo?;
+      if (meteo == null) {
+        _echec = true;
+      } else {
+        _actuelle = meteo;
+        _echec =
+            DateTime.now().difference(meteo.timestamp) > _delaiRafraichissement;
+      }
+      if (previsions != null) _previsions = previsions;
+    } catch (error, stackTrace) {
+      developer.log(
+        'Synchronisation de la météo et des prévisions impossible.',
+        name: 'WeatherProvider',
+        error: error,
+        stackTrace: stackTrace,
+      );
       _echec = true;
+    } finally {
+      _chargement = false;
+      // Même en échec, la position est mémorisée : le timer évite de marteler
+      // le réseau et une action explicite permet de réessayer immédiatement.
+      _chargePour = pos;
+      if (_vivante) notifyListeners();
+      final latest = _surveillee;
+      if (_vivante &&
+          latest != null &&
+          WeatherService.kmBetween(
+                pos.latitude,
+                pos.longitude,
+                latest.latitude,
+                latest.longitude,
+              ) >
+              _deplacementKm) {
+        scheduleMicrotask(charger);
+      }
     }
-    if (p != null) _previsions = p;
-    notifyListeners();
   }
 
   @override

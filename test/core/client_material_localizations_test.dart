@@ -11,12 +11,14 @@ import 'package:montotem/core/router/routes/client_routes.dart';
 import 'package:montotem/core/router/routes/shared_routes.dart';
 import 'package:montotem/core/router/routes/urgence_routes.dart';
 import 'package:montotem/features/emergency/presentation/sos_screen.dart';
-import 'package:montotem/features/map/presentation/map_home_screen.dart';
+import 'package:montotem/features/home/presentation/client_home_screen.dart';
 import 'package:montotem/features/weather/application/weather_provider.dart';
 import 'package:montotem/main.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../support/fake_geolocator.dart';
 
 class _NoNetworkWeatherProvider extends WeatherProvider {
   @override
@@ -48,6 +50,11 @@ void _expectMaterialLocalizations(
 }
 
 void main() {
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  setUp(() => FakeGeolocator.install(messenger));
+  tearDown(() => FakeGeolocator.uninstall(messenger));
+
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -99,7 +106,7 @@ void main() {
               }
 
               final screen = location == '/'
-                  ? find.byType(MapHomeScreen)
+                  ? find.byType(ClientHomeScreen)
                   : find.byType(SosScreen);
               expect(screen, findsOneWidget);
               _expectMaterialLocalizations(tester, screen, locale);

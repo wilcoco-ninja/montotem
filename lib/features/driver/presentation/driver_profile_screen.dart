@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/entete_univers.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
 import 'package:montotem/features/provider/data/provider_identity_service.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
@@ -18,17 +18,12 @@ import 'package:montotem/features/auth/data/auth_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 
 Widget _iconeMode(RideKind? kind, Color couleur) {
-  final glyph = switch (kind) {
-    RideKind.zemidjan => TotemGlyph.zemidjan,
-    RideKind.tricyclePassagers => TotemGlyph.clobotoPassager,
-    RideKind.tricycleFret => TotemGlyph.klobotoColis,
-    null => null,
-  };
-  if (glyph != null) {
-    return TotemIcon(glyph, size: 44, color: couleur);
+  if (kind == null) {
+    return Icon(Icons.directions_transit_rounded, size: 44, color: couleur);
   }
-  return Icon(
-    kind?.icone ?? Icons.two_wheeler_rounded,
+  return TransportAssetImage(
+    code: kind.code,
+    semanticLabel: kind.libelle,
     size: 44,
     color: couleur,
   );

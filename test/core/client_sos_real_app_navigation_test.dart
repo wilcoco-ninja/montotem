@@ -11,12 +11,16 @@ import 'package:montotem/core/router/routes/client_routes.dart';
 import 'package:montotem/core/router/routes/shared_routes.dart';
 import 'package:montotem/core/router/routes/urgence_routes.dart';
 import 'package:montotem/features/emergency/presentation/sos_screen.dart';
+import 'package:montotem/features/home/presentation/client_home_screen.dart';
 import 'package:montotem/features/map/presentation/map_home_screen.dart';
 import 'package:montotem/features/weather/application/weather_provider.dart';
 import 'package:montotem/main.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../support/fake_geolocator.dart';
+
 // Used only to install a test double for the transitive wakelock plugin.
 // ignore: depend_on_referenced_packages
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
@@ -46,6 +50,11 @@ Widget _clientApp() => MultiProvider(
 );
 
 void main() {
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  setUp(() => FakeGeolocator.install(messenger));
+  tearDown(() => FakeGeolocator.uninstall(messenger));
+
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -58,7 +67,7 @@ void main() {
 
   for (final locale in const [Locale('fr'), Locale('en')]) {
     testWidgets(
-      'bouton SOS du vrai MonTotemApp ouvre /sos en ${locale.languageCode} à 360 dp, texte 1.3',
+      'accès urgence du vrai MonTotemApp fonctionne depuis / et /assistant en ${locale.languageCode}',
       (tester) async {
         final semantics = tester.ensureSemantics();
         final messenger = tester.binding.defaultBinaryMessenger;
@@ -99,35 +108,64 @@ void main() {
 
         await HttpOverrides.runZoned(
           () async {
-            AppRouter.router.go('/');
-            await tester.pumpWidget(_clientApp());
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 400));
-            for (var frame = 0; frame < 10; frame++) {
-              await tester.pump(const Duration(milliseconds: 16));
+            var appMounted = false;
+            for (final location in const ['/', '/assistant']) {
+              AppRouter.router.go(location);
+              if (!appMounted) {
+                await tester.pumpWidget(_clientApp());
+                appMounted = true;
+              }
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 400));
+              for (var frame = 0; frame < 10; frame++) {
+                await tester.pump(const Duration(milliseconds: 16));
+              }
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 100)),
+              );
+              for (var frame = 0; frame < 20; frame++) {
+                await tester.pump(const Duration(milliseconds: 16));
+              }
+
+              final emergencyEntry = location == '/'
+                  ? find.byKey(const Key('sos_floating_button'))
+                  : find.byKey(const Key('assistant_emergency_entry'));
+              if (location == '/') {
+                expect(find.byType(ClientHomeScreen), findsOneWidget);
+                expect(find.byType(MapHomeScreen), findsNothing);
+                expect(emergencyEntry, findsOneWidget);
+                expect(tester.getSize(emergencyEntry).width, 64);
+                expect(
+                  tester.getSemantics(emergencyEntry).label,
+                  'Urgence SOS. Ouvrir les secours',
+                );
+              } else {
+                expect(find.byType(MapHomeScreen), findsOneWidget);
+                expect(find.byType(ClientHomeScreen), findsNothing);
+                expect(
+                  find.byKey(const Key('sos_floating_button')),
+                  findsNothing,
+                );
+                expect(emergencyEntry, findsOneWidget);
+                expect(
+                  find.text(
+                    locale.languageCode == 'fr' ? 'Urgence' : 'Emergency',
+                  ),
+                  findsOneWidget,
+                );
+                expect(
+                  tester.getSize(emergencyEntry).height,
+                  greaterThanOrEqualTo(48),
+                );
+              }
+
+              await tester.tap(emergencyEntry);
+              await tester.pump();
+              await tester.pump(const Duration(milliseconds: 400));
+
+              expect(find.byType(SosScreen), findsOneWidget);
+              expect(tester.takeException(), isNull);
             }
-            await tester.runAsync(
-              () => Future<void>.delayed(const Duration(milliseconds: 100)),
-            );
-            for (var frame = 0; frame < 20; frame++) {
-              await tester.pump(const Duration(milliseconds: 16));
-            }
-
-            expect(find.byType(MapHomeScreen), findsOneWidget);
-            final sosButton = find.byKey(const Key('sos_floating_button'));
-            expect(sosButton, findsOneWidget);
-            expect(tester.getSize(sosButton).width, 64);
-            expect(
-              tester.getSemantics(sosButton).label,
-              'Urgence SOS. Ouvrir les secours',
-            );
-
-            await tester.tap(sosButton);
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 400));
-
-            expect(find.byType(SosScreen), findsOneWidget);
-            expect(tester.takeException(), isNull);
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pump();
             expect(tester.takeException(), isNull);

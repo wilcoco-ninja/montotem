@@ -17,6 +17,7 @@ import 'package:montotem/features/requests/data/mission_service.dart';
 import 'package:montotem/features/weather/application/weather_provider.dart';
 import 'package:montotem/main.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 Future<void> main() async {
   final rides = RideService();
@@ -91,6 +92,7 @@ Future<void> main() async {
 }
 
 Future<void> _prechargerTarifs() async {
+  if (Supabase.instance.client.auth.currentSession == null) return;
   try {
     await RideTariffService().charger().timeout(const Duration(seconds: 3));
   } catch (error, stackTrace) {

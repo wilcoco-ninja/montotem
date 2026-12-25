@@ -11,6 +11,8 @@ import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/features/admin/data/admin_ride_service.dart';
 import 'package:montotem/features/admin/presentation/widgets/admin_style.dart';
@@ -200,7 +202,12 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
           children: [
             Row(
               children: [
-                Icon(r.kind.icone, size: 32, color: scheme.primary),
+                TransportAssetImage(
+                  code: r.kind.code,
+                  semanticLabel: r.kind.libelle,
+                  size: 32,
+                  color: scheme.primary,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -235,7 +242,13 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
                     ),
             ),
             InfoRow(
-              icon: Icons.two_wheeler_rounded,
+              icon: Icons.directions_transit_rounded,
+              iconWidget: TransportAssetImage(
+                code: r.kind.code,
+                semanticLabel: r.kind.libelle,
+                size: 22,
+                platePadding: 0,
+              ),
               label: 'Conducteur',
               value: r.providerName ?? 'En cours d’attribution',
               trailing: (r.providerPhone ?? '').isEmpty
@@ -372,9 +385,12 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
           if (_isRefreshing) const LinearProgressIndicator(minHeight: 2),
           Expanded(
             child: liste.isEmpty
-                ? const Center(
+                ? Center(
                     child: EmptyState(
-                      icon: Icons.two_wheeler_rounded,
+                      icon: Icons.route_outlined,
+                      iconWidget: TransportAssetGroupIcon(
+                        semanticLabel: context.tr('rides'),
+                      ),
                       title: 'Aucune course correspondante',
                       message: 'Les courses en temps réel apparaîtront ici instantanément.',
                     ),
@@ -405,7 +421,12 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
         children: [
           Row(
             children: [
-              Icon(r.kind.icone, size: 28, color: context.readable(couleur)),
+              TransportAssetImage(
+                code: r.kind.code,
+                semanticLabel: r.kind.libelle,
+                size: 28,
+                color: context.readable(couleur),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -494,10 +515,11 @@ class _AdminRidesScreenState extends State<AdminRidesScreen> {
                   shape: BoxShape.circle,
                   border: Border.all(color: AppColors.surfaceLight, width: 2.5),
                 ),
-                child: Icon(
-                  r.kind.icone,
-                  color: AppColors.surfaceLight,
+                child: TransportAssetImage(
+                  code: r.kind.code,
+                  semanticLabel: r.kind.libelle,
                   size: 20,
+                  color: AppColors.surfaceLight,
                 ),
               ),
             ),

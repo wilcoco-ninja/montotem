@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
@@ -47,6 +48,9 @@ class WeatherData {
   final WeatherCondition condition;
   final String? iconCode;
   final DateTime timestamp;
+  final String? timezone;
+  final int? utcOffsetSeconds;
+  final int? cloudCoverPercent;
 
   WeatherData({
     required this.temperature,
@@ -60,6 +64,9 @@ class WeatherData {
     this.windDirection,
     this.precipitation = 0,
     this.isDay = true,
+    this.timezone,
+    this.utcOffsetSeconds,
+    this.cloudCoverPercent,
   });
 
   String get temperatureString => '${temperature.round()}°C';
@@ -191,7 +198,8 @@ class WeatherService {
       'longitude': lon.toStringAsFixed(4),
       'current':
           'temperature_2m,relative_humidity_2m,apparent_temperature,'
-          'is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m',
+          'is_day,precipitation,weather_code,wind_speed_10m,wind_direction_10m,'
+          'cloud_cover',
       'wind_speed_unit': 'kmh',
       'temperature_unit': fahrenheit ? 'fahrenheit' : 'celsius',
       'timezone': 'auto',
@@ -204,7 +212,13 @@ class WeatherService {
       final data = parseOpenMeteo(json);
       _cache[key] = (data: data, at: DateTime.now());
       return data;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      developer.log(
+        'Lecture météo Open-Meteo impossible.',
+        name: 'WeatherService',
+        error: error,
+        stackTrace: stackTrace,
+      );
       // Réseau coupé : on préfère une valeur un peu ancienne à rien du tout.
       final old = _cache[key];
       if (old != null) return old.data;
@@ -222,6 +236,9 @@ class WeatherService {
     final code = (c['weather_code'] as num?)?.toInt() ?? -1;
     final wind = num0('wind_speed_10m');
     final isDay = (c['is_day'] as num?)?.toInt() != 0;
+    final cloudCover = (c['cloud_cover'] as num?)?.toInt();
+    final timezone = json['timezone'] as String?;
+    final utcOffsetSeconds = (json['utc_offset_seconds'] as num?)?.toInt();
 
     var condition = conditionFromWmo(code);
     if (condition == WeatherCondition.sunny && temp >= 35) {
@@ -244,6 +261,9 @@ class WeatherService {
       condition: condition,
       iconCode: '$code',
       timestamp: DateTime.now(),
+      timezone: timezone,
+      utcOffsetSeconds: utcOffsetSeconds,
+      cloudCoverPercent: cloudCover?.clamp(0, 100).toInt(),
     );
   }
 
@@ -394,7 +414,13 @@ class WeatherService {
       final data = parsePrevisionsOpenMeteo(json);
       _cachePrevisions[key] = (data: data, at: DateTime.now());
       return data;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      developer.log(
+        'Lecture des prévisions Open-Meteo impossible.',
+        name: 'WeatherService',
+        error: error,
+        stackTrace: stackTrace,
+      );
       // Réseau coupé : une prévision un peu ancienne vaut mieux que rien.
       final old = _cachePrevisions[key];
       if (old != null) return old.data;

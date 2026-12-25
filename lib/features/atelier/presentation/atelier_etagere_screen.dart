@@ -4,6 +4,7 @@ import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/metier_icon.dart';
 import 'package:montotem/features/atelier/data/atelier_service.dart';
 import 'package:montotem/features/atelier/domain/atelier_models.dart';
 
@@ -663,7 +664,7 @@ class _AtelierEtagereScreenState extends State<AtelierEtagereScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Row(
         children: [
-          const Icon(Icons.local_gas_station_rounded, size: 22),
+          const MetierIcon("Station d'essence", size: 22),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

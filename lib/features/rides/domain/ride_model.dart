@@ -18,27 +18,23 @@ enum RideKind {
     'zemidjan',
     'Zémidjan',
     'Moto-taxi, 1 passager',
-    Icons.two_wheeler_rounded,
   ),
   tricycleFret(
     'tricycle_fret',
     'Kloboto',
     'Transport de marchandises',
-    Icons.local_shipping_rounded,
   ),
   tricyclePassagers(
     'tricycle_passenger',
     'Cloboto',
     'Tricycle, 2 à 3 passagers',
-    Icons.electric_rickshaw_rounded,
   );
 
-  const RideKind(this.code, this.libelle, this.description, this.icone);
+  const RideKind(this.code, this.libelle, this.description);
 
   final String code;
   final String libelle;
   final String description;
-  final IconData icone;
 
   static RideKind fromCode(String? c) => RideKind.values.firstWhere(
     (k) => k.code == c,

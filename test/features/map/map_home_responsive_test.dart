@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/widgets/sos_button.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/map/presentation/map_home_screen.dart';
 import 'package:montotem/features/map/presentation/widgets/service_tile.dart';
 import 'package:montotem/features/weather/application/weather_provider.dart';
@@ -10,12 +11,19 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../support/fake_geolocator.dart';
+
 class _NoNetworkWeatherProvider extends WeatherProvider {
   @override
   void surveiller(double latitude, double longitude) {}
 }
 
 void main() {
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  setUp(() => FakeGeolocator.install(messenger));
+  tearDown(() => FakeGeolocator.uninstall(messenger));
+
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -53,7 +61,7 @@ void main() {
                       child: wrapWithSosOverlayForFlavor(
                         flavor: AppFlavor.client,
                         routerListenable: routerListenable,
-                        currentPath: () => '/home',
+                        currentPath: () => '/assistant',
                         onSos: () {},
                         child: ChangeNotifierProvider<WeatherProvider>(
                           create: (_) => _NoNetworkWeatherProvider(),
@@ -70,23 +78,23 @@ void main() {
           await tester.pump();
 
           expect(tester.takeException(), isNull);
-          expect(find.byKey(const Key('sos_floating_button')), findsOneWidget);
-
-          await tester.drag(
-            find.byKey(const Key('sos_floating_button')),
-            const Offset(0, 300),
+          expect(find.byKey(const Key('sos_floating_button')), findsNothing);
+          expect(
+            tester
+                .widget<DraggableScrollableSheet>(
+                  find.byType(DraggableScrollableSheet),
+                )
+                .maxChildSize,
+            0.78,
           );
-          await tester.pump();
-
-          final sosRect = tester.getRect(
-            find.byKey(const Key('sos_floating_button')),
+          expect(
+            find.byTooltip('Centrer la carte sur ma position GPS'),
+            findsOneWidget,
           );
-          final positionRect = tester.getRect(find.byTooltip('Ma position'));
-          expect(sosRect.overlaps(positionRect), isFalse);
-          final sheetRect = tester.getRect(
-            find.byKey(const Key('map_home_services_sheet')),
+          expect(
+            find.byKey(const Key('assistant_emergency_entry')),
+            findsOneWidget,
           );
-          expect(sosRect.bottom, lessThanOrEqualTo(sheetRect.top));
 
           final headerRect = tester.getRect(
             find.byKey(const Key('map_home_header')),
@@ -106,15 +114,11 @@ void main() {
           expect(find.text('ME DÉPLACER'), findsOneWidget);
           expect(find.text('DÉPANNER'), findsOneWidget);
           expect(
-            tester
-                .widget<TotemIcon>(
-                  find.descendant(
-                    of: find.byKey(const Key('intent_move')),
-                    matching: find.byType(TotemIcon),
-                  ),
-                )
-                .glyph,
-            TotemGlyph.zemidjan,
+            find.descendant(
+              of: find.byKey(const Key('intent_move')),
+              matching: find.byType(TransportAssetImage),
+            ),
+            findsOneWidget,
           );
           expect(
             tester
@@ -139,26 +143,16 @@ void main() {
           expect(find.byKey(const Key('service_zemidjan')), findsOneWidget);
           expect(find.byKey(const Key('service_cloboto')), findsOneWidget);
           expect(find.byKey(const Key('service_kloboto_fret')), findsOneWidget);
-          expect(
-            tester
-                .widget<ServiceTile>(find.byKey(const Key('service_zemidjan')))
-                .glyph,
-            TotemGlyph.zemidjan,
-          );
-          expect(
-            tester
-                .widget<ServiceTile>(find.byKey(const Key('service_cloboto')))
-                .glyph,
-            TotemGlyph.clobotoPassager,
-          );
-          expect(
-            tester
-                .widget<ServiceTile>(
-                  find.byKey(const Key('service_kloboto_fret')),
-                )
-                .glyph,
-            TotemGlyph.klobotoColis,
-          );
+          for (final key in [
+            const Key('service_zemidjan'),
+            const Key('service_cloboto'),
+            const Key('service_kloboto_fret'),
+          ]) {
+            expect(
+              tester.widget<ServiceTile>(find.byKey(key)).icon,
+              isA<TransportAssetImage>(),
+            );
+          }
           final tiles = find.byType(ServiceTile);
           expect(tiles, findsNWidgets(3));
           for (var i = 0; i < 3; i++) {

@@ -1,16 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/theme/totem_icons.dart';
 
 class MapMarkerBadge extends StatelessWidget {
   const MapMarkerBadge({
     super.key,
-    required this.glyph,
+    required this.icon,
     required this.background,
   });
 
-  final TotemGlyph glyph;
+  final Widget icon;
   final Color background;
 
   @override
@@ -25,13 +24,6 @@ class MapMarkerBadge extends StatelessWidget {
         BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3)),
       ],
     ),
-    child: Center(
-      child: TotemIcon(
-        glyph,
-        size: 24,
-        color: AppColors.inkLight,
-        accent: AppColors.inkLight,
-      ),
-    ),
+    child: Center(child: icon),
   );
 }

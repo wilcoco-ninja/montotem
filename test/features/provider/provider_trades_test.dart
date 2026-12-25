@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/widgets/totem_asset_image.dart';
 import 'package:montotem/features/provider/domain/provider_trades.dart';
 import 'package:montotem/core/widgets/metier_icon.dart';
 
 void main() {
-  group('kTotemsMetier — compatibilité des libellés historiques', () {
+  group('libellés métier — compatibilité serveur', () {
     test('le spécialiste VE ne figure pas dans les listes codées en dur', () {
       expect(kMetiersDepannage, isNot(contains('Spécialiste batteries VE')));
       expect(kMetiersTransport, isNot(contains('Spécialiste batteries VE')));
@@ -21,27 +20,8 @@ void main() {
         expect(kMetiersTransport, contains('Zémidjan'));
         expect(kMetiersTransport, contains('Tricycle Passagers'));
         expect(kMetiersTransport, contains('Tricycle Fret'));
-
-        expect(kTotemsMetier['Zémidjan'], TotemGlyph.zemidjan);
-        expect(kTotemsMetier['Tricycle Passagers'], TotemGlyph.clobotoPassager);
-        expect(kTotemsMetier['Tricycle Fret'], TotemGlyph.klobotoColis);
       },
     );
-
-    test('toutes les clés sont des métiers existants', () {
-      for (final metier in kTotemsMetier.keys) {
-        expect(kTousMetiers, contains(metier), reason: metier);
-      }
-    });
-
-    test('les tables Material historiques restent disponibles', () {
-      expect(kIconesMetier['Zémidjan'], Icons.two_wheeler_rounded);
-      expect(
-        kIconesMetier['Tricycle Passagers'],
-        Icons.electric_rickshaw_rounded,
-      );
-      expect(kIconesMetier['Tricycle Fret'], Icons.local_shipping_rounded);
-    });
   });
 
   group('MetierIcon', () {

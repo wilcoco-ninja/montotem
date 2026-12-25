@@ -3,7 +3,9 @@ import 'package:montotem/core/offline/outbox_handler_registration.dart';
 import 'package:montotem/core/payments/moneroo_gateway.dart';
 import 'package:montotem/core/payments/payment_gateway.dart';
 import 'package:montotem/core/router/routes/pro_routes.dart';
+import 'package:montotem/core/router/routes/provider_account_routes.dart';
 import 'package:montotem/core/router/routes/shared_routes.dart';
+import 'package:montotem/core/router/routes/urgence_routes.dart';
 import 'package:montotem/features/provider/data/pro_compte_service.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
 import 'package:montotem/features/provider/data/pro_stock_service.dart';
@@ -17,7 +19,12 @@ Future<void> main() async {
   final missions = MissionService();
   await bootstrap(
     AppFlavor.pro,
-    routes: [...sharedRoutes, ...proRoutes],
+    routes: [
+      ...sharedRoutes,
+      ...urgenceRoutes,
+      ...proRoutes,
+      ...providerAccountRoutes,
+    ],
     outboxHandlers: [
       OutboxHandlerRegistration(
         kind: 'create_ride',

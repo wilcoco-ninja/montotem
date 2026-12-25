@@ -80,6 +80,7 @@ class MatchingService {
             ),
         ];
       }
+      throw const MatchingException('Impossible de charger les prestataires.');
     } on PostgrestException catch (e, stackTrace) {
       _journaliser(
         'providers_map_public -> code=${e.code} '
@@ -87,11 +88,15 @@ class MatchingService {
         e,
         stackTrace,
       );
+      throw MatchingException(_messagePour(e));
     } catch (e, stackTrace) {
       _journaliser('providers_map_public inattendu : $e', e, stackTrace);
+      if (e is MatchingException) rethrow;
+      throw const MatchingException(
+        'Impossible de récupérer la liste des prestataires. '
+        'Vérifiez votre connexion.',
+      );
     }
-
-    return const <Prestataire>[];
   }
 
   /// Ne garde que ce qu'un visiteur a le droit de voir.
@@ -121,7 +126,11 @@ class MatchingService {
           'p_limit': 150,
         },
       );
-      if (data is! List) return const <Prestataire>[];
+      if (data is! List) {
+        throw const MatchingException(
+          'Impossible de charger les prestataires.',
+        );
+      }
       return data
           .whereType<Map<dynamic, dynamic>>()
           .map((raw) => _depuisLigne(Map<String, dynamic>.from(raw)))

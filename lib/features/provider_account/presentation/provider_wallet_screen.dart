@@ -20,7 +20,7 @@ import 'package:montotem/features/auth/data/auth_service.dart' show AuthService;
 import 'package:montotem/features/wallet/data/wallet_service.dart';
 import 'package:montotem/features/wallet/domain/topup_request_model.dart';
 import 'package:montotem/features/wallet/domain/wallet_model.dart';
-import 'package:montotem/features/wallet/presentation/ledger_history_screen.dart';
+import 'package:montotem/features/provider_account/presentation/ledger_history_screen.dart';
 
 /// Opérateurs Mobile Money acceptés pour payer une commission cash.
 /// Codes alignés avec la base (mission_payments.operateur) et avec la

@@ -9,7 +9,6 @@ import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/metier_or_transport_icon.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
-import 'package:montotem/features/provider/domain/provider_trades.dart';
 
 import 'provider_proposition_form.dart';
 
@@ -436,7 +435,6 @@ class _ProviderMetiersScreenState extends State<ProviderMetiersScreen> {
       code: metier.code,
       size: 24,
       transportFallbackIcon: Icons.build_outlined,
-      transportGlyph: kTotemsMetier[metier.libelle],
       assetKey: ValueKey('metier_asset_${metier.code}'),
     );
   }

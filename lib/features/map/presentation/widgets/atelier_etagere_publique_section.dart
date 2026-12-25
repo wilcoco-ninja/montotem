@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/theme/app_theme.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/metier_icon.dart';
 import 'package:montotem/features/tracking/data/public_atelier_service.dart';
 import 'package:montotem/features/tracking/domain/atelier_models.dart';
 
@@ -35,6 +40,7 @@ class _AtelierEtagerePubliqueSectionState
     extends State<AtelierEtagerePubliqueSection> {
   final _service = PublicAtelierService();
   late Future<AtelierEtagerePublique> _etagere;
+  StreamSubscription<AuthState>? _authSubscription;
 
   /// Filtre courant par type de véhicule (null = « Tous »).
   String? _filtre;
@@ -43,6 +49,24 @@ class _AtelierEtagerePubliqueSectionState
   void initState() {
     super.initState();
     _etagere = _service.charger(widget.providerId);
+    _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((
+      state,
+    ) {
+      if (state.event != AuthChangeEvent.signedIn &&
+          state.event != AuthChangeEvent.signedOut) {
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _etagere = _service.charger(widget.providerId);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   @override
@@ -51,7 +75,21 @@ class _AtelierEtagerePubliqueSectionState
       future: _etagere,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const SizedBox.shrink();
+          return const SkeletonBox(height: 72);
+        }
+        if (snap.hasError) {
+          return ErrorState(
+            message: messageErreurUtilisateur(
+              context,
+              snap.error!,
+              source: 'PublicAtelier',
+            ),
+            onRetry: () {
+              setState(() {
+                _etagere = _service.charger(widget.providerId);
+              });
+            },
+          );
         }
         final etagere = snap.data;
         if (etagere == null || !etagere.active || etagere.estVide) {
@@ -220,7 +258,7 @@ class _AtelierEtagerePubliqueSectionState
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
-          const Icon(Icons.local_gas_station_outlined, size: 20),
+          const MetierIcon("Station d'essence", size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

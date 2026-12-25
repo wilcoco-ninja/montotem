@@ -9,7 +9,7 @@ class LocationPermissionException implements Exception {
   String toString() => message;
 }
 
-/// Le GPS ne répond pas dans le délai imparti (12 s) : ciel couvert,
+/// Le GPS ne répond pas dans le délai imparti (15 s) : ciel couvert,
 /// intérieur, réseau lent. L'appelant propose alors une position de repli.
 class LocationTimeoutException implements Exception {
   const LocationTimeoutException();
@@ -21,7 +21,7 @@ class LocationTimeoutException implements Exception {
 
 class LocationService {
   /// Durée maximale d'attente d'un fix GPS.
-  static const Duration delaiFix = Duration(seconds: 12);
+  static const Duration delaiFix = Duration(seconds: 15);
 
   /// Au-delà de cette précision (en mètres), la position est considérée
   /// imprécise : l'interface doit avertir et proposer un repère local.

@@ -459,6 +459,7 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
   Widget _etapeActivite() {
     final scheme = Theme.of(context).colorScheme;
     final aPos = _lat != null && _lng != null;
+    final type = _kind == null ? null : _types[_kind];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -467,7 +468,15 @@ class _DriverOnboardingScreenState extends State<DriverOnboardingScreen> {
           message:
               'Vous recevrez des courses autour de vous. '
               'Passez en ligne pour commencer à recevoir.',
-          icon: _types[_kind]?.$3 ?? Icons.two_wheeler_rounded,
+          icon: type?.$3 ?? Icons.two_wheeler_rounded,
+          iconWidget: type == null
+              ? null
+              : TransportAssetImage(
+                  code: _kind!,
+                  semanticLabel: type.$1,
+                  size: 24,
+                  fallbackIcon: type.$3,
+                ),
           color: scheme.primary,
         ),
         const SizedBox(height: 18),

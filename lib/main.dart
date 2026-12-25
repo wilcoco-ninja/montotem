@@ -33,6 +33,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/space_scope.dart';
 import 'core/localization/app_localizations.dart';
+import 'core/utils/app_request_timeout.dart';
 import 'core/utils/app_logger.dart';
 import 'core/widgets/sos_button.dart';
 import 'core/widgets/bandeau_etat_reseau.dart';
@@ -73,6 +74,8 @@ Future<void> bootstrap(
 
 typedef AdminAccessVerifier = Future<bool> Function();
 
+StreamSubscription<AuthState>? _reglesNuitSouscription;
+
 @visibleForTesting
 String supabaseDebugHostMessage(String url) =>
     '[Supabase] hôte = ${Uri.parse(url).host}';
@@ -81,12 +84,13 @@ String supabaseDebugHostMessage(String url) =>
 /// `nuit_debut_heure` / `nuit_fin_heure`). Jamais bloquante : hors ligne ou
 /// en cas d'erreur, la fenêtre par défaut 21 h – 5 h reste active.
 Future<void> _chargerReglesNuit() async {
+  if (Supabase.instance.client.auth.currentSession == null) return;
   try {
     final lignes = await Supabase.instance.client
         .from('app_config')
         .select('key, value_int')
         .inFilter('key', ['nuit_debut_heure', 'nuit_fin_heure'])
-        .timeout(const Duration(seconds: 4));
+        .timeout(appRequestTimeout);
     int? debut;
     int? fin;
     for (final l in lignes) {
@@ -104,6 +108,16 @@ Future<void> _chargerReglesNuit() async {
       name: 'Main',
     );
   }
+}
+
+void _surveillerReglesNuit() {
+  final auth = Supabase.instance.client.auth;
+  if (auth.currentSession != null) unawaited(_chargerReglesNuit());
+  _reglesNuitSouscription ??= auth.onAuthStateChange.listen((state) {
+    if (state.event == AuthChangeEvent.signedIn) {
+      unawaited(_chargerReglesNuit());
+    }
+  });
 }
 
 Future<void> _executerTachesBootstrap(
@@ -324,7 +338,7 @@ Future<void> _runMonTotemApp({
         );
 
         actualiserDemarrage(1, 'Chargement de la carte locale...');
-        unawaited(_chargerReglesNuit());
+        _surveillerReglesNuit();
       }
 
       final Widget app = startupError != null

@@ -8,6 +8,7 @@ import 'package:montotem/features/auth/presentation/client_email_signup_screen.d
 import 'package:montotem/features/auth/presentation/client_registration_screen.dart';
 import 'package:montotem/features/auth/presentation/quick_name_screen.dart';
 import 'package:montotem/features/fun/presentation/coffres_screen.dart';
+import 'package:montotem/features/home/presentation/client_home_screen.dart';
 import 'package:montotem/features/home/presentation/client_profile_screen.dart';
 import 'package:montotem/features/map/presentation/map_home_screen.dart';
 import 'package:montotem/features/map/presentation/matching_screen.dart';
@@ -23,7 +24,15 @@ import 'package:montotem/features/sos/presentation/assistant_panne_screen.dart';
 import 'package:montotem/features/tracking/domain/prestataire_model.dart';
 
 final List<RouteBase> clientRoutes = [
-  GoRoute(path: '/', builder: (_, _) => const MapHomeScreen()),
+  GoRoute(
+    path: '/',
+    builder: (context, _) => ClientHomeScreen(
+      onStart: () {
+        context.push('/assistant');
+      },
+    ),
+  ),
+  GoRoute(path: '/assistant', builder: (_, _) => const MapHomeScreen()),
   GoRoute(path: '/explore', redirect: (_, _) => '/'),
   GoRoute(path: '/welcome', redirect: (_, _) => '/login'),
   GoRoute(

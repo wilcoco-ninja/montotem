@@ -14,6 +14,7 @@ import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/utils/app_logger.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
 import 'package:montotem/features/admin/data/admin_control_service.dart';
 import 'package:montotem/features/admin/data/admin_request_timeout.dart';
@@ -590,7 +591,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
       if (_peut('/admin/rides'))
         QuickTile(
-          icon: Icons.two_wheeler_rounded,
+          icon: Icons.route_outlined,
+          iconWidget: TransportAssetGroupIcon(
+            semanticLabel: context.tr('rides'),
+            size: 14,
+          ),
           label: 'Courses',
           color: Theme.of(context).colorScheme.error,
           onTap: () => context.push('/admin/rides'),

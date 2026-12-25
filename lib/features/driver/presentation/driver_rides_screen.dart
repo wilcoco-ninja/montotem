@@ -5,21 +5,22 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/entete_univers.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 
 Widget _iconeModeCourse(RideKind kind, Color couleur) {
-  final glyph = switch (kind) {
-    RideKind.zemidjan => TotemGlyph.zemidjan,
-    RideKind.tricyclePassagers => TotemGlyph.clobotoPassager,
-    RideKind.tricycleFret => TotemGlyph.klobotoColis,
-  };
-  return TotemIcon(glyph, size: 28, color: couleur);
+  return TransportAssetImage(
+    code: kind.code,
+    semanticLabel: kind.libelle,
+    size: 28,
+    color: couleur,
+  );
 }
 
 /// Mes courses (conducteur) : historique complet des courses effectuées,
@@ -105,9 +106,12 @@ class _DriverRidesScreenState extends State<DriverRidesScreen> {
       );
     }
     if (_courses.isEmpty) {
-      return const Center(
+      return Center(
         child: EmptyState(
-          icon: Icons.two_wheeler_rounded,
+          icon: Icons.route_outlined,
+          iconWidget: TransportAssetGroupIcon(
+            semanticLabel: context.tr('rides'),
+          ),
           title: 'Aucune course pour le moment',
           message:
               'Passez en ligne depuis l\'accueil : les courses acceptées et '

@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:montotem/core/bootstrap/bootstrap_contracts.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/app_theme.dart';
-import 'package:montotem/core/theme/totem_icons.dart';
+import 'package:montotem/core/theme/totem_assets.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
 
 class ClientStartupScreen extends StatefulWidget {
@@ -194,10 +194,12 @@ class _ClientSplash extends StatelessWidget {
                                     ],
                                   ),
                                   alignment: Alignment.center,
-                                  child: const TotemIcon(
-                                    TotemGlyph.mark,
-                                    size: 88,
-                                    semanticLabel: 'Totem MonTotem',
+                                  child: Image.asset(
+                                    TotemAssets.logo,
+                                    width: 100,
+                                    height: 88,
+                                    fit: BoxFit.contain,
+                                    semanticLabel: 'Logo MonTotem',
                                   ),
                                 ),
                               ),

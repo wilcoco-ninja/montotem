@@ -7,6 +7,8 @@ import 'dart:developer' as developer;
 
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/features/admin/data/admin_finance_service.dart';
 import 'package:montotem/features/admin/data/admin_request_timeout.dart';
@@ -366,42 +368,45 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
     final incomes = series.map((e) => _entier(e['income'])).toList();
     final maxInc = incomes.fold<int>(1, (a, b) => b > a ? b : a);
 
-    final kpis = <(String, String, Color, IconData)>[
+    final kpis = <(String, String, Color, Widget)>[
       (
         'Volume courses',
         MontantLocal.formater(_entier(_resumeFin['rides_volume_fcfa'])),
         AdminStyle.live,
-        Icons.two_wheeler_rounded,
+        TransportAssetGroupIcon(semanticLabel: context.tr('rides'), size: 11),
       ),
       (
         'Courses terminees',
         '${_entier(_resumeFin['rides_completed'])}',
         AdminStyle.info,
-        Icons.check_circle_outline_rounded,
+        const Icon(Icons.check_circle_outline_rounded, color: AdminStyle.info),
       ),
       (
         'Missions creees',
         '${_entier(_resumeFin['missions_total'])}',
         AdminStyle.accent,
-        Icons.build_rounded,
+        const Icon(Icons.build_rounded, color: AdminStyle.accent),
       ),
       (
         'Missions terminees',
         '${_entier(_resumeFin['missions_completed'])}',
         AdminStyle.info,
-        Icons.task_alt_rounded,
+        const Icon(Icons.task_alt_rounded, color: AdminStyle.info),
       ),
       (
         'Dette cash',
         MontantLocal.formater(_entier(_resumeFin['wallet_debt_fcfa'])),
         AdminStyle.danger,
-        Icons.account_balance_wallet_outlined,
+        const Icon(
+          Icons.account_balance_wallet_outlined,
+          color: AdminStyle.danger,
+        ),
       ),
       (
         'Prestataires bloques',
         '${_entier(_resumeFin['providers_blocked'])}',
         AdminStyle.warn,
-        Icons.block_rounded,
+        const Icon(Icons.block_rounded, color: AdminStyle.warn),
       ),
     ];
 
@@ -534,7 +539,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                   ),
                   child: Row(
                     children: [
-                      Icon(icone, size: 18, color: couleur),
+                      SizedBox(width: 42, child: Center(child: icone)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(

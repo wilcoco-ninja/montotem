@@ -11,6 +11,7 @@ import '../../../core/widgets/client_ui.dart';
 import '../../auth/data/auth_service.dart';
 import '../../requests/data/client_profile_service.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/widgets/transport_asset_image.dart';
 
 /// Onglet « Compte » de l'espace client.
 class ClientProfileScreen extends StatefulWidget {
@@ -353,7 +354,11 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                   ClientGroup(
                     children: [
                       ClientListRow(
-                        icon: Icons.two_wheeler_rounded,
+                        icon: Icons.route_outlined,
+                        leadingWidget: TransportAssetGroupIcon(
+                          semanticLabel: context.tr('rides'),
+                          size: 16,
+                        ),
                         title: 'Mes courses',
                         onTap: () => context.push('/rides'),
                       ),

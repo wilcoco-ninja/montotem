@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
@@ -117,7 +118,15 @@ class _ProLoginScreenState extends State<ProLoginScreen> {
           : 'Connectez-vous pour recevoir vos missions et gérer '
                 'vos prestations et vos prix.',
       icon: conducteur ? Icons.two_wheeler_rounded : Icons.handyman_outlined,
-      onBack: _loading ? null : () => context.go('/explore'),
+      onBack: _loading || (!context.canPop() && !AppFlavor.current.isClient)
+          ? null
+          : () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/explore');
+              }
+            },
       footer: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

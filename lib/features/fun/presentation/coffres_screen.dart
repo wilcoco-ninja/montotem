@@ -5,11 +5,26 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/totem_assets.dart';
+import '../../../core/widgets/transport_asset_image.dart';
 import '../../requests/data/mission_service.dart';
 import '../../requests/domain/mission_model.dart';
 import '../../rides/data/ride_service.dart';
 import '../data/fun_service.dart';
 import '../domain/rire_data.dart';
+
+Widget _iconeCoffre(CoffreRire coffre, {required double size}) {
+  final code = coffre.transportCode;
+  if (code != null && TotemAssets.transportAssetForCode(code) != null) {
+    return TransportAssetImage(
+      code: code,
+      semanticLabel: coffre.titre,
+      size: size,
+      color: coffre.couleur,
+    );
+  }
+  return Icon(coffre.icone, color: coffre.couleur, size: size);
+}
 
 /// Écran « Coffres d'étoiles » : une bibliothèque de 6 coffres, un par
 /// catégorie (Enfants, École, Zémidjan, Animaux, Loufoque, Futé).
@@ -472,7 +487,7 @@ class _CoffresScreenState extends State<CoffresScreen> {
                 color: coffre.couleur.withValues(alpha: 0.18),
                 shape: BoxShape.circle,
               ),
-              child: Icon(coffre.icone, color: coffre.couleur, size: 30),
+              child: _iconeCoffre(coffre, size: 30),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -550,7 +565,7 @@ class _CarteCoffre extends StatelessWidget {
                   color: coffre.couleur.withValues(alpha: 0.18),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(coffre.icone, color: coffre.couleur, size: 28),
+                child: _iconeCoffre(coffre, size: 28),
               ),
               const SizedBox(width: 12),
               Expanded(

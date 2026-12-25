@@ -15,12 +15,19 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../support/fake_geolocator.dart';
+
 class _NoNetworkWeatherProvider extends WeatherProvider {
   @override
   void surveiller(double latitude, double longitude) {}
 }
 
 void main() {
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  setUp(() => FakeGeolocator.install(messenger));
+  tearDown(() => FakeGeolocator.uninstall(messenger));
+
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -253,10 +260,21 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
 
-        expect(find.byType(TransportAssetImage), findsNWidgets(3));
+        final qcm = find.byKey(const Key('transport_qcm'));
+        expect(qcm, findsOneWidget);
+        final transportImages = find.descendant(
+          of: qcm,
+          matching: find.byType(TransportAssetImage),
+        );
+        expect(transportImages, findsNWidgets(3));
         expect(
           tester
-              .widgetList<TotemAssetImage>(find.byType(TotemAssetImage))
+              .widgetList<TotemAssetImage>(
+                find.descendant(
+                  of: qcm,
+                  matching: find.byType(TotemAssetImage),
+                ),
+              )
               .map((image) => image.assetPath)
               .where((path) => path.startsWith(TotemAssets.transportDirectory))
               .toList(),

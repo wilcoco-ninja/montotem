@@ -9,6 +9,7 @@ import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/app_ui.dart';
 import '../../../core/widgets/client_ui.dart';
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/widgets/transport_asset_image.dart';
 import '../data/mission_service.dart';
 import '../domain/mission_model.dart';
 
@@ -143,7 +144,11 @@ class _MesDemandesScreenState extends State<MesDemandesScreen> {
                   ClientGroup(
                     children: [
                       ClientListRow(
-                        icon: Icons.two_wheeler_rounded,
+                        icon: Icons.route_outlined,
+                        leadingWidget: TransportAssetGroupIcon(
+                          semanticLabel: context.tr('rides'),
+                          size: 16,
+                        ),
                         title: 'Mes courses',
                         subtitle: 'Zémidjan, cloboto et kloboto',
                         onTap: () => context.push('/rides'),

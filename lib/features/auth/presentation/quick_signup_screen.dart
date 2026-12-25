@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:montotem/core/flavor/app_flavor.dart';
 import 'package:montotem/core/widgets/app_button.dart';
 import 'package:montotem/core/widgets/app_text_field.dart';
 import 'package:montotem/core/widgets/auth_layout.dart';
@@ -126,6 +127,15 @@ class _QuickSignupScreenState extends State<QuickSignupScreen> {
     final muted = Theme.of(context).colorScheme.onSurface
         .withValues(alpha: 0.7);
     final prestataire = _role == RegistrationRole.provider;
+    void retour() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(
+          AppFlavor.current.isClient ? '/explore' : AppFlavor.current.doorRoute,
+        );
+      }
+    }
 
     return AuthShell(
       title: prestataire ? 'Devenez prestataire' : 'Connexion ou inscription',
@@ -134,14 +144,16 @@ class _QuickSignupScreenState extends State<QuickSignupScreen> {
           : 'Même démarche pour les deux : votre numéro et un code SMS. '
                 'Pas de mot de passe à retenir.',
       icon: prestataire ? Icons.build_circle_outlined : Icons.bolt_rounded,
-      onBack: _loading ? null : () => context.go('/explore'),
-      footer: TextButton(
-        onPressed: _loading ? null : () => context.go('/explore'),
-        child: Text(
-          'Continuer sans compte',
-          style: TextStyle(color: muted, fontWeight: FontWeight.w700),
-        ),
-      ),
+      onBack: _loading ? null : retour,
+      footer: AppFlavor.current.isClient
+          ? TextButton(
+              onPressed: _loading ? null : retour,
+              child: Text(
+                'Continuer sans compte',
+                style: TextStyle(color: muted, fontWeight: FontWeight.w700),
+              ),
+            )
+          : null,
       child: Form(
         key: _formKey,
         child: Column(

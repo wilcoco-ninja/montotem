@@ -20,6 +20,7 @@ import 'package:montotem/core/tracking/suivi_premier_plan.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/request_contact_button.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/emergency/data/emergency_actions.dart'
@@ -539,8 +540,9 @@ class _ProviderRideScreenState extends State<ProviderRideScreen> {
               ],
               Row(
                 children: [
-                  Icon(
-                    r.kind.icone,
+                  TransportAssetImage(
+                    code: r.kind.code,
+                    semanticLabel: r.kind.libelle,
                     size: 30,
                     color: theme.colorScheme.primary,
                   ),

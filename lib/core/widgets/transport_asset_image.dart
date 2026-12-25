@@ -15,6 +15,7 @@ class TransportAssetImage extends StatelessWidget {
     this.color,
     this.fallbackIcon = Icons.directions_transit_rounded,
     this.assetKey,
+    this.platePadding = 8,
   });
 
   final String? code;
@@ -24,6 +25,7 @@ class TransportAssetImage extends StatelessWidget {
   final Color? color;
   final IconData fallbackIcon;
   final Key? assetKey;
+  final double platePadding;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +42,7 @@ class TransportAssetImage extends StatelessWidget {
         label: semanticLabel,
         child: ExcludeSemantics(
           child: TotemIconPlate(
+            padding: platePadding,
             child: Icon(fallbackIcon, size: size, color: color),
           ),
         ),
@@ -47,6 +50,7 @@ class TransportAssetImage extends StatelessWidget {
     }
 
     return TotemIconPlate(
+      padding: platePadding,
       child: TotemAssetImage(
         key: assetKey,
         assetPath: asset.path,
@@ -55,6 +59,43 @@ class TransportAssetImage extends StatelessWidget {
         semanticLabel: semanticLabel,
         fallbackIcon: fallbackIcon,
         fallbackColor: color,
+      ),
+    );
+  }
+}
+
+class TransportAssetGroupIcon extends StatelessWidget {
+  const TransportAssetGroupIcon({
+    super.key,
+    required this.semanticLabel,
+    this.size = 20,
+  });
+
+  final String semanticLabel;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      image: true,
+      label: semanticLabel,
+      child: ExcludeSemantics(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (code, label) in const [
+              ('ZEM_MOTO', 'Zémidjan'),
+              ('CLOBOTO_PAX', 'Cloboto'),
+              ('KLOBOTO_FRET', 'Kloboto'),
+            ])
+              TransportAssetImage(
+                code: code,
+                semanticLabel: label,
+                size: size,
+                platePadding: 0,
+              ),
+          ],
+        ),
       ),
     );
   }

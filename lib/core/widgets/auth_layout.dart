@@ -836,12 +836,14 @@ class AuthInfoBanner extends StatelessWidget {
     required this.title,
     required this.message,
     this.icon = Icons.verified_user_outlined,
+    this.iconWidget,
     this.color = AppColors.success,
   });
 
   final String title;
   final String message;
   final IconData icon;
+  final Widget? iconWidget;
   final Color color;
 
   @override
@@ -863,7 +865,7 @@ class AuthInfoBanner extends StatelessWidget {
               color: color.withValues(alpha: 0.16),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: fg, size: 24),
+            child: iconWidget ?? Icon(icon, color: fg, size: 24),
           ),
           const SizedBox(width: 12),
           Expanded(

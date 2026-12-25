@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/totem_assets.dart';
-import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/widgets/metier_icon.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 
 class MetierOrTransportIcon extends StatelessWidget {
   const MetierOrTransportIcon(
@@ -14,7 +14,6 @@ class MetierOrTransportIcon extends StatelessWidget {
     this.color,
     this.fallbackIcon = Icons.build_outlined,
     required this.transportFallbackIcon,
-    this.transportGlyph,
     this.assetKey,
   });
 
@@ -25,26 +24,19 @@ class MetierOrTransportIcon extends StatelessWidget {
   final Color? color;
   final IconData fallbackIcon;
   final IconData transportFallbackIcon;
-  final TotemGlyph? transportGlyph;
   final Key? assetKey;
 
   @override
   Widget build(BuildContext context) {
     if (TotemAssets.transportAssetFor(code: code, label: metier) != null) {
-      final glyph = transportGlyph;
-      if (glyph != null) {
-        return TotemIcon(
-          glyph,
-          key: assetKey,
-          size: size,
-          color: color,
-          semanticLabel: metier,
-        );
-      }
-      return Semantics(
-        image: true,
-        label: metier,
-        child: Icon(transportFallbackIcon, size: size, color: color),
+      return TransportAssetImage(
+        code: code,
+        label: metier.trim(),
+        semanticLabel: metier.trim(),
+        size: size,
+        color: color,
+        fallbackIcon: transportFallbackIcon,
+        assetKey: assetKey,
       );
     }
 

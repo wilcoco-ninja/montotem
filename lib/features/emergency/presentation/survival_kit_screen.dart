@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../core/flavor/app_flavor.dart';
 import '../../../core/power/power_mode_controller.dart';
 import '../../../core/services/distress_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -79,8 +80,17 @@ class _SurvivalKitScreenState extends State<SurvivalKitScreen> {
               leading: IconButton(
                 tooltip: 'Retour',
                 icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () =>
-                    context.canPop() ? context.pop() : context.go('/explore'),
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(
+                      AppFlavor.current.isClient
+                          ? '/'
+                          : AppFlavor.current.doorRoute,
+                    );
+                  }
+                },
               ),
             ),
             body: SafeArea(
@@ -340,7 +350,11 @@ class _SurvivalKitScreenState extends State<SurvivalKitScreen> {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: () => context.go('/explore'),
+                    onPressed: () => context.go(
+                      AppFlavor.current.isClient
+                          ? '/assistant'
+                          : AppFlavor.current.homeRoute,
+                    ),
                     icon: const TotemIcon(
                       TotemGlyph.depannage,
                       size: 28,

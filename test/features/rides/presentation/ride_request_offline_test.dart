@@ -21,6 +21,17 @@ class _CachedTariffService extends RideTariffService {
   Future<RideTariffs> charger() async => const RideTariffs();
 }
 
+class _RetryingTariffService extends RideTariffService {
+  int calls = 0;
+
+  @override
+  Future<RideTariffs> charger() async {
+    calls++;
+    if (calls == 1) throw StateError('tariffs unavailable');
+    return const RideTariffs();
+  }
+}
+
 class _OfflineRoutingService extends RoutingService {
   @override
   Future<RouteResult> getRoute({
@@ -67,5 +78,48 @@ void main() {
     expect(find.byTooltip('Retour'), findsOneWidget);
     expect(find.text('Commander maintenant'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('un échec de tarifs bloque le prix par défaut et se réessaie', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final tariffs = _RetryingTariffService();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppLocalizationsScope(
+          locale: const Locale('fr'),
+          child: RideRequestScreen(
+            departure: const LatLng(6.4, 2.4),
+            arrival: const LatLng(6.5, 2.5),
+            rideService: _NoActiveRideService(),
+            tariffService: tariffs,
+            routingService: _OfflineRoutingService(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(tariffs.calls, 1);
+    expect(find.text('Réessayer'), findsOneWidget);
+    expect(find.text('Commander maintenant'), findsNothing);
+
+    await tester.tap(find.text('Réessayer'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(tariffs.calls, 2);
+    expect(find.text('Réessayer'), findsNothing);
+    expect(find.text('Commander maintenant'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }

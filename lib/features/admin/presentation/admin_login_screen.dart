@@ -224,18 +224,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   @override
   Widget build(BuildContext context) {
     if (!kIsWeb) {
-      return AuthShell(
+      return const AuthShell(
         title: 'Console web uniquement',
         subtitle:
             'L\'administration de MONTOTEM s\'utilise depuis un '
             'navigateur sur ordinateur.',
         icon: Icons.desktop_windows_outlined,
-        onBack: () => context.go('/explore'),
-        child: AppButton(
-          label: 'Retour à l\'application',
-          icon: Icons.arrow_back_rounded,
-          onPressed: () => context.go('/explore'),
-        ),
+        child: SizedBox.shrink(),
       );
     }
 
@@ -246,7 +241,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       title: 'Connexion à la console',
       subtitle: 'Identifiants de l\'équipe MONTOTEM',
       icon: Icons.admin_panel_settings_outlined,
-      onBack: _isLoading ? null : () => context.go('/explore'),
+      onBack: null,
       child: AutofillGroup(
         child: Form(
           key: _formKey,

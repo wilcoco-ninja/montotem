@@ -264,7 +264,9 @@ class EmergencyPlacesRepository {
     final res = await _dioOverpass.post<String>(
       'https://overpass-api.de/api/interpreter',
       options: Options(
-        headers: {'User-Agent': 'MonTotem/1.0 (bj.totem.app)'},
+        headers: kIsWeb
+            ? <String, String>{}
+            : <String, String>{'User-Agent': 'MonTotem/1.0 (bj.totem.app)'},
         contentType: Headers.formUrlEncodedContentType,
         responseType: ResponseType.plain,
       ),

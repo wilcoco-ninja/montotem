@@ -5,7 +5,6 @@ import 'package:montotem/features/atelier/presentation/atelier_etagere_screen.da
 import 'package:montotem/features/onboarding/presentation/provider_onboarding_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_catalog_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_dossier_etat_screen.dart';
-import 'package:montotem/features/provider/presentation/provider_identity_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_justificatif_ajout_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_lieu_screen.dart';
 import 'package:montotem/features/provider/presentation/provider_metiers_screen.dart';
@@ -19,7 +18,6 @@ import 'package:montotem/features/rides/presentation/provider_ride_screen.dart';
 import 'package:montotem/features/rides/presentation/provider_rides_screen.dart';
 import 'package:montotem/features/sos/presentation/provider_sos_detail_screen.dart';
 import 'package:montotem/features/sos/presentation/provider_sos_screen.dart';
-import 'package:montotem/features/wallet/presentation/provider_wallet_screen.dart';
 
 final List<RouteBase> proRoutes = [
   GoRoute(path: '/pro', redirect: (_, _) => '/pro/login'),
@@ -50,10 +48,6 @@ final List<RouteBase> proRoutes = [
     builder: (_, _) => const ProviderProfileScreen(),
   ),
   GoRoute(
-    path: '/provider/identity',
-    builder: (_, _) => const ProviderIdentityScreen(),
-  ),
-  GoRoute(
     path: '/provider/mission/:id',
     builder: (_, s) =>
         ProviderMissionScreen(missionId: s.pathParameters['id']!),
@@ -70,24 +64,23 @@ final List<RouteBase> proRoutes = [
     path: '/provider/justificatif',
     builder: (_, _) => const ProviderJustificatifAjoutScreen(),
   ),
-  GoRoute(path: '/provider/lieu', builder: (_, _) => const ProviderLieuScreen()),
-  GoRoute(path: '/provider/stock', builder: (_, _) => const ProviderStockScreen()),
+  GoRoute(
+    path: '/provider/lieu',
+    builder: (_, _) => const ProviderLieuScreen(),
+  ),
+  GoRoute(
+    path: '/provider/stock',
+    builder: (_, _) => const ProviderStockScreen(),
+  ),
   GoRoute(
     path: '/provider/dossier',
     builder: (_, _) => const ProviderDossierEtatScreen(),
   ),
   GoRoute(
-    path: '/provider/wallet',
-    builder: (_, _) => const ProviderWalletScreen(),
-  ),
-  GoRoute(
     path: '/provider/atelier',
     builder: (_, _) => const AtelierEtagereScreen(),
   ),
-  GoRoute(
-    path: '/provider/sos',
-    builder: (_, _) => const ProviderSosScreen(),
-  ),
+  GoRoute(path: '/provider/sos', builder: (_, _) => const ProviderSosScreen()),
   GoRoute(
     path: '/provider/sos/:id',
     builder: (_, s) =>

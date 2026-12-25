@@ -89,7 +89,7 @@ void main() {
     expect(TotemAssets.transportPathForCode('garage'), isNull);
   });
 
-  test('normalise seulement la casse et les accents du libellé', () {
+  test('normalise casse, accents et espaces périphériques du libellé', () {
     expect(
       TotemAssets.metierPathForLabel('MÉCANICIEN'),
       _seedAssets['Mécanicien'],
@@ -98,7 +98,10 @@ void main() {
       TotemAssets.metierPathForLabel('Me\u0301canicien'),
       _seedAssets['Mécanicien'],
     );
-    expect(TotemAssets.metierPathForLabel(' Mécanicien'), isNull);
+    expect(
+      TotemAssets.metierPathForLabel('  Mécanicien  '),
+      _seedAssets['Mécanicien'],
+    );
     expect(TotemAssets.metierPathForLabel('Mécanicien!'), isNull);
     expect(TotemAssets.metierPathForLabel('Métier inconnu'), isNull);
   });
@@ -161,6 +164,22 @@ void main() {
     } finally {
       semantics.dispose();
     }
+  });
+
+  testWidgets('MetierIcon résout un libellé avec espaces périphériques', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: MetierIcon('  Mécanicien  ', size: 28)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final image = tester.widget<TotemAssetImage>(find.byType(TotemAssetImage));
+    expect(image.assetPath, _seedAssets['Mécanicien']);
+    expect(find.bySemanticsLabel('Mécanicien'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

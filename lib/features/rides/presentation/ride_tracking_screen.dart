@@ -23,6 +23,7 @@ import 'package:montotem/core/theme/app_theme.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/request_contact_button.dart';
 import 'package:montotem/core/widgets/bandeau_securite_nuit.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/emergency/data/emergency_connectivity.dart';
 import 'package:montotem/features/fun/presentation/widgets/carte_verification_conducteur.dart';
 import 'package:montotem/features/fun/presentation/widgets/espace_apaisement.dart';
@@ -481,10 +482,11 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.surfaceLight, width: 3),
                   ),
-                  child: Icon(
-                    r.kind.icone,
-                    color: AppColors.surfaceLight,
+                  child: TransportAssetImage(
+                    code: r.kind.code,
+                    semanticLabel: r.kind.libelle,
                     size: 22,
+                    color: AppColors.surfaceLight,
                   ),
                 ),
               ),
@@ -528,8 +530,9 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
               ],
               Row(
                 children: [
-                  Icon(
-                    r.kind.icone,
+                  TransportAssetImage(
+                    code: r.kind.code,
+                    semanticLabel: r.kind.libelle,
                     size: 30,
                     color: theme.colorScheme.primary,
                   ),
@@ -711,7 +714,12 @@ class _RideTrackingScreenState extends State<RideTrackingScreen> {
                 CircleAvatar(
                   radius: 26,
                   backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                  child: Icon(r.kind.icone, color: scheme.primary),
+                  child: TransportAssetImage(
+                    code: r.kind.code,
+                    semanticLabel: r.kind.libelle,
+                    size: 24,
+                    color: scheme.primary,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

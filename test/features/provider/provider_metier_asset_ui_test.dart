@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:montotem/core/theme/totem_assets.dart';
-import 'package:montotem/core/theme/totem_icons.dart';
+
 import 'package:montotem/core/widgets/totem_asset_image.dart';
 import 'package:montotem/features/provider/data/pro_documents_service.dart';
 import 'package:montotem/features/provider/presentation/provider_metiers_screen.dart';
@@ -90,7 +90,7 @@ void main() {
     },
   );
 
-  testWidgets('Mes métiers conserve le glyphe transport historique', (
+  testWidgets('Mes métiers affiche le PNG transport du registre', (
     tester,
   ) async {
     tester.view
@@ -103,10 +103,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final icon = tester.widget<TotemIcon>(find.byType(TotemIcon));
-    expect(icon.glyph, TotemGlyph.zemidjan);
+    final icon = tester.widget<TotemAssetImage>(
+      find.byKey(const Key('metier_asset_zemidjan')),
+    );
+    expect(icon.assetPath, 'assets/images/transport/zemidjan.png');
     expect(icon.semanticLabel, 'Zémidjan');
-    expect(find.byType(TotemAssetImage), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -14,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:montotem/core/map/carte_config.dart';
 import 'package:montotem/core/state/machine_etats.dart';
+import 'package:montotem/core/theme/totem_palette.dart';
 
 const String _userAgent = CarteConfig.userAgent;
 const String _urlTuiles = CarteConfig.urlTuilesOsm;
@@ -144,7 +146,11 @@ class TileDiskCache {
             try {
               final res = await _dioTuiles.get<List<int>>(
                 url,
-                options: Options(headers: {'User-Agent': _userAgent}),
+                options: Options(
+                  headers: kIsWeb
+                      ? <String, String>{}
+                      : <String, String>{'User-Agent': _userAgent},
+                ),
               );
               final octets = res.data;
               if (octets != null && octets.isNotEmpty) {
@@ -166,12 +172,18 @@ class TileDiskCache {
 /// Fournisseur de tuiles : lit le disque d'abord, télécharge sinon, et
 /// enregistre. Sans réseau, les tuiles déjà vues s'affichent toujours.
 class CachedTileProvider extends TileProvider {
-  CachedTileProvider() : super(headers: {'User-Agent': _userAgent});
+  CachedTileProvider()
+    : super(
+        headers: kIsWeb
+            ? <String, String>{}
+            : <String, String>{'User-Agent': _userAgent},
+      );
 
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
     return _CachedTileImage(
       url: getTileUrl(coordinates, options),
+      fallbackUrl: getTileFallbackUrl(coordinates, options),
       cle: '${coordinates.z}_${coordinates.x}_${coordinates.y}',
       headers: headers,
     );
@@ -182,11 +194,13 @@ class CachedTileProvider extends TileProvider {
 class _CachedTileImage extends ImageProvider<_CachedTileImage> {
   const _CachedTileImage({
     required this.url,
+    required this.fallbackUrl,
     required this.cle,
     required this.headers,
   });
 
   final String url;
+  final String? fallbackUrl;
   final String cle;
   final Map<String, String> headers;
 
@@ -207,19 +221,32 @@ class _CachedTileImage extends ImageProvider<_CachedTileImage> {
   }
 
   Future<ui.Codec> _charger(ImageDecoderCallback decode) async {
-    Uint8List? octets = await TileDiskCache.instance.lire(cle);
+    var octets = await TileDiskCache.instance.lire(cle);
+    if (octets != null && !_estTuilePng(octets)) octets = null;
     if (octets == null) {
       try {
-        final res = await _dioTuiles.get<List<int>>(
-          url,
-          options: Options(headers: headers),
-        );
-        final recus = res.data;
-        if (recus != null && recus.isNotEmpty) {
-          octets = Uint8List.fromList(recus);
-          unawaited(TileDiskCache.instance.ecrire(cle, octets));
+        octets = await _telecharger(url);
+        unawaited(TileDiskCache.instance.ecrire(cle, octets));
+      } catch (primaryError, primaryStackTrace) {
+        final secours = fallbackUrl;
+        if (secours == null) {
+          _journaliserErreurTuile(url, primaryError, primaryStackTrace);
+        } else {
+          try {
+            octets = await _telecharger(secours);
+            unawaited(TileDiskCache.instance.ecrire(cle, octets));
+          } catch (fallbackError, fallbackStackTrace) {
+            _journaliserErreurTuile(
+              url,
+              StateError(
+                'Fournisseur principal: $primaryError; '
+                'fournisseur de secours: $fallbackError',
+              ),
+              fallbackStackTrace,
+            );
+          }
         }
-      } catch (_) {}
+      }
     }
     final buffer = await ui.ImmutableBuffer.fromUint8List(
       octets ?? _transparent,
@@ -227,12 +254,49 @@ class _CachedTileImage extends ImageProvider<_CachedTileImage> {
     return decode(buffer);
   }
 
-  @override
-  bool operator ==(Object other) =>
-      other is _CachedTileImage && other.cle == cle && other.url == url;
+  Future<Uint8List> _telecharger(String url) async {
+    final response = await _dioTuiles.get<List<int>>(
+      url,
+      options: Options(headers: headers),
+    );
+    final recus = response.data;
+    if (recus == null || !_estTuilePng(recus)) {
+      throw const FormatException('Réponse de tuile PNG invalide.');
+    }
+    return Uint8List.fromList(recus);
+  }
 
   @override
-  int get hashCode => Object.hash(cle, url);
+  bool operator ==(Object other) =>
+      other is _CachedTileImage &&
+      other.cle == cle &&
+      other.url == url &&
+      other.fallbackUrl == fallbackUrl;
+
+  @override
+  int get hashCode => Object.hash(cle, url, fallbackUrl);
+}
+
+const List<int> _signaturePng = [137, 80, 78, 71, 13, 10, 26, 10];
+final Set<String> _hotesTuilesEnErreur = {};
+
+bool _estTuilePng(List<int> octets) {
+  if (octets.length < _signaturePng.length) return false;
+  for (var index = 0; index < _signaturePng.length; index++) {
+    if (octets[index] != _signaturePng[index]) return false;
+  }
+  return true;
+}
+
+void _journaliserErreurTuile(String url, Object error, StackTrace stackTrace) {
+  final hote = Uri.tryParse(url)?.host ?? 'fournisseur-inconnu';
+  if (!_hotesTuilesEnErreur.add(hote)) return;
+  developer.log(
+    'Échec du chargement d’une tuile cartographique.',
+    error: error,
+    stackTrace: stackTrace,
+    name: 'CachedTileProvider',
+  );
 }
 
 /// Calque de tuiles unique de MonTotem : cache disque persistant + voile de
@@ -285,21 +349,27 @@ class _TuilesMonTotemState extends State<TuilesMonTotem> {
 
   @override
   Widget build(BuildContext context) {
+    final tiles = TileLayer(
+      urlTemplate: widget.urlTemplate,
+      fallbackUrl: widget.urlTemplate == CarteConfig.urlTuilesOsm
+          ? CarteConfig.urlTuilesClairesSecours
+          : null,
+      userAgentPackageName: _userAgent,
+      tileProvider: CachedTileProvider(),
+      errorImage: MemoryImage(_transparent),
+      errorTileCallback: (tile, error, stackTrace) {
+        developer.log(
+          'Tuile ${tile.coordinates.z}/${tile.coordinates.x}/${tile.coordinates.y} indisponible.',
+          error: error,
+          stackTrace: stackTrace,
+          name: 'CachedTileProvider',
+        );
+      },
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
-        TileLayer(
-          urlTemplate: widget.urlTemplate,
-          userAgentPackageName: _userAgent,
-          tileProvider: CachedTileProvider(),
-          errorTileCallback: (tile, error, stackTrace) {
-            debugPrint(
-              'Tuiles MonTotem indisponibles: ${tile.coordinates.z}/${tile.coordinates.x}/${tile.coordinates.y}',
-            );
-          },
-        ),
-        if (_nuit)
-          const IgnorePointer(child: ColoredBox(color: Color(0x5A0E1A2B))),
+        CarteTileSurface(tiles: tiles, nuit: _nuit),
         if (widget.showAttribution)
           const Positioned(
             right: 6,
@@ -307,6 +377,7 @@ class _TuilesMonTotemState extends State<TuilesMonTotem> {
             child: RichAttributionWidget(
               attributions: [
                 TextSourceAttribution('© OpenStreetMap contributors'),
+                TextSourceAttribution('© CARTO'),
               ],
               alignment: AttributionAlignment.bottomRight,
               popupInitialDisplayDuration: Duration.zero,
@@ -315,4 +386,29 @@ class _TuilesMonTotemState extends State<TuilesMonTotem> {
       ],
     );
   }
+}
+
+class CarteTileSurface extends StatelessWidget {
+  const CarteTileSurface({required this.tiles, required this.nuit, super.key});
+
+  final Widget tiles;
+  final bool nuit;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const ColoredBox(color: Totem.sable),
+      if (nuit)
+        ColorFiltered(
+          colorFilter: const ColorFilter.mode(
+            Color(0x5A0E1A2B),
+            BlendMode.srcATop,
+          ),
+          child: tiles,
+        )
+      else
+        tiles,
+    ],
+  );
 }

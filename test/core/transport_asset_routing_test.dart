@@ -108,7 +108,7 @@ void main() {
   });
 
   testWidgets(
-    'les écrans à rendu historique gardent leur icône transport et les métiers leur PNG',
+    'les transports et métiers connus utilisent les PNG du registre',
     (tester) async {
       final semantics = tester.ensureSemantics();
       try {
@@ -136,13 +136,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.build_outlined), findsOneWidget);
-        expect(find.byIcon(Icons.build_rounded), findsOneWidget);
         expect(
           tester
               .widgetList<TotemAssetImage>(find.byType(TotemAssetImage))
               .map((image) => image.assetPath),
-          [TotemMetierAsset.mecanicien.path],
+          [
+            TotemTransportAsset.zemidjan.path,
+            TotemTransportAsset.cloboto.path,
+            TotemMetierAsset.mecanicien.path,
+          ],
         );
         expect(find.bySemanticsLabel('Zémidjan'), findsOneWidget);
         expect(find.bySemanticsLabel('Tricycle Passagers'), findsOneWidget);

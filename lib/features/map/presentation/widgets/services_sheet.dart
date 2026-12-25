@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/map/presentation/widgets/service_tile.dart';
 
 class ServicesSheet extends StatelessWidget {
@@ -78,11 +79,12 @@ class ServicesSheet extends StatelessWidget {
               Expanded(
                 child: _IntentCard(
                   key: const Key('intent_move'),
-                  icon: const TotemIcon(
-                    TotemGlyph.zemidjan,
+                  icon: const TransportAssetImage(
+                    label: 'Zémidjan',
+                    semanticLabel: 'Zémidjan',
                     size: 30,
                     color: Totem.onSafran,
-                    accent: Totem.onSafran,
+                    fallbackIcon: Icons.directions_transit_rounded,
                   ),
                   title: 'ME DÉPLACER',
                   subtitle: 'Zémidjan, Cloboto ou Kloboto',
@@ -218,7 +220,11 @@ class ServicesSheet extends StatelessWidget {
                 ServiceTile(
                   key: const Key('service_zemidjan'),
                   title: 'Zémidjan',
-                  glyph: TotemGlyph.zemidjan,
+                  icon: const TransportAssetImage(
+                    code: 'ZEM_MOTO',
+                    semanticLabel: 'Zémidjan',
+                    size: 26,
+                  ),
                   color: AppColors.brandYellow,
                   selected: selectedKind == 'zemidjan',
                   onTap: onZemidjan,
@@ -227,7 +233,11 @@ class ServicesSheet extends StatelessWidget {
                 ServiceTile(
                   key: const Key('service_cloboto'),
                   title: 'Cloboto',
-                  glyph: TotemGlyph.clobotoPassager,
+                  icon: const TransportAssetImage(
+                    code: 'CLOBOTO_PAX',
+                    semanticLabel: 'Cloboto',
+                    size: 26,
+                  ),
                   color: AppColors.success,
                   selected: selectedKind == 'tricycle_passenger',
                   onTap: onCloboto,
@@ -236,7 +246,11 @@ class ServicesSheet extends StatelessWidget {
                 ServiceTile(
                   key: const Key('service_kloboto_fret'),
                   title: 'Kloboto',
-                  glyph: TotemGlyph.klobotoColis,
+                  icon: const TransportAssetImage(
+                    code: 'KLOBOTO_FRET',
+                    semanticLabel: 'Kloboto',
+                    size: 26,
+                  ),
                   color: Totem.palmeFonce,
                   selected: selectedKind == 'tricycle_fret',
                   onTap: onKloboto,

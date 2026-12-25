@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -543,7 +544,8 @@ class SosService {
         return _lirePrestataires(
           await _avecRelance(() => appelerRpc('sos_match_providers', params)),
         );
-      } on Exception catch (e) {
+      } on Exception catch (e, stackTrace) {
+        _journaliserErreurRecherche(e, stackTrace, vehicule.code, panne.code);
         throw _exception(e);
       }
     }
@@ -573,24 +575,46 @@ class SosService {
         return fusion.where((p) => p.estVerifie).toList();
       }
       return fusion;
-    } on SosException {
+    } on SosException catch (e, stackTrace) {
+      _journaliserErreurRecherche(e, stackTrace, vehicule.code, panne.code);
       rethrow;
-    } on PostgrestException catch (e) {
+    } on PostgrestException catch (e, stackTrace) {
       // La v2 n'est pas encore appliquée sur ce projet (PGRST202) : repli
       // v1 + badges par lot, jamais de blocage du parcours SOS.
       final m = e.message;
       if (m.contains('PGRST202') ||
           m.contains('Could not find the function') ||
           e.code == '404') {
+        developer.log(
+          'RPC SOS v2 indisponible; repli sur la recherche v1.',
+          name: 'SosService',
+          error: e,
+        );
         final liste = _lirePrestataires(
           await _avecRelance(() => appelerRpc('sos_match_providers', params)),
         );
         return _fusionnerBadges(liste, panne.code);
       }
+      _journaliserErreurRecherche(e, stackTrace, vehicule.code, panne.code);
       throw _exception(e);
-    } on Exception catch (e) {
+    } on Exception catch (e, stackTrace) {
+      _journaliserErreurRecherche(e, stackTrace, vehicule.code, panne.code);
       throw _exception(e);
     }
+  }
+
+  void _journaliserErreurRecherche(
+    Object error,
+    StackTrace stackTrace,
+    String vehiculeCode,
+    String panneCode,
+  ) {
+    developer.log(
+      'Échec du matching SOS (véhicule=$vehiculeCode, panne=$panneCode).',
+      name: 'SosService',
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 
   /// Commande l'intervention : le serveur revérifie tout et fige le devis.

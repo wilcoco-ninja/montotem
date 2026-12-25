@@ -40,24 +40,6 @@ void main() {
     }
   });
 
-  testWidgets('les deux glyphes tricycle existent et sont distincts', (
-    tester,
-  ) async {
-    expect(TotemGlyph.values, contains(TotemGlyph.clobotoPassager));
-    expect(TotemGlyph.values, contains(TotemGlyph.klobotoColis));
-    expect(TotemGlyph.clobotoPassager, isNot(TotemGlyph.klobotoColis));
-    // L'ancien glyphe kloboto reste présent (alias historique, non cassé).
-    expect(TotemGlyph.values, contains(TotemGlyph.kloboto));
-  });
-
-  test('alias klobotoPassager / klobotoFret présents (spécification)', () {
-    expect(TotemGlyph.values, contains(TotemGlyph.klobotoPassager));
-    expect(TotemGlyph.values, contains(TotemGlyph.klobotoFret));
-    expect(TotemGlyph.klobotoPassager, isNot(TotemGlyph.klobotoFret));
-    // TotemGlyph.zemidjan conservé à l'identique.
-    expect(TotemGlyph.values.first, TotemGlyph.zemidjan);
-  });
-
   testWidgets('le pulse SOS s’arrête dès que le glyph change', (tester) async {
     const key = ValueKey<String>('totem-icon');
     Widget app(TotemGlyph glyph) => MaterialApp(
@@ -67,7 +49,7 @@ void main() {
     await tester.pumpWidget(app(TotemGlyph.sos));
     expect(pulseIsAnimating(tester), isTrue);
 
-    await tester.pumpWidget(app(TotemGlyph.zemidjan));
+    await tester.pumpWidget(app(TotemGlyph.depannage));
     expect(pulseIsAnimating(tester), isFalse);
 
     await tester.pumpWidget(app(TotemGlyph.sos));

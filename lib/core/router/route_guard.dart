@@ -94,6 +94,7 @@ class RouteGuard {
           '/register/client',
           '/register/client/email',
           ...inscriptionsPartagees,
+          '/assistant',
           '/sos',
           '/emergency',
           '/survie',
@@ -112,6 +113,9 @@ class RouteGuard {
           '/pro/login',
           '/register/provider',
           ...inscriptionsPartagees,
+          '/sos',
+          '/emergency',
+          '/survie',
         ],
         AppFlavor.admin => ['/admin/login'],
       },
@@ -127,7 +131,7 @@ class RouteGuard {
         '/register/transport',
         '/emergency',
       ],
-      AppFlavor.pro => ['/register/provider'],
+      AppFlavor.pro => ['/register/provider', '/emergency'],
       AppFlavor.admin => const <String>[],
     };
     return prefixes.any((prefix) => path.startsWith('$prefix/'));
@@ -144,6 +148,11 @@ class RouteGuard {
       '/session-indisponible',
     ];
     if (communes.contains(path)) {
+      return true;
+    }
+
+    // La carte est publique, mais ses sous-parcours gardent leurs règles.
+    if (flavor == AppFlavor.client && path == '/assistant') {
       return true;
     }
 
@@ -179,6 +188,8 @@ class RouteGuard {
       AppFlavor.driver => [
         '/',
         '/driver',
+        '/provider/identity',
+        '/provider/wallet',
         '/register/driver',
         '/register/transport',
         '/register/phone',
@@ -202,6 +213,9 @@ class RouteGuard {
         '/register/signup',
         '/register/password',
         '/register/verify/email',
+        '/sos',
+        '/emergency',
+        '/survie',
       ].any((p) => path == p || path.startsWith('$p/')),
       AppFlavor.admin => [
         '/',
@@ -313,6 +327,10 @@ class RouteGuard {
     }
 
     if (_estDansEspace(location, 'provider')) {
+      if (flavor == AppFlavor.driver &&
+          _estRouteComptePrestatairePartagee(location)) {
+        return _accesProvider(auth, flavor);
+      }
       if (flavor != AppFlavor.pro) {
         return _destinationEspace(flavor, auth);
       }
@@ -333,6 +351,9 @@ class RouteGuard {
 
   static bool _estDansEspace(String path, String espace) =>
       path == '/$espace' || path.startsWith('/$espace/');
+
+  static bool _estRouteComptePrestatairePartagee(String path) =>
+      path == '/provider/identity' || path == '/provider/wallet';
 
   static String? _accesProvider(AuthSnapshot auth, AppFlavor flavor) {
     if (auth.role != 'provider') return flavor.doorRoute;
@@ -404,7 +425,9 @@ class RouteGuard {
   static String _porte(String location, AppFlavor flavor) {
     if (location.startsWith('/admin')) return '/admin/login';
     if (location.startsWith('/driver')) return '/driver/login';
-    if (location.startsWith('/provider')) return '/pro/login';
+    if (location.startsWith('/provider')) {
+      return flavor == AppFlavor.driver ? '/driver/login' : '/pro/login';
+    }
     return flavor == AppFlavor.client ? '/login' : flavor.doorRoute;
   }
 }

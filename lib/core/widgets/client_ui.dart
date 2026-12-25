@@ -530,6 +530,7 @@ class ClientListRow extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.onTap,
+    this.leadingWidget,
     this.subtitle,
     this.destructive = false,
     this.trailing,
@@ -539,6 +540,7 @@ class ClientListRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
+  final Widget? leadingWidget;
   final bool destructive;
   final Widget? trailing;
 
@@ -560,7 +562,7 @@ class ClientListRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                Icon(icon, size: 26, color: tint),
+                leadingWidget ?? Icon(icon, size: 26, color: tint),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(

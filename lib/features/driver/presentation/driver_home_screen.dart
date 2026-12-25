@@ -12,7 +12,6 @@ import 'package:montotem/core/map/gps_adaptatif.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
 import 'package:montotem/core/theme/totem_palette.dart';
-import 'package:montotem/core/theme/totem_icons.dart';
 import 'package:montotem/core/utils/action_guard.dart';
 import 'package:montotem/core/utils/app_request_timeout.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
@@ -20,6 +19,7 @@ import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/bandeau_hors_ligne.dart';
 import 'package:montotem/core/widgets/resume_pause.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/driver/data/driver_service.dart';
 import 'package:montotem/features/emergency/data/emergency_actions.dart'
@@ -28,21 +28,14 @@ import 'package:montotem/features/rides/data/ride_service.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 
-/// Pictogramme Totem d'un mode de course (mapping ADDITIF — le contrat
-/// [RideKind.icone] reste intact et sert de repli). Même iconographie que
-/// le côté client : Zémidjan, Cloboto passager, Kloboto Colis.
+/// Asset du mode de course conducteur.
 Widget _iconeModeCourse(RideKind? kind, Color couleur) {
-  final TotemGlyph? glyphe = switch (kind) {
-    RideKind.zemidjan => TotemGlyph.zemidjan,
-    RideKind.tricyclePassagers => TotemGlyph.clobotoPassager,
-    RideKind.tricycleFret => TotemGlyph.klobotoColis,
-    null => null,
-  };
-  if (glyphe != null) {
-    return TotemIcon(glyphe, size: 32, color: couleur);
+  if (kind == null) {
+    return Icon(Icons.directions_transit_rounded, size: 32, color: couleur);
   }
-  return Icon(
-    kind?.icone ?? Icons.two_wheeler_rounded,
+  return TransportAssetImage(
+    code: kind.code,
+    semanticLabel: kind.libelle,
     size: 32,
     color: couleur,
   );
@@ -71,8 +64,7 @@ class DriverHomeScreen extends StatefulWidget {
 class _DriverHomeScreenState extends State<DriverHomeScreen> {
   static const Duration _intervalle = Duration(seconds: 15);
 
-  late final DriverService _driver =
-      widget.driverService ?? DriverService();
+  late final DriverService _driver = widget.driverService ?? DriverService();
   late final RideService _rides = widget.rideService ?? RideService();
   late final LocationService _location =
       widget.locationService ?? LocationService();
@@ -766,9 +758,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               children: [
                 Row(
                   children: [
-                    // Pictogramme Totem dédié (même iconographie que le côté
-                    // client) ; repli sur l'icône Material du contrat
-                    // [RideKind.icone], qui reste la source de vérité.
+                    // L'asset est sélectionné depuis le type de course serveur.
                     _iconeModeCourse(_info!.rideKind, scheme.primary),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1023,7 +1013,12 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(n.kind.icone, size: 28, color: scheme.primary),
+                    TransportAssetImage(
+                      code: n.kind.code,
+                      semanticLabel: n.kind.libelle,
+                      size: 28,
+                      color: scheme.primary,
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(

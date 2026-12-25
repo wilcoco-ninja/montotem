@@ -25,6 +25,37 @@ void main() {
       );
     });
 
+    test('le visiteur client ouvre l’assistant sans exposer ses parcours', () {
+      expect(
+        RouteGuard.decide(
+          location: '/assistant',
+          flavor: AppFlavor.client,
+          auth: _visiteur(),
+        ),
+        isNull,
+      );
+      expect(
+        RouteGuard.estPublic('/assistant', flavor: AppFlavor.client),
+        isTrue,
+      );
+      expect(
+        RouteGuard.estPublic('/assistant/course', flavor: AppFlavor.client),
+        isFalse,
+      );
+      expect(
+        RouteGuard.estPublic('/assistant/panne', flavor: AppFlavor.client),
+        isFalse,
+      );
+      expect(
+        RouteGuard.decide(
+          location: '/assistant/course',
+          flavor: AppFlavor.client,
+          auth: _visiteur(),
+        ),
+        '/login',
+      );
+    });
+
     test('écrans client protégés → /login', () {
       for (final loc in ['/ride/new', '/mes-demandes', '/payment']) {
         expect(
@@ -170,7 +201,13 @@ void main() {
     final client = _role('client');
 
     test('carte et écrans client autorisés', () {
-      for (final loc in ['/', '/ride/new', '/mes-demandes/abc', '/payment']) {
+      for (final loc in [
+        '/',
+        '/assistant',
+        '/ride/new',
+        '/mes-demandes/abc',
+        '/payment',
+      ]) {
         expect(
           RouteGuard.decide(
             location: loc,

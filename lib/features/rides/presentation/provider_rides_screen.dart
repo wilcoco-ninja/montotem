@@ -11,6 +11,7 @@ import 'package:montotem/core/utils/responsive.dart';
 import 'package:montotem/core/utils/travel_fee.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
 import 'package:montotem/core/widgets/entete_univers.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/requests/presentation/widgets/provider_momo_sheet.dart';
 import 'package:montotem/features/requests/data/mission_service.dart';
@@ -514,7 +515,12 @@ class _ProviderRidesScreenState extends State<ProviderRidesScreen> {
         children: [
           Row(
             children: [
-              Icon(n.kind.icone, size: 30, color: scheme.primary),
+              TransportAssetImage(
+                code: n.kind.code,
+                semanticLabel: n.kind.libelle,
+                size: 30,
+                color: scheme.primary,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

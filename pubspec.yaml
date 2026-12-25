@@ -100,6 +100,7 @@ dev_dependencies:
   flutter_native_splash: 2.4.8
   flutter_launcher_icons: 0.14.4
 
+  wakelock_plus_platform_interface: any
 flutter:
   uses-material-design: true
 

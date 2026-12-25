@@ -1001,6 +1001,7 @@ class CoffreRire {
     required this.couleur,
     required this.coutRevelation,
     required this.rayonBord,
+    this.transportCode,
   });
 
   /// Catégorie des éléments regroupés dans ce coffre.
@@ -1014,6 +1015,9 @@ class CoffreRire {
 
   /// Icône du coffre — chaque coffre a la sienne.
   final IconData icone;
+
+  /// Code transport affiché avec son asset, si le coffre en représente un.
+  final String? transportCode;
 
   /// Couleur d'accent du coffre (palette AppColors uniquement).
   final Color couleur;
@@ -1063,6 +1067,7 @@ const List<CoffreRire> kCoffresRire = <CoffreRire>[
     titre: 'Coffre du zémidjan',
     sousTitre: 'L’humour de la route',
     icone: Icons.two_wheeler_rounded,
+    transportCode: 'ZEM_MOTO',
     couleur: AppColors.amber,
     coutRevelation: 3,
     rayonBord: 34,

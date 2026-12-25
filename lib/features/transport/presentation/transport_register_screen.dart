@@ -13,8 +13,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/power/power_mode_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/totem_icons.dart';
+import '../../../core/theme/totem_assets.dart';
 import '../../../core/utils/app_request_timeout.dart';
+import '../../../core/widgets/transport_asset_image.dart';
 import '../../auth/data/auth_service.dart';
 import '../../auth/data/quick_auth_service.dart';
 import '../../auth/presentation/widgets/photo_picker_field.dart';
@@ -60,14 +61,15 @@ String messageEchecInscriptionTransport(Object error) {
 }
 
 enum _Engin {
-  zemidjan('Zémidjan'),
-  cloboto('Tricycle Passagers'),
-  kloboto('Tricycle Fret');
+  zemidjan('Zémidjan', 'ZEM_MOTO'),
+  cloboto('Tricycle Passagers', 'CLOBOTO_PAX'),
+  kloboto('Tricycle Fret', 'KLOBOTO_FRET');
 
-  const _Engin(this.metier);
+  const _Engin(this.metier, this.transportCode);
 
   /// Valeur attendue par le serveur (identique à l'onboarding existant).
   final String metier;
+  final String transportCode;
 }
 
 class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
@@ -528,7 +530,6 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
   Widget _etapeEngin(ColorScheme scheme) {
     Widget tuile({
       required _Engin e,
-      required TotemGlyph glyphe,
       required String titre,
       required String sous,
       required Color couleur,
@@ -565,11 +566,11 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
                 padding: const EdgeInsets.fromLTRB(10, 22, 10, 18),
                 child: Column(
                   children: [
-                    TotemIcon(
-                      glyphe,
+                    TransportAssetImage(
+                      code: e.transportCode,
+                      semanticLabel: titre,
                       size: 84,
                       color: scheme.onSurface,
-                      accent: couleur,
                     ),
                     const SizedBox(height: 14),
                     Text(
@@ -620,7 +621,6 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
             children: [
               tuile(
                 e: _Engin.zemidjan,
-                glyphe: TotemGlyph.zemidjan,
                 titre: 'Zémidjan',
                 sous: 'Moto-taxi\nPassagers',
                 couleur: AppColors.brandYellow,
@@ -628,7 +628,6 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
               const SizedBox(width: 12),
               tuile(
                 e: _Engin.cloboto,
-                glyphe: TotemGlyph.kloboto,
                 titre: 'Cloboto',
                 sous: 'Tricycle\n2 à 3 passagers',
                 couleur: AppColors.brandYellow,
@@ -636,7 +635,6 @@ class _TransportRegisterScreenState extends State<TransportRegisterScreen> {
               const SizedBox(width: 12),
               tuile(
                 e: _Engin.kloboto,
-                glyphe: TotemGlyph.kloboto,
                 titre: 'Kloboto',
                 sous: 'Tricycle fret\nMarchandises',
                 couleur: AppColors.success,
@@ -886,7 +884,13 @@ class _EnTete extends StatelessWidget {
             onPressed: onBack,
             icon: const Icon(Icons.arrow_back_rounded),
           ),
-          const TotemIcon(TotemGlyph.mark, size: 30),
+          Image.asset(
+            TotemAssets.logo,
+            width: 42,
+            height: 30,
+            fit: BoxFit.contain,
+            semanticLabel: 'Logo MonTotem',
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -978,14 +982,11 @@ class _RouteProgress extends StatelessWidget {
                   top: 0,
                   width: vehicule,
                   height: vehicule,
-                  child: TotemIcon(
-                    engin == _Engin.zemidjan
-                        ? TotemGlyph.zemidjan
-                        : TotemGlyph.kloboto,
+                  child: TransportAssetImage(
+                    code: engin.transportCode,
+                    semanticLabel: engin.metier,
                     size: vehicule,
                     color: scheme.onSurface,
-                    accent: couleur,
-                    semanticLabel: 'Progression de l\'inscription',
                   ),
                 ),
               ],

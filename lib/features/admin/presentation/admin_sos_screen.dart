@@ -168,11 +168,7 @@ class _AdminSosScreenState extends State<AdminSosScreen> {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  _erreur!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: scheme.error),
-                ),
+                child: ErrorState(message: _erreur!, onRetry: _charger),
               ),
             )
           : _alertes.isEmpty

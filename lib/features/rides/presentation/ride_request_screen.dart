@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:developer' as developer;
 import 'dart:ui' as ui;
 
 import 'package:flutter_map/flutter_map.dart';
@@ -11,10 +10,11 @@ import 'package:montotem/core/constants/app_constants.dart';
 import 'package:montotem/core/map/tuiles_osm.dart';
 import 'package:montotem/core/services/routing_service.dart';
 import 'package:montotem/core/theme/app_colors.dart';
-import 'package:montotem/core/theme/totem_icons.dart';
-import 'package:montotem/core/theme/totem_palette.dart';
 import 'package:montotem/core/utils/responsive.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
+import 'package:montotem/core/utils/user_error_message.dart';
 import 'package:montotem/core/widgets/app_ui.dart';
+import 'package:montotem/core/widgets/transport_asset_image.dart';
 import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/features/auth/data/location_service.dart';
 import 'package:montotem/features/rides/data/ride_service.dart';
@@ -85,6 +85,7 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
   int _tarif = 0; // Tarif calculé automatiquement par l'application
 
   bool _initialisation = true;
+  String? _initialisationError;
   bool _calcul = false;
   bool _isSubmitting = false;
   bool _mapReady = false;
@@ -115,57 +116,48 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   Future<void> _init() async {
-    // Une course déjà en cours : on y retourne au lieu d'en créer une autre.
     try {
       final active = await _rides.courseActiveClient().timeout(
-        const Duration(seconds: 3),
+        appRequestTimeout,
       );
       if (active != null) {
         if (mounted) context.pushReplacement('/rides/${active.id}');
         return;
       }
-    } on RideException {
-      // Hors ligne : on laisse l'utilisateur continuer, le serveur refusera
-      // au besoin (COURSE_EN_COURS).
-    } on TimeoutException catch (e, stackTrace) {
-      developer.log(
-        'Vérification de course active expirée',
-        error: e,
-        stackTrace: stackTrace,
-        name: 'RideRequestScreen',
-      );
-    } catch (e, stackTrace) {
-      developer.log(
-        'Vérification de course active impossible',
-        error: e,
-        stackTrace: stackTrace,
-        name: 'RideRequestScreen',
-      );
+      final tariffs = await _tarifsService.charger();
+      if (!mounted) return;
+      setState(() {
+        _tarifs = tariffs;
+        _initialisationError = null;
+        _initialisation = false;
+      });
+      if (widget.departure == null) {
+        unawaited(_localiser());
+      } else {
+        _ajusterCarte();
+        unawaited(_recalculer());
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _tarif = 0;
+        _initialisationError = messageErreurUtilisateur(
+          context,
+          error,
+          source: 'RideRequest.initialization',
+        );
+        _initialisation = false;
+      });
     }
+  }
 
-    RideTariffs t;
-    try {
-      t = await _tarifsService.charger().timeout(const Duration(seconds: 3));
-    } on TimeoutException catch (e, stackTrace) {
-      developer.log(
-        'Chargement des tarifs expiré, tarifs par défaut utilisés',
-        error: e,
-        stackTrace: stackTrace,
-        name: 'RideRequestScreen',
-      );
-      t = const RideTariffs();
-    }
-    if (!mounted) return;
+  Future<void> _reessayerInitialisation() async {
+    if (_initialisation) return;
     setState(() {
-      _tarifs = t;
-      _initialisation = false;
+      _initialisation = true;
+      _initialisationError = null;
     });
-    if (widget.departure == null) {
-      unawaited(_localiser());
-    } else {
-      _ajusterCarte();
-      unawaited(_recalculer());
-    }
+    await _init();
   }
 
   Future<void> _localiser() async {
@@ -358,6 +350,41 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
                     Expanded(
                       child: _initialisation
                           ? const Center(child: CircularProgressIndicator())
+                          : _initialisationError != null
+                          ? Padding(
+                              padding: EdgeInsets.all(context.gutter),
+                              child: Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.cloud_off_outlined,
+                                      color: theme.colorScheme.error,
+                                      size: 28,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      context.tr('errorGenericTitle'),
+                                      style: theme.textTheme.titleMedium,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      _initialisationError!,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    TextButton(
+                                      onPressed: () =>
+                                          unawaited(_reessayerInitialisation()),
+                                      style: TextButton.styleFrom(
+                                        minimumSize: const Size(48, 48),
+                                      ),
+                                      child: Text(context.tr('retry')),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
                           : ListView(
                               keyboardDismissBehavior:
                                   ScrollViewKeyboardDismissBehavior.onDrag,
@@ -370,7 +397,8 @@ class _RideRequestScreenState extends State<RideRequestScreen> {
                               children: _contenu(),
                             ),
                     ),
-                    if (!_initialisation) _boutonCommander(theme),
+                    if (!_initialisation && _initialisationError == null)
+                      _boutonCommander(theme),
                   ],
                 ),
               ),
@@ -749,25 +777,12 @@ class _KindTile extends StatelessWidget {
     ),
   };
 
-  /// Pictogramme Totem dédié par mode (dessiné en code, aucune image).
-  static Widget _icone(RideKind k, Color couleur) => switch (k) {
-    RideKind.zemidjan => TotemIcon(
-      TotemGlyph.zemidjan,
-      size: 40,
-      color: couleur,
-      accent: Totem.safran, // casque jaune safran du pilote
-    ),
-    RideKind.tricyclePassagers => TotemIcon(
-      TotemGlyph.clobotoPassager,
-      size: 40,
-      color: couleur,
-    ),
-    RideKind.tricycleFret => TotemIcon(
-      TotemGlyph.klobotoColis,
-      size: 40,
-      color: couleur,
-    ),
-  };
+  static Widget _icone(RideKind kind, Color color) => TransportAssetImage(
+    code: kind.code,
+    semanticLabel: kind.libelle,
+    size: 40,
+    color: color,
+  );
 
   @override
   Widget build(BuildContext context) {

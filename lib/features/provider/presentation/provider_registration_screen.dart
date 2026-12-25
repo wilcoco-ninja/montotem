@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -235,7 +236,11 @@ class _ProviderRegistrationScreenState
           'format': 'jsonv2',
         },
         options: Options(
-          headers: {'User-Agent': 'MonTotemApp/1.0 (contact@montotem.com)'},
+          headers: kIsWeb
+              ? <String, String>{}
+              : <String, String>{
+                  'User-Agent': 'MonTotemApp/1.0 (contact@montotem.com)',
+                },
         ),
       );
       final adresse = response.data?['display_name'] as String?;

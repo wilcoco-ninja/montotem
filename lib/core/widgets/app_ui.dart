@@ -299,6 +299,7 @@ class _StateView extends StatelessWidget {
     required this.icon,
     required this.tint,
     required this.title,
+    this.iconWidget,
     this.message,
     this.actionLabel,
     this.onAction,
@@ -307,6 +308,7 @@ class _StateView extends StatelessWidget {
   final IconData icon;
   final Color tint;
   final String title;
+  final Widget? iconWidget;
   final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -327,7 +329,9 @@ class _StateView extends StatelessWidget {
                 color: tint.withValues(alpha: 0.10),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 40, color: context.readable(tint)),
+              child:
+                  iconWidget ??
+                  Icon(icon, size: 40, color: context.readable(tint)),
             ),
             const SizedBox(height: 20),
             Semantics(
@@ -375,6 +379,7 @@ class EmptyState extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
+    this.iconWidget,
     this.message,
     this.actionLabel,
     this.onAction,
@@ -382,6 +387,7 @@ class EmptyState extends StatelessWidget {
 
   final IconData icon;
   final String title;
+  final Widget? iconWidget;
   final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -390,6 +396,7 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return _StateView(
       icon: icon,
+      iconWidget: iconWidget,
       tint: Theme.of(context).colorScheme.primary,
       title: title,
       message: message,
@@ -840,12 +847,14 @@ class InfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.iconWidget,
     this.trailing,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final Widget? iconWidget;
   final Widget? trailing;
 
   @override
@@ -863,7 +872,7 @@ class InfoRow extends StatelessWidget {
               color: primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(r),
             ),
-            child: Icon(icon, size: 22, color: primary),
+            child: iconWidget ?? Icon(icon, size: 22, color: primary),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -902,6 +911,7 @@ class QuickTile extends StatelessWidget {
     required this.label,
     required this.color,
     required this.onTap,
+    this.iconWidget,
     this.badge,
     this.height,
     this.width,
@@ -912,6 +922,7 @@ class QuickTile extends StatelessWidget {
   final String label;
   final Color color;
   final VoidCallback onTap;
+  final Widget? iconWidget;
   final String? badge;
 
   /// Hauteur imposée : pour les grilles Bento asymétriques (une grande
@@ -946,11 +957,13 @@ class QuickTile extends StatelessWidget {
                 color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(r),
               ),
-              child: Icon(
-                icon,
-                size: large ? 34 : 28,
-                color: context.readable(color),
-              ),
+              child:
+                  iconWidget ??
+                  Icon(
+                    icon,
+                    size: large ? 34 : 28,
+                    color: context.readable(color),
+                  ),
             ),
           ),
           const SizedBox(height: 10),
