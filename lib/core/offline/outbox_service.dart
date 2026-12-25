@@ -5,7 +5,9 @@ import 'dart:developer' as developer;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:montotem/core/offline/outbox_rpc_policy.dart';
 import 'package:montotem/core/storage/hive_securisee.dart';
+import 'package:montotem/core/utils/app_request_timeout.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class OutboxException implements Exception {
@@ -24,6 +26,7 @@ class OutboxNotification {
     required this.requestId,
     required this.message,
     required this.retryable,
+    this.messageKey,
   });
 
   final String id;
@@ -31,6 +34,7 @@ class OutboxNotification {
   final String requestId;
   final String message;
   final bool retryable;
+  final String? messageKey;
 }
 
 /// File d'attente hors ligne (outbox) pour le reseau mobile instable (3G).
@@ -76,11 +80,13 @@ class OutboxService {
       StreamController<OutboxNotification>.broadcast();
   final List<OutboxNotification> _notificationsEnAttente =
       <OutboxNotification>[];
+  final Set<String> _notificationsEtatDejaDiffusees = <String>{};
   Future<int>? _traitementEnCours;
   Future<void>? _vidageEnCours;
   bool _effacementEnCours = false;
   String? Function() _fournisseurCompte = _compteSupabase;
   int _prochainIdNotification = 0;
+  Duration _timeoutHandler = appRequestTimeout;
   String? _cheminTests;
 
   bool get pret => _boite != null && _boite!.isOpen;
@@ -274,6 +280,35 @@ class OutboxService {
     }
   }
 
+  int nombreAverifier() => _nombrePourEtats(const <String>{'a_verifier'});
+
+  int nombreEnAttenteSession() =>
+      _nombrePourEtats(const <String>{'attente_session'});
+
+  int nombreErreursSignature() =>
+      _nombrePourEtats(const <String>{'attente_signature'});
+
+  int _nombrePourEtats(Set<String> etats) {
+    final compte = _compteCourant;
+    if (compte == null || !pret) return 0;
+    try {
+      return _boite!.values
+          .map((raw) => Map<String, dynamic>.from(jsonDecode(raw) as Map))
+          .where(
+            (entry) =>
+                entry['compte'] == compte && etats.contains(entry['etat']),
+          )
+          .length;
+    } catch (e) {
+      developer.log(
+        'Comptage des états outbox',
+        error: e,
+        name: 'OutboxService',
+      );
+      return 0;
+    }
+  }
+
   /// Flux du nombre de demandes en attente (pour les rubans UI).
   Stream<int> get nombreAttenteStream => _compteur.stream;
 
@@ -294,7 +329,8 @@ class OutboxService {
   void _notifier({
     required String compte,
     required String requestId,
-    required String message,
+    String message = '',
+    String? messageKey,
     required bool retryable,
   }) {
     final notification = OutboxNotification(
@@ -303,9 +339,26 @@ class OutboxService {
       requestId: requestId,
       message: message,
       retryable: retryable,
+      messageKey: messageKey,
     );
     _notificationsEnAttente.add(notification);
     _notifications.add(notification);
+  }
+
+  void _notifierEtat({
+    required String compte,
+    required String requestId,
+    required String messageKey,
+    required bool retryable,
+  }) {
+    final key = '$compte::$requestId::$messageKey';
+    if (!_notificationsEtatDejaDiffusees.add(key)) return;
+    _notifier(
+      compte: compte,
+      requestId: requestId,
+      messageKey: messageKey,
+      retryable: retryable,
+    );
   }
 
   /// Rejoue les taches dues. Retourne le nombre de taches consommees.
@@ -338,7 +391,47 @@ class OutboxService {
         final brut = _boite!.get(cle);
         if (brut == null) continue;
         final e = Map<String, dynamic>.from(jsonDecode(brut) as Map);
-        if (e['compte'] != compte || e['etat'] == 'echec_reseau') continue;
+        if (e['compte'] != compte) continue;
+        final etat = e['etat'];
+        final requestId = '${e['req'] ?? cle}';
+        if (etat == 'tentative_en_cours') {
+          await _enregistrerEtat(cle, e, 'a_verifier');
+          _notifierEtat(
+            compte: compte,
+            requestId: requestId,
+            messageKey: 'outboxNeedsVerification',
+            retryable: false,
+          );
+          continue;
+        }
+        if (etat == 'a_verifier') {
+          _notifierEtat(
+            compte: compte,
+            requestId: requestId,
+            messageKey: 'outboxNeedsVerification',
+            retryable: false,
+          );
+          continue;
+        }
+        if (etat == 'attente_session') {
+          _notifierEtat(
+            compte: compte,
+            requestId: requestId,
+            messageKey: 'outboxSessionRequired',
+            retryable: true,
+          );
+          continue;
+        }
+        if (etat == 'attente_signature') {
+          _notifierEtat(
+            compte: compte,
+            requestId: requestId,
+            messageKey: 'outboxSignatureUnavailable',
+            retryable: true,
+          );
+          continue;
+        }
+        if (etat == 'echec_reseau') continue;
         final essais = (e['essais'] as num?)?.toInt() ?? 0;
         if (essais >= _essaisMax) continue;
         final dernier = (e['dernier'] as num?)?.toInt() ?? 0;
@@ -388,53 +481,209 @@ class OutboxService {
           continue;
         }
       }
+      final doitVerifier = _doitVerifier(kind, payload);
+      if (doitVerifier) {
+        e['etat'] = 'tentative_en_cours';
+        try {
+          await _boite!.put(cle, jsonEncode(e));
+        } catch (erreur, stackTrace) {
+          developer.log(
+            'Persistance du marqueur outbox avant envoi',
+            error: erreur,
+            stackTrace: stackTrace,
+            name: 'OutboxService',
+          );
+          _notifierEtat(
+            compte: compte,
+            requestId: '${e['req'] ?? cle}',
+            messageKey: 'outboxPersistenceFailed',
+            retryable: false,
+          );
+          continue;
+        }
+      }
+
       bool ok;
       try {
-        ok = await handler(payload);
+        ok = await handler(payload).timeout(_timeoutHandler);
       } catch (erreur) {
-        // Echec transitoire (reseau) : conserve, reessaie plus tard.
         developer.log(
           'Rejeu differe $kind',
           error: erreur,
           name: 'OutboxService',
         );
-        final essais = await _incrementer(cle, erreur);
-        if (essais != null && essais >= _essaisMax) {
-          _notifier(
+        if (erreur is OutboxRpcFailure) {
+          final disposition = classifyOutboxRpcError(
+            rpc: erreur.rpc,
+            code: erreur.code,
+            message: erreur.message,
+          );
+          if (disposition == OutboxRpcErrorDisposition.alreadyApplied) {
+            await _consommer(cle, kind, e);
+            consommees++;
+            continue;
+          }
+          if (disposition == OutboxRpcErrorDisposition.businessRefusal) {
+            await _supprimerAvecRefus(
+              cle,
+              compte: compte,
+              requestId: '${e['req'] ?? cle}',
+              kind: kind,
+            );
+            continue;
+          }
+          if (disposition == OutboxRpcErrorDisposition.session) {
+            await _enregistrerEtat(cle, e, 'attente_session', erreur);
+            _notifierEtat(
+              compte: compte,
+              requestId: '${e['req'] ?? cle}',
+              messageKey: 'outboxSessionRequired',
+              retryable: true,
+            );
+            continue;
+          }
+          if (disposition == OutboxRpcErrorDisposition.signature) {
+            await _enregistrerEtat(cle, e, 'attente_signature', erreur);
+            _notifierEtat(
+              compte: compte,
+              requestId: '${e['req'] ?? cle}',
+              messageKey: 'outboxSignatureUnavailable',
+              retryable: true,
+            );
+            continue;
+          }
+          if (doitVerifier && outboxRpcErrorMayHaveCommitted(erreur)) {
+            await _enregistrerEtat(cle, e, 'a_verifier', erreur);
+            _notifierEtat(
+              compte: compte,
+              requestId: '${e['req'] ?? cle}',
+              messageKey: 'outboxNeedsVerification',
+              retryable: false,
+            );
+            continue;
+          }
+        } else if (doitVerifier) {
+          await _enregistrerEtat(cle, e, 'a_verifier', erreur);
+          _notifierEtat(
             compte: compte,
             requestId: '${e['req'] ?? cle}',
-            message:
-                'Une action n’a pas pu être envoyée après plusieurs essais. '
-                'Vous pouvez réessayer manuellement.',
+            messageKey: 'outboxNeedsVerification',
+            retryable: false,
+          );
+          continue;
+        }
+        if (e['etat'] == 'tentative_en_cours') {
+          e.remove('etat');
+          await _boite!.put(cle, jsonEncode(e));
+        }
+        final essais = await _incrementer(cle, erreur);
+        if (essais != null && essais >= _essaisMax) {
+          _notifierEtat(
+            compte: compte,
+            requestId: '${e['req'] ?? cle}',
+            messageKey: 'outboxManualRetry',
             retryable: true,
           );
         }
         continue;
       }
       if (ok) {
-        try {
-          await _boite!.delete(cle);
-        } catch (_) {}
+        await _consommer(cle, kind, e);
         consommees++;
       } else {
-        // Refus métier définitif : retirer la tâche et informer l’utilisateur.
-        try {
-          await _boite!.delete(cle);
-        } catch (_) {}
-        developer.log(
-          'Tache $kind rejettee par le serveur (retiree)',
-          name: 'OutboxService',
-        );
-        _notifier(
+        await _supprimerAvecRefus(
+          cle,
           compte: compte,
           requestId: '${e['req'] ?? cle}',
-          message: 'Le serveur a refusé une action mise en attente.',
-          retryable: false,
+          kind: kind,
         );
       }
     }
     _publier();
     return consommees;
+  }
+
+  bool _doitVerifier(String kind, Map<String, dynamic> payload) {
+    if (kind == 'create_mission' ||
+        kind == 'create_ride' ||
+        kind == 'mission_message' ||
+        kind == 'pro_stock') {
+      return true;
+    }
+    return kind == 'ride_action' &&
+        (payload['action'] == 'arrived' || payload['action'] == 'complete');
+  }
+
+  Future<void> _enregistrerEtat(
+    String cle,
+    Map<String, dynamic> entree,
+    String etat, [
+    Object? erreur,
+  ]) async {
+    entree['etat'] = etat;
+    if (erreur != null) {
+      entree['err'] = _erreurCourte(erreur);
+    }
+    await _boite!.put(cle, jsonEncode(entree));
+    _publier();
+  }
+
+  String _erreurCourte(Object erreur) {
+    final detail = '$erreur';
+    return detail.length > 200 ? detail.substring(0, 200) : detail;
+  }
+
+  Future<void> _consommer(
+    String cle,
+    String kind,
+    Map<String, dynamic> entree,
+  ) async {
+    try {
+      await _boite!.delete(cle);
+    } catch (erreur, stackTrace) {
+      developer.log(
+        'Suppression de l’entrée consommée $kind',
+        error: erreur,
+        stackTrace: stackTrace,
+        name: 'OutboxService',
+      );
+      if (_doitVerifier(
+        kind,
+        entree['p'] is Map
+            ? Map<String, dynamic>.from(entree['p'] as Map)
+            : const <String, dynamic>{},
+      )) {
+        await _enregistrerEtat(cle, entree, 'a_verifier', erreur);
+      } else {
+        await _incrementer(cle, erreur);
+      }
+    }
+    _publier();
+  }
+
+  Future<void> _supprimerAvecRefus(
+    String cle, {
+    required String compte,
+    required String requestId,
+    required String kind,
+  }) async {
+    await _boite!.delete(cle);
+    developer.log(
+      'Tache $kind rejetee par le serveur (retiree)',
+      name: 'OutboxService',
+    );
+    _notifier(
+      compte: compte,
+      requestId: requestId,
+      message: 'Le serveur a refusé une action mise en attente.',
+      retryable: false,
+    );
+    _publier();
+  }
+
+  @visibleForTesting
+  void definirTimeoutHandlerPourTests(Duration timeout) {
+    _timeoutHandler = timeout;
   }
 
   /// Demarre l'ecoute du reseau : chaque retour de connexion declenche le
@@ -540,7 +789,11 @@ class OutboxService {
       final entree = Map<String, dynamic>.from(jsonDecode(brut) as Map);
       if (entree['req'] != requestId ||
           entree['compte'] != compte ||
-          entree['etat'] != 'echec_reseau') {
+          !const <String>{
+            'echec_reseau',
+            'attente_session',
+            'attente_signature',
+          }.contains(entree['etat'])) {
         continue;
       }
       entree
@@ -549,6 +802,9 @@ class OutboxService {
         ..['dernier'] = 0
         ..remove('err');
       await _boite!.put(cle, jsonEncode(entree));
+      _notificationsEtatDejaDiffusees.removeWhere(
+        (key) => key.startsWith('$compte::$requestId::'),
+      );
       _publier();
       await traiter();
       return;
@@ -569,7 +825,12 @@ class OutboxService {
       final brut = _boite!.get(cle);
       if (brut == null) continue;
       final entree = Map<String, dynamic>.from(jsonDecode(brut) as Map);
-      if (entree['compte'] != compte || entree['etat'] != 'echec_reseau') {
+      if (entree['compte'] != compte ||
+          !const <String>{
+            'echec_reseau',
+            'attente_session',
+            'attente_signature',
+          }.contains(entree['etat'])) {
         continue;
       }
       entree
@@ -608,6 +869,7 @@ class OutboxService {
       }
       await boite.clear();
       _notificationsEnAttente.clear();
+      _notificationsEtatDejaDiffusees.clear();
     } catch (e, stackTrace) {
       developer.log(
         'Vidage outbox échoué',

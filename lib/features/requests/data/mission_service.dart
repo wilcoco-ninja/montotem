@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/core/offline/outbox_rpc_policy.dart';
 import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/features/requests/domain/mission_item_model.dart';
 import 'package:montotem/features/requests/domain/mission_model.dart';
@@ -203,8 +204,12 @@ class MissionService {
         },
       );
       return true;
-    } on PostgrestException {
-      return false;
+    } on PostgrestException catch (e) {
+      throw OutboxRpcFailure(
+        rpc: 'create_mission',
+        code: e.code,
+        message: e.message,
+      );
     }
   }
 
@@ -242,8 +247,12 @@ class MissionService {
         params: {'p_mission': p['id'], 'p_action': p['action']},
       );
       return true;
-    } on PostgrestException {
-      return false;
+    } on PostgrestException catch (e) {
+      throw OutboxRpcFailure(
+        rpc: 'mission_provider_action',
+        code: e.code,
+        message: e.message,
+      );
     }
   }
 
@@ -288,8 +297,12 @@ class MissionService {
         params: {'p_mission': p['id'], 'p_reason': p['motif']},
       );
       return true;
-    } on PostgrestException {
-      return false;
+    } on PostgrestException catch (e) {
+      throw OutboxRpcFailure(
+        rpc: 'cancel_mission',
+        code: e.code,
+        message: e.message,
+      );
     }
   }
 
@@ -327,8 +340,12 @@ class MissionService {
         params: {'p_mission': p['id'], 'p_body': p['texte']},
       );
       return true;
-    } on PostgrestException {
-      return false;
+    } on PostgrestException catch (e) {
+      throw OutboxRpcFailure(
+        rpc: 'send_mission_message',
+        code: e.code,
+        message: e.message,
+      );
     }
   }
 
@@ -374,8 +391,12 @@ class MissionService {
         },
       );
       return true;
-    } on PostgrestException {
-      return false;
+    } on PostgrestException catch (e) {
+      throw OutboxRpcFailure(
+        rpc: 'submit_review',
+        code: e.code,
+        message: e.message,
+      );
     }
   }
 

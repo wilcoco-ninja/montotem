@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/core/offline/outbox_rpc_policy.dart';
 import 'package:montotem/core/storage/local_cache.dart';
 import 'package:montotem/features/rides/domain/ride_model.dart';
 
@@ -142,8 +143,12 @@ class RideService {
         },
       );
       return true;
-    } on PostgrestException {
-      return false;
+    } on PostgrestException catch (e) {
+      throw OutboxRpcFailure(
+        rpc: 'create_ride',
+        code: e.code,
+        message: e.message,
+      );
     }
   }
 
@@ -258,8 +263,12 @@ class RideService {
         },
       );
       return true;
-    } on PostgrestException {
-      return false;
+    } on PostgrestException catch (e) {
+      throw OutboxRpcFailure(
+        rpc: 'ride_action',
+        code: e.code,
+        message: e.message,
+      );
     }
   }
 
@@ -306,8 +315,12 @@ class RideService {
         params: {'p_ride': p['id'], 'p_code': p['code']},
       );
       return true;
-    } on PostgrestException {
-      return false;
+    } on PostgrestException catch (e) {
+      throw OutboxRpcFailure(
+        rpc: 'ride_confirm_otp',
+        code: e.code,
+        message: e.message,
+      );
     }
   }
 
@@ -351,8 +364,12 @@ class RideService {
         },
       );
       return true;
-    } on PostgrestException {
-      return false;
+    } on PostgrestException catch (e) {
+      throw OutboxRpcFailure(
+        rpc: 'submit_ride_review',
+        code: e.code,
+        message: e.message,
+      );
     }
   }
 

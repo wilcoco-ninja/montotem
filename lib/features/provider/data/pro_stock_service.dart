@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/core/offline/outbox_rpc_policy.dart';
 import 'package:montotem/features/requests/domain/mission_invoice.dart';
 
 export 'package:montotem/features/requests/domain/mission_invoice.dart';
@@ -26,8 +27,12 @@ export 'package:montotem/features/requests/domain/mission_invoice.dart';
 /// idempotente existante ([OutboxService]) ; un refus serveur définitif
 /// (stock insuffisant…) retire la tâche et le pro est informé clairement.
 class ProStockException implements Exception {
-  const ProStockException(this.message);
+  const ProStockException(this.message, {this.rpcCode, this.serverMessage});
+
   final String message;
+  final String? rpcCode;
+  final String? serverMessage;
+
   @override
   String toString() => message;
 }
@@ -178,7 +183,11 @@ class ProStockService {
     try {
       return await action();
     } on PostgrestException catch (e) {
-      throw ProStockException(_message(e.message));
+      throw ProStockException(
+        _message(e.message),
+        rpcCode: e.code,
+        serverMessage: e.message,
+      );
     } on ProStockException {
       rethrow;
     } catch (e) {
@@ -503,10 +512,12 @@ class ProStockService {
     final pieceCode = payload['piece_code'] as String?;
     final etat = payload['etat'] as String?;
     if (action != 'definir' || pieceCode == null || etat == null) {
-      return false; // payload inexploitable : on la retire.
+      throw const FormatException('Payload outbox stock invalide.');
     }
     final quantite = (payload['quantite'] as num?)?.toInt();
-    if (quantite == null) return false;
+    if (quantite == null) {
+      throw const FormatException('Payload outbox stock invalide.');
+    }
 
     final service = ProStockService();
     try {
@@ -524,9 +535,12 @@ class ProStockService {
     } on ProStockReseauException {
       rethrow; // coupure : conservée, réessai avec délai.
     } on ProStockException catch (e) {
-      // Refus définitif (pièce désactivée, suspendu…) : retirée.
-      developer.log('Stock refusé au rejeu', error: e, name: 'ProStock');
-      return false;
+      if (e.rpcCode == null) rethrow;
+      throw OutboxRpcFailure(
+        rpc: 'pro_definir_stock_piece',
+        code: e.rpcCode,
+        message: e.serverMessage ?? e.message,
+      );
     }
   }
 
@@ -543,7 +557,7 @@ class ProStockService {
         etat == null ||
         quantite == null ||
         reference == null) {
-      return false;
+      throw const FormatException('Payload outbox utilisation stock invalide.');
     }
 
     final service = ProStockService();
@@ -564,15 +578,17 @@ class ProStockService {
     } on ProStockReseauException {
       rethrow;
     } on ProStockException catch (e) {
-      // Refus définitif — typiquement STOCK INSUFFISANT au retour du réseau :
-      // la tâche est retirée et le pro est informé clairement (le message
-      // serveur est conservé dans le log pour l'écran).
       developer.log(
-        'Utilisation refusée au rejeu : ${e.message}',
+        'Échec RPC utilisation stock au rejeu : ${e.message}',
         error: e,
         name: 'ProStock',
       );
-      return false;
+      if (e.rpcCode == null) rethrow;
+      throw OutboxRpcFailure(
+        rpc: 'pro_utiliser_piece_intervention',
+        code: e.rpcCode,
+        message: e.serverMessage ?? e.message,
+      );
     }
   }
 }

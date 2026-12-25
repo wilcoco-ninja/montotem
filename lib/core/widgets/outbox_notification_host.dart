@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:montotem/core/localization/app_localizations.dart';
 import 'package:montotem/core/offline/outbox_service.dart';
 
 class OutboxNotificationHost extends StatefulWidget {
@@ -43,11 +44,15 @@ class _OutboxNotificationHostState extends State<OutboxNotificationHost> {
       if (messenger == null) return;
       messenger.showSnackBar(
         SnackBar(
-          content: Text(notification.message),
+          content: Text(
+            notification.messageKey == null
+                ? notification.message
+                : context.tr(notification.messageKey!),
+          ),
           duration: const Duration(seconds: 8),
           action: notification.retryable
               ? SnackBarAction(
-                  label: 'Réessayer',
+                  label: context.tr('retry'),
                   onPressed: () => unawaited(_reessayer(notification)),
                 )
               : null,

@@ -176,6 +176,39 @@ class AppLocaleCatalog {
       'fr': 'Connexion impossible. Vérifie ton réseau puis réessaie.',
       'en': 'Unable to connect. Check your network and try again.',
     },
+    'outboxNeedsVerification': {
+      'fr': 'Résultat incertain : vérifie l’état de cette action avant toute nouvelle tentative.',
+      'en': 'The result is uncertain. Check this action’s status before retrying.',
+    },
+    'outboxPendingAction': {'fr': 'action en attente', 'en': 'action pending'},
+    'outboxPendingActions': {
+      'fr': 'actions en attente',
+      'en': 'actions pending',
+    },
+    'outboxPendingAttention': {
+      'fr': 'Certaines actions nécessitent votre attention.',
+      'en': 'Some actions need your attention.',
+    },
+    'outboxPendingAutoSend': {
+      'fr': 'Enregistrées sur votre téléphone. Elles partiront automatiquement dès le retour du réseau ; continuez à utiliser l’app.',
+      'en': 'Saved on your phone. They will be sent automatically when the network returns; keep using the app.',
+    },
+    'outboxSessionRequired': {
+      'fr': 'Session requise : reconnecte-toi puis relance manuellement les actions conservées.',
+      'en': 'Session required: sign in again, then manually retry the preserved actions.',
+    },
+    'outboxSignatureUnavailable': {
+      'fr': 'Fonction serveur indisponible : vérifie la version du service avant de relancer.',
+      'en': 'Server function unavailable: verify the service version before retrying.',
+    },
+    'outboxPersistenceFailed': {
+      'fr': 'Action non envoyée : son état n’a pas pu être enregistré sur ce téléphone.',
+      'en': 'Action not sent: its state could not be saved on this device.',
+    },
+    'outboxManualRetry': {
+      'fr': 'Une action est conservée après plusieurs échecs. Vérifie son état avant de réessayer.',
+      'en': 'An action is preserved after repeated failures. Check its status before retrying.',
+    },
     'sessionExpired': {
       'fr': 'Ta session a expiré. Reconnecte-toi puis réessaie.',
       'en': 'Your session expired. Sign in again and retry.',

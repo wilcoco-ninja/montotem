@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/core/offline/outbox_rpc_policy.dart';
 
 /// Données « Mon dossier d'inscription » (phase R7, points A + B) —
 /// inscription ≠ vérification ≠ visibilité.
@@ -22,8 +23,12 @@ import 'package:montotem/core/offline/outbox_service.dart';
 /// refusé, compte suspendu…) retire la tâche et le pro est informé
 /// clairement.
 class ProCompteException implements Exception {
-  const ProCompteException(this.message);
+  const ProCompteException(this.message, {this.rpcCode, this.serverMessage});
+
   final String message;
+  final String? rpcCode;
+  final String? serverMessage;
+
   @override
   String toString() => message;
 }
@@ -198,7 +203,11 @@ class ProCompteService {
     try {
       return await action();
     } on PostgrestException catch (e) {
-      throw ProCompteException(_message(e.message));
+      throw ProCompteException(
+        _message(e.message),
+        rpcCode: e.code,
+        serverMessage: e.message,
+      );
     } on ProCompteException {
       rethrow;
     } catch (e) {
@@ -404,7 +413,7 @@ class ProCompteService {
     final action = payload['action'] as String?;
     final reference = payload['req'] as String?;
     if (action != 'soumettre' || reference == null) {
-      return false; // payload inexploitable : on la retire.
+      throw const FormatException('Payload outbox dossier invalide.');
     }
 
     final service = ProCompteService();
@@ -419,13 +428,17 @@ class ProCompteService {
     } on ProCompteReseauException {
       rethrow; // coupure : conservée, réessai avec délai.
     } on ProCompteException catch (e) {
-      // Refus définitif (dossier refusé, suspendu…) : retirée.
       developer.log(
-        'Dossier refusé au rejeu : ${e.message}',
+        'Échec RPC dossier au rejeu : ${e.message}',
         error: e,
         name: 'ProCompte',
       );
-      return false;
+      if (e.rpcCode == null) rethrow;
+      throw OutboxRpcFailure(
+        rpc: 'pro_soumettre_dossier',
+        code: e.rpcCode,
+        message: e.serverMessage ?? e.message,
+      );
     }
   }
 }

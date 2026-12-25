@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show Uint8List, visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:montotem/core/offline/outbox_service.dart';
+import 'package:montotem/core/offline/outbox_rpc_policy.dart';
 
 /// Données « Mon dossier pro » (phase R3) : métiers déclarés, compétences,
 /// justificatifs et propositions de référentiel.
@@ -22,8 +23,20 @@ import 'package:montotem/core/offline/outbox_service.dart';
 /// Le contenu du fichier est conservé localement (base64) et rejoué dès le
 /// retour du réseau — jamais dupliqué grâce à la même référence.
 class ProDocumentsException implements Exception {
-  const ProDocumentsException(this.message);
+  const ProDocumentsException(
+    this.message, {
+    this.rpcCode,
+    this.serverMessage,
+    this.storageStatusCode,
+    this.storageError,
+  });
+
   final String message;
+  final String? rpcCode;
+  final String? serverMessage;
+  final String? storageStatusCode;
+  final String? storageError;
+
   @override
   String toString() => message;
 }
@@ -299,9 +312,18 @@ class ProDocumentsService {
     try {
       return await action();
     } on PostgrestException catch (e) {
-      throw ProDocumentsException(_message(e.message));
+      throw ProDocumentsException(
+        _message(e.message),
+        rpcCode: e.code,
+        serverMessage: e.message,
+      );
     } on StorageException catch (e) {
-      throw ProDocumentsException(_message(e.message));
+      throw ProDocumentsException(
+        _message(e.message),
+        serverMessage: e.message,
+        storageStatusCode: e.statusCode,
+        storageError: e.error,
+      );
     } on ProDocumentsException {
       rethrow;
     } catch (e) {
@@ -356,6 +378,19 @@ class ProDocumentsService {
       return 'Action réservée aux administrateurs.';
     }
     return 'Opération refusée : $m';
+  }
+
+  static bool estDoublonStockage({
+    required String? statusCode,
+    required String? error,
+    required String message,
+  }) {
+    if (statusCode != '409') return false;
+    final normalizedError = (error ?? '').toLowerCase();
+    final normalizedMessage = message.toLowerCase();
+    return normalizedError == 'duplicate' ||
+        normalizedError.contains('already exists') ||
+        normalizedMessage.contains('already exists');
   }
 
   // ---------------------------------------------------------------------------
@@ -798,7 +833,7 @@ class ProDocumentsService {
         taille == null ||
         typeCode == null ||
         reference == null) {
-      return false; // payload incomplet : tâche inexploitable, on la retire.
+      throw const FormatException('Payload outbox documents invalide.');
     }
 
     final service = ProDocumentsService();
@@ -808,9 +843,14 @@ class ProDocumentsService {
       // Coupure pendant l'upload : échec transitoire — conservée par
       // l'outbox, réessai avec délai.
       rethrow;
-    } on ProDocumentsException {
-      // Fichier déjà présent (rejeu après upload réussi mais RPC échoué) :
-      // on continue vers le RPC, idempotent par référence.
+    } on ProDocumentsException catch (e) {
+      if (!estDoublonStockage(
+        statusCode: e.storageStatusCode,
+        error: e.storageError,
+        message: e.serverMessage ?? e.message,
+      )) {
+        rethrow;
+      }
     }
 
     try {
@@ -831,14 +871,17 @@ class ProDocumentsService {
       // Coupure en pleine conversation serveur : conservée, réessai.
       rethrow;
     } on ProDocumentsException catch (e) {
-      // Refus définitif du serveur (type interdit, quota...) : la tâche est
-      // retirée — jamais rejouée.
       developer.log(
-        'Justificatif refusé au rejeu',
+        'Échec RPC justificatif au rejeu',
         error: e,
         name: 'ProDocuments',
       );
-      return false;
+      if (e.rpcCode == null) rethrow;
+      throw OutboxRpcFailure(
+        rpc: 'pro_enregistrer_document',
+        code: e.rpcCode,
+        message: e.serverMessage ?? e.message,
+      );
     }
   }
 }

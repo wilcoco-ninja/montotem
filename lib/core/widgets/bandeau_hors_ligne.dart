@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../localization/app_localizations.dart';
 import '../offline/outbox_service.dart';
 import '../theme/app_colors.dart';
 
@@ -26,6 +27,9 @@ class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
   StreamSubscription<int>? _souscription;
   int _attente = 0;
   int _echecsManuels = 0;
+  int _aVerifier = 0;
+  int _sessionsRequises = 0;
+  int _erreursSignature = 0;
   bool _reessaiEnCours = false;
 
   @override
@@ -34,11 +38,17 @@ class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
     final outbox = OutboxService.instance;
     _attente = outbox.nombreEnAttente();
     _echecsManuels = outbox.nombreEchecsManuels();
+    _aVerifier = outbox.nombreAverifier();
+    _sessionsRequises = outbox.nombreEnAttenteSession();
+    _erreursSignature = outbox.nombreErreursSignature();
     _souscription = outbox.nombreAttenteStream.listen((n) {
       if (mounted) {
         setState(() {
           _attente = n;
           _echecsManuels = outbox.nombreEchecsManuels();
+          _aVerifier = outbox.nombreAverifier();
+          _sessionsRequises = outbox.nombreEnAttenteSession();
+          _erreursSignature = outbox.nombreErreursSignature();
         });
       }
     });
@@ -73,6 +83,13 @@ class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
     final sombre = Theme.of(context).brightness == Brightness.dark;
     final encre = scheme.onSurface;
     final accent = sombre ? AppColors.amberTextDark : AppColors.amberText;
+    final interventionRequise =
+        _aVerifier > 0 || _sessionsRequises > 0 || _erreursSignature > 0;
+    final detailsAttente = _echecsManuels > 0
+        ? context.tr('outboxManualRetry')
+        : interventionRequise
+        ? context.tr('outboxPendingAttention')
+        : context.tr('outboxPendingAutoSend');
 
     return Material(
       color: scheme.surface.withValues(alpha: 0.94),
@@ -90,37 +107,49 @@ class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
             Icon(Icons.cloud_sync_rounded, size: 18, color: accent),
             const SizedBox(width: 9),
             Expanded(
-              child: Text.rich(
-                TextSpan(
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: encre,
-                    height: 1.3,
-                  ),
-                  children: [
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
                     TextSpan(
-                      text: _attente == 1
-                          ? '1 action en attente d’envoi'
-                          : '$_attente actions en attente d’envoi',
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                         color: encre,
+                        height: 1.3,
                       ),
+                      children: [
+                        TextSpan(
+                          text:
+                              '$_attente ${context.tr(_attente == 1 ? 'outboxPendingAction' : 'outboxPendingActions')}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: encre,
+                          ),
+                        ),
+                        TextSpan(text: ' — $detailsAttente'),
+                      ],
                     ),
-                    TextSpan(
-                      text: _echecsManuels > 0
-                          ? ' — $_echecsManuels action(s) nécessitent un '
-                                'nouvel essai manuel.'
-                          : ' — enregistrée(s) sur votre téléphone. '
-                                'Elles partiront dès le retour du réseau ; '
-                                'continuez à utiliser l’app.',
+                  ),
+                  if (_aVerifier > 0)
+                    Text(
+                      context.tr('outboxNeedsVerification'),
+                      style: TextStyle(color: encre, fontSize: 12),
                     ),
-                  ],
-                ),
+                  if (_sessionsRequises > 0)
+                    Text(
+                      context.tr('outboxSessionRequired'),
+                      style: TextStyle(color: encre, fontSize: 12),
+                    ),
+                  if (_erreursSignature > 0)
+                    Text(
+                      context.tr('outboxSignatureUnavailable'),
+                      style: TextStyle(color: encre, fontSize: 12),
+                    ),
+                ],
               ),
             ),
-            if (_echecsManuels > 0)
+            if (_echecsManuels + _sessionsRequises + _erreursSignature > 0)
               TextButton(
                 onPressed: _reessaiEnCours ? null : _reessayer,
                 child: _reessaiEnCours
@@ -129,7 +158,7 @@ class _BandeauHorsLigneState extends State<BandeauHorsLigne> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Réessayer'),
+                    : Text(context.tr('retry')),
               ),
           ],
         ),
