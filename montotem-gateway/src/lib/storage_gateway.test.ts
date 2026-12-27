@@ -57,6 +57,22 @@ test('bindings lus depuis cloudflare:workers, pas platform.env', async () => {
   }
 });
 
+test('réponses 200 de lecture portent le CSP sandbox', async () => {
+  const routePaths = [
+    '../routes/api/v1/files/[category]/[filename]/+server.ts',
+    '../routes/api/v1/kyc-document/[filename]/+server.ts'
+  ];
+
+  for (const routePath of routePaths) {
+    const route = await readFile(new URL(routePath, import.meta.url), 'utf8');
+    assert.equal(
+      route.includes("default-src 'none'; sandbox"),
+      true,
+      `${routePath} doit définir Content-Security-Policy`
+    );
+  }
+});
+
 test('sans session refuse', async () => {
   const env: GatewayEnv = {
     SUPABASE_URL: 'https://supabase.test',

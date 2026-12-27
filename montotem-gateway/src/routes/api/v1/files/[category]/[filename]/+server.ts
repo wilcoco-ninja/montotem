@@ -92,6 +92,7 @@ export const GET: RequestHandler = async ({
   headers.set('Content-Disposition', 'inline');
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'no-referrer');
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
 
   return new Response(object.body, { status: 200, headers });
 };
