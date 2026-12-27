@@ -1,4 +1,5 @@
 import type { RequestHandler } from './$types';
+import { env } from 'cloudflare:workers';
 
 type GatewayEnv = {
   SUPABASE_URL?: string;
@@ -34,10 +35,10 @@ function erreur(status: number, code: string): Response {
   });
 }
 
-export const GET: RequestHandler = async ({ params, url, request, platform }) => {
-  const env = (platform?.env ?? {}) as unknown as GatewayEnv;
-  const base = (env.SUPABASE_URL ?? '').replace(/\/+$/, '');
-  const apikey = env.SUPABASE_ANON_KEY ?? '';
+export const GET: RequestHandler = async ({ params, url, request }) => {
+  const gatewayEnv = env as unknown as GatewayEnv;
+  const base = (gatewayEnv.SUPABASE_URL ?? '').replace(/\/+$/, '');
+  const apikey = gatewayEnv.SUPABASE_ANON_KEY ?? '';
   if (!base || !apikey) return erreur(500, 'gateway_not_configured');
 
   // 1. Jeton de l'appelant (vérifié par Supabase lors de l'appel Storage).
